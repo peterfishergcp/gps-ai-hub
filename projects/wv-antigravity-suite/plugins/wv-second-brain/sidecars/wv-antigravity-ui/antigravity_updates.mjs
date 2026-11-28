@@ -44,10 +44,10 @@ export const BUNDLED_VIDEO_GUIDES = [
     topic: 'videos',
     badge: '3 Min · How-To Video',
     dateLabel: 'Nov 2026',
-    title: 'Google Antigravity Plugin Suite — Complete Tour',
+    title: 'West Virginia Antigravity Suite — Complete Tour',
     summary:
-      'Practical tour of where to click across WV My Hub Overview, Action Items, WV Skills (with Ask Clawy 🐻) & Personal Skills, TokenEconomics, and WV Preview.',
-    url: 'https://www.youtube.com/watch?v=_VjZQ2_HkSA',
+      'Practical tour of where to click across WV My Hub Overview, Action Items, WV Skills (with inline Ask Clawy 🐻) & Personal Skills, TokenEconomics, WV Preview, and built-in Google Workspace connectors.',
+    url: 'https://www.youtube.com/watch?v=f6yBqhO_Hvc',
     tryLabel: 'Tour My Workspace →',
     tryPrompt:
       '/daily-brief Walk me through my workspace Overview, open Action Items, Personal Skills, and TokenEconomics health.',
@@ -60,8 +60,8 @@ export const BUNDLED_VIDEO_GUIDES = [
     dateLabel: 'Nov 2026',
     title: 'West Virginia Antigravity Suite — 60-Second Install & Turbo Mode Guide',
     summary:
-      'Step-by-step WV guide to pasting the wv-antigravity-suite command, using ⚡ Turbo during setup vs. 🔒 Default daily, and enabling built-in Google Workspace connectors under Customizations.',
-    url: 'https://www.youtube.com/watch?v=OjdnOHKMfNA',
+      'Step-by-step WV guide to pasting the wv-antigravity-suite command, using ⚡ Turbo during setup vs. 🔒 Default daily, and enabling built-in Google Workspace connectors (Gmail, Drive, Docs, Sheets, Slides, Calendar) under Customizations.',
+    url: 'https://www.youtube.com/watch?v=f9fuvFpQHlY',
     tryLabel: 'Run 60s Setup →',
     tryPrompt:
       '/memory Check my role profile, writing voice, and personal memory setup and confirm Default review safety best practices.',
@@ -74,11 +74,11 @@ export const BUNDLED_VIDEO_GUIDES = [
     dateLabel: 'Nov 2026',
     title: 'Using 1-Click Skills, Personal Skills & Visual Previews (Dashboards & Slides)',
     summary:
-      'How to run 36 ready-made skills in WV Skills, ask Clawy 🐻 to find the right skill, create Personal Skills (+ New Skill), and export Dashboards & 16:9 Slide Decks in WV Preview.',
-    url: 'https://www.youtube.com/watch?v=EBNOPmh48d0',
+      'How to run 38 ready-made skills in WV Skills, create Personal Skills (+ New Skill), search & filter artifacts in WV Preview, and Save to Downloads or Open in Browser.',
+    url: 'https://www.youtube.com/watch?v=7mdc45wIhpA',
     tryLabel: 'Build Sample Deck →',
     tryPrompt:
-      '/slides Create a crisp 5-slide executive readiness briefing deck with speaker notes and open the rendered visual preview in the Side Pane.',
+      '/slides Create a crisp 5-slide executive readiness briefing deck with speaker notes and open the rendered visual preview in WV Preview.',
   },
   {
     id: 'vid-orchestrator-workflows-tokens',
@@ -98,12 +98,12 @@ export const BUNDLED_VIDEO_GUIDES = [
     id: 'vid-clawy-coordinator',
     kind: 'video',
     topic: 'videos',
-    badge: '3 Min · How-To Video',
+    badge: '2.5 Min · How-To Video',
     dateLabel: 'Nov 2026',
-    title: 'How to Use Clawy — Multi-Agent Command Center & Gemini Live Voice',
+    title: 'How to Use Ask Clawy 🐻 — Plain-English Skill & Chat Assistant in WV Skills',
     summary:
-      'Overview of multi-agent coordination and how Clawy 🐻 now lives right inside WV Skills to match skills and start focused chats in 1 click.',
-    url: 'https://www.youtube.com/watch?v=TeWdmiyXnxo',
+      'How to click the Ask Clawy 🐻 bear icon right beside the WV Skills search bar to match the right West Virginia skill in plain English or launch a chat in 1 click.',
+    url: 'https://www.youtube.com/watch?v=i8-6RDjmBes',
     tryLabel: 'Run Daily Brief →',
     tryPrompt:
       '/daily-brief Summarize my active priorities, open Action Items, and any follow-ups waiting on me.',
@@ -117,6 +117,10 @@ const LEGACY_VIDEO_URLS = new Set([
   'https://www.youtube.com/watch?v=jLuitwvpwaY',
   'https://www.youtube.com/watch?v=qw43eb33nzA',
   'https://www.youtube.com/watch?v=JMNn19uuJCo',
+  'https://www.youtube.com/watch?v=_VjZQ2_HkSA',
+  'https://www.youtube.com/watch?v=OjdnOHKMfNA',
+  'https://www.youtube.com/watch?v=EBNOPmh48d0',
+  'https://www.youtube.com/watch?v=TeWdmiyXnxo',
 ]);
 
 export const BUNDLED_BLOG_UPDATES = [

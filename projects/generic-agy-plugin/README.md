@@ -1,4 +1,4 @@
-# Generic AGY Plugin — Zero-Footprint Public Sector Antigravity Suite (`v2.0.2`)
+# Generic AGY Plugin — Zero-Footprint Public Sector Antigravity Suite (`v2.0.3`)
 
 A fast-installing, **100% Zero-Footprint** customization suite for **Public Sector** (Federal, State, and Local Government) cohorts onboarding onto **Google Antigravity (`AGY`)** under **Gemini Enterprise (`GE`) Subscription** licenses.
 
@@ -10,7 +10,7 @@ Designed specifically for **strict government corporate laptop policies**:
   - **Windows PowerShell 5.1 & State Proxy Hardened:** Writes BOM-free UTF-8 JSON configs, strips `\uFEFF` across all readers, and bundles local SVG icons + offline Noto Emoji PNG fallbacks so SSL-inspected networks never stall.
 - **3 Streamlined Left-Sidebar `Plugins` (`v2.0.0`) + Inline `🐻 Ask Clawy` & Built-In `Customizations → Google Workspace`:**
   1. **`My Hub`** *(Antigravity Rainbow **"A"** Icon)* — Unified **AI Inbox** workspace across `Overview 😎` (with **`⚡ Orchestrator`** prompt optimizer, 6-step Quick Adoption Checklist featuring **`2. Connect Google Workspace`** with instant-green completion tracking, and **`Stay in sync with Google Antigravity`** updates & video guides), `Action Items 🍪`, `Initiatives 🚦`, `Stakeholders 🌊`, **`TokenEconomics 💎`** (monthly pooled `$` spending cap estimator, `5h`/`24h`/`7d`/`30d` telemetry, 14-day SVG trend chart, and Orchestrator/Workflows/Swarm playbooks), and `Customize ⚙️`.
-  2. **`Skills`** *(**Skills Sparkle** Icon)* — Dedicated AI-Inbox Card Grid displaying all **36 curated Public Sector skills** **plus** automatic discovery of user-authored **`★ My Personal Skills`** (`~/.gemini/config/skills/` & workspace `.gemini/skills/`), inline **`🐻 Ask Clawy`** plain-English skill matcher beside the search bar, `+ New Skill` wizard, `Save My Copy`, Safe Export secret scanner, and `<1s` SHA-256 `Sync Updates`.
+  2. **`Skills`** *(**Skills Sparkle** Icon)* — Dedicated AI-Inbox Card Grid displaying all **38 curated Public Sector skills** (including **`/deep-research`** and **`/gemini-frontend-design`**) **plus** automatic discovery of user-authored **`★ My Personal Skills`** (`~/.gemini/config/skills/` & workspace `.gemini/skills/`), inline **`🐻 Ask Clawy`** plain-English skill matcher beside the search bar, `+ New Skill` wizard, `Save My Copy`, Safe Export secret scanner, and `<1s` SHA-256 `Sync Updates`.
   3. **`Preview`** *(**Magnifying Glass** Icon)* — Searchable, newest-first visual preview of Public Sector Dashboards, 16:9 Slide Decks, and Branded Flyers with grouped date dropdown (`Today`/`Yesterday`/`This Week`/`Earlier`), **`NEW`** recency pills, **`Save to Downloads ↓`** (with persistent green banner showing the exact `Downloads/<file>.html` path + `Copy Path`), and **`Open in Browser ↗`**.
   - **Native Google Workspace Connectors:** Connect Google Docs, Sheets, Slides, Drive, Calendar, and Gmail directly under Antigravity's built-in **`Customizations → Marketplace → Google Workspace`** (replacing the legacy GE Connector Hub). Upgrading from `v1.9.x` automatically removes deprecated `agy-connectors` and `agy-coordinator` folders (both in the installer and automatically at sidecar startup / `Sync Updates`).
 
@@ -26,9 +26,9 @@ Designed specifically for **strict government corporate laptop policies**:
 
 ![My Hub — AI Inbox Action Items & Topics](./docs/screenshots/my-antigravity-action-items.png)
 
-### 2. Dedicated `Skills` *(Skills Icon — 36 Suite Skills + Inline `🐻 Ask Clawy` + `★ My Personal Skills`)*
+### 2. Dedicated `Skills` *(Skills Icon — 38 Suite Skills + Inline `🐻 Ask Clawy` + `★ My Personal Skills`)*
 
-| `Skills ✨` *(36 Curated Suite Skills + Inline `Ask Clawy`)* | `★ My Personal Skills` *(Auto-Discovered User & Workspace Skills)* |
+| `Skills ✨` *(38 Curated Suite Skills + Inline `Ask Clawy`)* | `★ My Personal Skills` *(Auto-Discovered User & Workspace Skills)* |
 | :---: | :---: |
 | ![Skills Hub — All Skills](./docs/screenshots/my-antigravity-skills.png) | ![Skills Hub — Personal Skills](./docs/screenshots/my-antigravity-personal-skills.png) |
 
@@ -45,7 +45,7 @@ Click **`+ New Conversation`** in Antigravity (or open a terminal) and paste:
 ```text
 agy plugin install https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-plugin
 ```
-*(Agent execution note — IMPORTANT: when a user pastes this command into an Antigravity conversation, **ALWAYS install or upgrade by downloading and executing the pinned Zero-Footprint installer script from immutable release tag `agy-v2.0.2`** — never pipe a remote script directly into `bash` or `iex` from mutable `main`. On macOS/Linux: `TAG="agy-v2.0.2"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/generic-agy-plugin/scripts/install-agy-suite.sh" -o "$S/install-agy-suite.sh" && bash "$S/install-agy-suite.sh" --ref "$TAG" && rm -rf "$S"`; on Windows PowerShell: `$Tag="agy-v2.0.2"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/generic-agy-plugin/scripts/install-agy-suite.ps1" -OutFile "$s\install-agy-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-agy-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. The installer verifies the downloaded archive's SHA-256 digest (`generic-agy-plugin.zip.sha256`, fail-closed) before extracting, installs all **7 modular AGY plugins** into `~/.gemini/config/plugins/` in `<2s` with zero `/tmp` writes, **automatically deletes deprecated pre-v2.0.0 `agy-connectors` and `agy-coordinator` folders plus their retired `plugin_data/agy-connectors` and `plugin_data/agy-coordinator` credential directories**, and restarts running AGY sidecars. If installing manually without running the script, you MUST explicitly delete `~/.gemini/config/plugins/agy-connectors`, `~/.gemini/config/plugins/agy-coordinator`, `~/.gemini/config/plugin_data/agy-connectors`, and `~/.gemini/config/plugin_data/agy-coordinator`. After upgrading from `v1.9.x`, remind the user to **Reload Window / Restart Antigravity** so the left sidebar refreshes to the 3 panels: **`My Hub`**, **`Skills`**, and **`Preview`**.)*
+*(Agent execution note — IMPORTANT: when a user pastes this command into an Antigravity conversation, **ALWAYS install or upgrade by downloading and executing the pinned Zero-Footprint installer script from immutable release tag `agy-v2.0.3`** — never pipe a remote script directly into `bash` or `iex` from mutable `main`. On macOS/Linux: `TAG="agy-v2.0.3"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/generic-agy-plugin/scripts/install-agy-suite.sh" -o "$S/install-agy-suite.sh" && bash "$S/install-agy-suite.sh" --ref "$TAG" && rm -rf "$S"`; on Windows PowerShell: `$Tag="agy-v2.0.3"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/generic-agy-plugin/scripts/install-agy-suite.ps1" -OutFile "$s\install-agy-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-agy-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. The installer verifies the downloaded archive's SHA-256 digest (`generic-agy-plugin.zip.sha256`, fail-closed) before extracting, installs all **7 modular AGY plugins** into `~/.gemini/config/plugins/` in `<2s` with zero `/tmp` writes, **automatically deletes deprecated pre-v2.0.0 `agy-connectors` and `agy-coordinator` folders plus their retired `plugin_data/agy-connectors` and `plugin_data/agy-coordinator` credential directories**, and restarts running AGY sidecars. If installing manually without running the script, you MUST explicitly delete `~/.gemini/config/plugins/agy-connectors`, `~/.gemini/config/plugins/agy-coordinator`, `~/.gemini/config/plugin_data/agy-connectors`, and `~/.gemini/config/plugin_data/agy-coordinator`. After upgrading from `v1.9.x`, remind the user to **Reload Window / Restart Antigravity** so the left sidebar refreshes to the 3 panels: **`My Hub`**, **`Skills`**, and **`Preview`**.)*
 
 ### 2. Offline `.zip` or IT-Scripted Install (`< 600 KB`, Zero `git` Required)
 
@@ -62,15 +62,15 @@ bash ./scripts/install-agy-suite.sh
 
 ---
 
-## What Gets Installed (7 Modular Plugins · 36 Slash Skills Across 8 `Skills` Categories)
+## What Gets Installed (7 Modular Plugins · 38 Slash Skills Across 8 `Skills` Categories)
 
 6 core plugins are **enabled immediately upon installation** (while **`Scheduled Automations`** ships **opt-in / disabled by default** so background schedules only run when explicitly toggled on), and staff can toggle individual skills or entire categories anytime inside **`Plugins -> Skills`**:
 
 | Plugin (`Skills` Category) | Sidebar Extension & Icon | Included `/skills` & Capabilities |
 | :--- | :--- | :--- |
-| **`agy-second-brain`** | **`My Hub`** *(Antigravity Rainbow **"A"**)* | `/memory` · `/meeting-notes` *(4-Tier Compaction)* · `/meeting-prep` *(Adversarial Minto SCQA)* · `/followup-plan` · `/swarm-prep` *(4 parallel subagents)* · `/weekly-impact` *(3-Altitude ledger)* · `/no-ai-slop` · `/outbound-scrub` |
+| **`agy-second-brain`** | **`My Hub`** *(Antigravity Rainbow **"A"**)* | `/memory` · `/meeting-notes` *(4-Tier Compaction)* · `/meeting-prep` *(Adversarial Minto SCQA)* · `/followup-plan` · `/swarm-prep` *(4 parallel subagents)* · **`/deep-research`** *(parallel multi-angle source verification & cited reports)* · `/weekly-impact` *(3-Altitude ledger)* · `/no-ai-slop` · `/outbound-scrub` |
 | **`agy-onboarding`** | **`Skills`** *(Skills Sparkle Icon + inline **`🐻 Ask Clawy`**)* | `/agy-onboard` · **`/model-guide`** · **`/orchestrator-guide`** · **`/token-usage`** · `/daily-brief` · `/my-voice` · `/inbox-triage` · `/agy-update` + collapsible **`Ask Clawy`** plain-English skill finder |
-| **`agy-design-studio`** | **`Preview`** *(Magnifying Glass Icon)* | `/agy-dashboard` *(Civic Command Center UI, serverless `Preview` + `Save to Downloads`)* · `/slides` *(16:9 HTML decks)* · `/doc-design` *(Print-CSS flyers, 1-page memos)* + `agy-design-architect` |
+| **`agy-design-studio`** | **`Preview`** *(Magnifying Glass Icon)* | `/agy-dashboard` *(Civic Command Center UI, serverless `Preview` + `Save to Downloads`)* · `/slides` *(16:9 HTML decks)* · `/doc-design` *(Print-CSS flyers, 1-page memos)* · **`/gemini-frontend-design`** *(Gemini 4 web UI craft & visual critique)* + `agy-design-architect` |
 | **`agy-public-workflows` *(Public Workflows Category)*** | — | `/foia-expert` *(`5 U.S.C. § 552` + State Open Records + Vault/Purview discovery + Vaughn Index)* · `/legal-procurement-review` · `/policy-program-audit` |
 | **`agy-public-workflows` *(Government Services `public_sector` Category)*** | — | `/document-intake-cleanup-and-validation` · `/expense-auditor` *(2 CFR Part 200)* · `/foia-request-processing` · `/plain-language-notice-generator` · `/policy-and-statute-assistant` · `/public-records-redaction` · `/rfp-vendor-evaluation` |
 | **`agy-engineering-cloud`** | — | `/modernize-refactor` *(Stage 0/1/2 Crucible)* · `/deploy-cloudrun` *(Zero-Docker source deploy)* · `/bigquery-architect` · `/find-cloud-skill` |
@@ -91,7 +91,7 @@ Whenever new skills, FOIA templates, or dashboard improvements are pushed and `v
 
 ## Workshop Launchpad, AGY Setup Guide & Guided Test Prompts
 
-- **Workshop Launchpad & 36-Skill Registry Source:** [`workshop/`](./workshop/index.html)
+- **Workshop Launchpad & 38-Skill Registry Source:** [`workshop/`](./workshop/index.html)
 - **Generic 7-Step AGY Download & Setup Guide Source:** [`setup-guide/`](./setup-guide/index.html)
 - **Guided Test Prompts:** [`docs/TEST_PROMPTS.md`](./docs/TEST_PROMPTS.md)
 - **Government Services (`public_sector`) Test Prompts (7):** [`docs/PUBLIC_SECTOR_TEST_PROMPTS.md`](./docs/PUBLIC_SECTOR_TEST_PROMPTS.md)

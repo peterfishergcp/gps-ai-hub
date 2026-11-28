@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Fast (<2 second) Zero-Footprint installer & updater for the Public Sector Antigravity Suite (v2.0.2).
+  Fast (<2 second) Zero-Footprint installer & updater for the Public Sector Antigravity Suite (v2.0.3).
 .DESCRIPTION
   Stages strictly inside $HOME\.gemini\config\.install_stage_<guid> (zero %TEMP% writes, zero
   local MCP subprocesses, zero standalone Node/Python/Git required). Verifies SHA-256 integrity
@@ -15,7 +15,7 @@ param(
   [string]$ZipUrl = "",
 
   [Parameter(Mandatory = $false)]
-  [string]$Ref = "agy-v2.0.2",
+  [string]$Ref = "agy-v2.0.3",
 
   [Parameter(Mandatory = $false)]
   [string]$ExpectedSha256 = "",
@@ -34,7 +34,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$SuiteVersion = "2.0.2"
+$SuiteVersion = "2.0.3"
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 if ($Ref -notmatch '^[A-Za-z0-9._/-]+$' -or $Ref.Contains('..')) {
   throw "Refusing invalid -Ref value: $Ref"

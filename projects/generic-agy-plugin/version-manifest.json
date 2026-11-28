@@ -1,7 +1,7 @@
 {
-  "suiteVersion": "2.0.2",
-  "updatedAt": "2026-11-26T22:00:00Z",
-  "skillCount": 36,
+  "suiteVersion": "2.0.3",
+  "updatedAt": "2026-11-28T22:10:00Z",
+  "skillCount": 38,
   "skillManifest": {
     "agy-dashboard": {
       "plugin": "agy-design-studio",
@@ -29,6 +29,15 @@
       "files": {
         "SKILL.md": "fff06539dedaea5407c4d40be2190828698bab7b616ab403e97c356e99a62c39",
         "references/executive_comms_templates.md": "7db9cd9afa82bb890029de78ad243d045ec4c772a0562ffb84fdb9f98f6ed2cd"
+      }
+    },
+    "gemini-frontend-design": {
+      "plugin": "agy-design-studio",
+      "skill": "gemini-frontend-design",
+      "treeSha256": "33c294709ab0f0ff",
+      "files": {
+        "NOTICE": "e11f072734d6fa912efdf7bc8d8ac9485882094f9f4e9683d540a2e46cdad0e2",
+        "SKILL.md": "ddb259be8994bd83beaac0c70eaa0d199175c4b54e4200bed5b82c0ec1614e23"
       }
     },
     "slides": {
@@ -84,12 +93,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "243c35f44ceb886b",
+      "treeSha256": "216289025306f818",
       "files": {
-        "SKILL.md": "8e886750ce6753286ec03059bf8a778128985944e4e029e4bf03fce247225318",
+        "SKILL.md": "fc16a3adf42c6b43a6da78ce28f6861feccca78ffa7b332ed9b87700cebb63c5",
         "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
-        "scripts/install-agy-suite.ps1": "4f00d6f814fd967fa84786d3233ff2550994be4dbfe5adb61310a5119d64e6ee",
-        "scripts/install-agy-suite.sh": "33d4f6c6007bcd020eab5190f139ebf13b4bbd9ce35c32d5f4f444a87806785d"
+        "scripts/install-agy-suite.ps1": "5eca060ef5136f707153eb1f8d18c6a15b7780a8ac3e98092ef8631f79228e72",
+        "scripts/install-agy-suite.sh": "b2ab7cd5e51a1a998e985fec24cb4064f20e582aafbcc5813b671a427b44fc9a"
       }
     },
     "daily-brief": {
@@ -236,6 +245,15 @@
         "SKILL.md": "7309fee226cff3a725dee33888b21af58fa0fdda1aec5afb83b84f8bb19ba896"
       }
     },
+    "deep-research": {
+      "plugin": "agy-second-brain",
+      "skill": "deep-research",
+      "treeSha256": "da53244761d85396",
+      "files": {
+        "NOTICE": "e11f072734d6fa912efdf7bc8d8ac9485882094f9f4e9683d540a2e46cdad0e2",
+        "SKILL.md": "8a6281487e06c65348a51eb0862b1f1782c8355cf1ceece096350f66acd86b8e"
+      }
+    },
     "followup-plan": {
       "plugin": "agy-second-brain",
       "skill": "followup-plan",
@@ -347,11 +365,11 @@
       "plugin": "agy-onboarding",
       "sidecar": "agy-skill-manager",
       "files": {
-        "app.js": "c40fd1cc1d072648d73e4c4c5dc201c648c88d7bb4f7e8893266e4114a0a3670",
+        "app.js": "bc1128fbaa50e6310d563549b1b002f9b393f1475664b3e6ad1a1a78d9f4b0c9",
         "index.html": "75a2dcb5f9a5c1d2a31e8f563a4e19177004a349bc4c71aa1aad5f29b6298659",
         "main.mjs": "faa8f8cc2c97ddf5dc0eb7af3dd034f78414ef55a88c63322d3fc6a40f474f41",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "f0ccd16e9e179d15502d44a439d2c84d934ed95e55688c6b89240e1954f07864",
+        "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
         "sidecar.json": "95aa274a95f7ad733a972869053e9f836146bfe0debef533b454355442d0ae65",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "6e296c9d4871aeb8bead7459c8a344f93cb9c181a9c66f1824e94ad33a0b9edf",
@@ -376,7 +394,7 @@
         "index.html": "656c27610258dcf24aacf3b1524c60244e166ece033dff4c3e1d2280041f7191",
         "main.mjs": "ab81dda31483f284c15c5adac65900030f4a7252802c7fec780d9bcdba2b3786",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "f0ccd16e9e179d15502d44a439d2c84d934ed95e55688c6b89240e1954f07864",
+        "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
         "sidecar.json": "b7b2ae2acaa7cd2cdea56dc5373dd36965fbbe5312b00b04e5d55e741a9a7bf5",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "6e296c9d4871aeb8bead7459c8a344f93cb9c181a9c66f1824e94ad33a0b9edf",
