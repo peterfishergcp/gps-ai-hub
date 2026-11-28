@@ -1,6 +1,6 @@
 {
   "channelUrl": "https://www.youtube.com/@PeterFisher-gps-google",
-  "updatedAt": "2026-11-26T04:05:00Z",
+  "updatedAt": "2026-11-28T22:10:00Z",
   "videos": [
     {
       "id": "vid-suite-overview",
@@ -10,7 +10,7 @@
       "dateLabel": "Nov 2026",
       "title": "West Virginia Antigravity Suite \u2014 Complete Tour",
       "summary": "Practical tour of where to click across WV My Hub Overview, Action Items, WV Skills (with inline Ask Clawy \ud83d\udc3b) & Personal Skills, TokenEconomics, WV Preview, and built-in Google Workspace connectors.",
-      "url": "https://www.youtube.com/watch?v=_VjZQ2_HkSA",
+      "url": "https://www.youtube.com/watch?v=f6yBqhO_Hvc",
       "tryLabel": "Tour My Workspace \u2192",
       "tryPrompt": "/daily-brief Walk me through my workspace Overview, open Action Items, Personal Skills, and TokenEconomics health."
     },
@@ -22,7 +22,7 @@
       "dateLabel": "Nov 2026",
       "title": "West Virginia Antigravity Suite \u2014 60-Second Install & Turbo Mode Guide",
       "summary": "Step-by-step WV guide to pasting the wv-antigravity-suite command, using \u26a1 Turbo during setup vs. \ud83d\udd12 Default daily, and enabling built-in Google Workspace connectors (Gmail, Drive, Docs, Sheets, Slides, Calendar) under Customizations.",
-      "url": "https://www.youtube.com/watch?v=OjdnOHKMfNA",
+      "url": "https://www.youtube.com/watch?v=f9fuvFpQHlY",
       "tryLabel": "Run 60s Setup \u2192",
       "tryPrompt": "/memory Check my role profile, writing voice, and personal memory setup and confirm Default review safety best practices."
     },
@@ -33,8 +33,8 @@
       "badge": "2.5 Min \u00b7 How-To Video",
       "dateLabel": "Nov 2026",
       "title": "Using 1-Click Skills, Personal Skills & Visual Previews (Dashboards & Slides)",
-      "summary": "How to run 36 ready-made skills in WV Skills, create Personal Skills (+ New Skill), search & filter artifacts in WV Preview, and Save to Downloads or Open in Browser.",
-      "url": "https://www.youtube.com/watch?v=EBNOPmh48d0",
+      "summary": "How to run 38 ready-made skills in WV Skills, create Personal Skills (+ New Skill), search & filter artifacts in WV Preview, and Save to Downloads or Open in Browser.",
+      "url": "https://www.youtube.com/watch?v=7mdc45wIhpA",
       "tryLabel": "Build Sample Deck \u2192",
       "tryPrompt": "/slides Create a crisp 5-slide executive readiness briefing deck with speaker notes and open the rendered visual preview in WV Preview."
     },
@@ -58,7 +58,7 @@
       "dateLabel": "Nov 2026",
       "title": "How to Use Ask Clawy \ud83d\udc3b \u2014 Plain-English Skill & Chat Assistant in WV Skills",
       "summary": "How to click the Ask Clawy \ud83d\udc3b bear icon right beside the WV Skills search bar to match the right West Virginia skill in plain English or launch a chat in 1 click.",
-      "url": "https://www.youtube.com/watch?v=TeWdmiyXnxo",
+      "url": "https://www.youtube.com/watch?v=i8-6RDjmBes",
       "tryLabel": "Run Daily Brief \u2192",
       "tryPrompt": "/daily-brief Summarize my active priorities, open Action Items, and any follow-ups waiting on me."
     }

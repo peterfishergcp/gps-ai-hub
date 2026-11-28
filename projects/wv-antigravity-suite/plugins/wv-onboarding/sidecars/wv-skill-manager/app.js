@@ -379,7 +379,14 @@
       claude: ['model-guide', 'orchestrator-guide'],
       model: ['model-guide', 'orchestrator-guide'],
       memory: ['memory', 'wv-onboard', 'weekly-impact'],
-      swarm: ['swarm-prep', 'weekly-impact'],
+      swarm: ['swarm-prep', 'deep-research', 'weekly-impact'],
+      research: ['deep-research', 'swarm-prep', 'policy-and-statute-assistant'],
+      investigate: ['deep-research', 'swarm-prep'],
+      survey: ['deep-research', 'policy-program-audit'],
+      website: ['gemini-frontend-design', 'wv-dashboard', 'slides'],
+      frontend: ['gemini-frontend-design', 'ui', 'web', 'css', 'design'],
+      webpage: ['gemini-frontend-design', 'doc-design'],
+      landing: ['gemini-frontend-design'],
     };
 
     const rawTokens = lower

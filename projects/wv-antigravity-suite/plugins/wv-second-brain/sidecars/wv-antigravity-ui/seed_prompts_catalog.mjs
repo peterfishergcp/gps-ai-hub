@@ -275,6 +275,13 @@ export const CURATED_SKILL_SEEDS = {
     seedPrompt:
       '/doc-design Design a 1-page print-ready executive decision memo and stakeholder eligibility checklist with high-contrast callout boxes and clean print pagination.',
   },
+  'gemini-frontend-design': {
+    title: 'Gemini Frontend Design (Gemini 4 UI Craft)',
+    subtitle: 'Format-fit openings, 2-font / 3-size typography, WCAG AA contrast & visual audit',
+    badge: 'Gemini 4 UI',
+    seedPrompt:
+      '/gemini-frontend-design Build a clean, accessible public-sector web portal page for our citizen grant tracker with crisp typography discipline, WCAG AA contrast, and responsive layout.',
+  },
 
   // 4. Public / WV State Workflows
   'foia-expert': {
@@ -432,6 +439,13 @@ export const CURATED_SKILL_SEEDS = {
     badge: '4-Agent Swarm',
     seedPrompt:
       '/swarm-prep Run a 4-agent parallel 360 prep pack for my top active initiative—combining initiative status, an L100-L300 talk track with a Mermaid diagram, SCQA pushback, and a pre-scrubbed [Draft-Only] recap.',
+  },
+  'deep-research': {
+    title: 'Multi-Agent Deep Research & Synthesis',
+    subtitle: 'Spawns parallel subagents to verify primary sources & synthesize cited reports',
+    badge: 'Multi-Agent',
+    seedPrompt:
+      '/deep-research Run a parallel multi-angle investigation comparing state broadband grant compliance rules, verify primary federal & state sources, and deliver a cited briefing.',
   },
   'weekly-impact': {
     title: 'Friday 3-Altitude Weekly Impact Rollup',
