@@ -389,7 +389,7 @@
       "plugin": "wv-second-brain",
       "sidecar": "wv-antigravity-ui",
       "files": {
-        "antigravity_updates.mjs": "f3cad6bcff0d0d3d91ed565897900678f6cad7ea15f777dbebac6013fd5b9230",
+        "antigravity_updates.mjs": "13a568ebab13ff60268ce5c86f74747f5e7836447724058897da3840912a2826",
         "app.js": "b55c7b42626d3df8b448400ba05ecdc084d516e07bd6865ff558a8447e91efb8",
         "index.html": "57e7179fb052e17f8c28d1c9b83ae3999aaf1ba80341d4a0891135ea262670a3",
         "main.mjs": "2e89162dd229e3ce9a4269a1c9fac058297a36d1da2f486473ad8f50b653c910",

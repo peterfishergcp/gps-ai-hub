@@ -1,6 +1,6 @@
 {
   "channelUrl": "https://www.youtube.com/@PeterFisher-gps-google",
-  "updatedAt": "2026-11-28T22:10:00Z",
+  "updatedAt": "2026-11-30T18:15:00Z",
   "videos": [
     {
       "id": "vid-suite-overview",
@@ -22,7 +22,7 @@
       "dateLabel": "Nov 2026",
       "title": "West Virginia Antigravity Suite \u2014 60-Second Install & Turbo Mode Guide",
       "summary": "Step-by-step WV guide to pasting the wv-antigravity-suite command, using \u26a1 Turbo during setup vs. \ud83d\udd12 Default daily, and enabling built-in Google Workspace connectors (Gmail, Drive, Docs, Sheets, Slides, Calendar) under Customizations.",
-      "url": "https://www.youtube.com/watch?v=f9fuvFpQHlY",
+      "url": "https://www.youtube.com/watch?v=goSQZ3Nvx4w",
       "tryLabel": "Run 60s Setup \u2192",
       "tryPrompt": "/memory Check my role profile, writing voice, and personal memory setup and confirm Default review safety best practices."
     },

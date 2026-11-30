@@ -1,84 +1,98 @@
-# State of West Virginia — Antigravity Suite (`v2.2.6`) Guided Test Prompts
+# State of West Virginia — Antigravity Suite (v2.3.6) Guided Test Prompts
 
-Welcome to **Version 2.2.6** of the **State of West Virginia Antigravity Suite** (`9` modular plugins (`8` active + opt-in `wv-automations`) · `40` ready-to-run skills + auto-discovered **`★ My Personal Skills`** · `4` custom-icon left-sidebar panels (`WV Antigravity`, `WV Clawy`, `WV Skills`, `WV Preview`) · **`TokenEconomics`** dashboard · **`Overview` Updates & Video Walkthroughs Hub** · `100%` zero-footprint storage inside `~/.gemini/config/`).
+Welcome to **Version 2.3.6** of the **State of West Virginia Antigravity Suite**: **7 modular plugins** (6 active immediately plus opt-in `wv-automations`), **38 ready-to-run skills** across 8 categories plus auto-discovered **★ My Personal Skills**, **3 streamlined left-sidebar panels** (**WV My Hub**, **WV Skills** with inline **🐻 Ask Clawy**, and **WV Preview**), built-in **Google Workspace connectors** (**Customizations → Marketplace → Google Workspace**), the **TokenEconomics** spending-cap dashboard, and 5 rebuilt West Virginia video guides—stored 100% zero-footprint inside `~/.gemini/config/` with zero local MCP subprocesses and zero `/tmp` writes.
 
-> [!TIP]
-> **What Changed in `v2.2.6` — `WV Clawy` Multi-Agent Command Center, `◫ Side Panel` Docking, 10-Gate Zero-Footprint CI & 5 WV How-To Videos:**
-> - **Dedicated `WV Skills` Hub:** All `40` curated skills (including **`WV State Skills`**) **plus** your own **`★ My Personal Skills`** (`~/.gemini/config/skills/` & workspace `.gemini/skills/`) live inside **`Extensions → WV Skills`** (Sparkles icon) in the AI-Inbox Card Grid with 1-Click **`Run →`**, `+ New Skill`, `Save My Copy`, and Safe Export secret scanning.
-> - **`TokenEconomics` Dashboard Tab:** Open **`Extensions → WV Antigravity → TokenEconomics`** to track your monthly pooled quota cap, 14-day velocity, Orchestrator + Hydrogen + Workflows playbooks, and amber `/compact` context alerts (`>=160k` tokens).
-> - **`Overview` Updates, 5 WV Videos, `WV Clawy` & `◫ Side Panel`:** Open **`Extensions → WV Antigravity → Overview`** to toggle **`⚡ Orchestrator`**, watch 5 rebuilt West Virginia how-to video guides, open **`WV Clawy`** (Warm Brown Bear icon) for multi-agent **`↗ Pop Out`** split view & voice, and click **`◫ Side Panel`** in any panel header to dock beside your chat. Every test section below includes **both** the **1-Click In-App Starter** and the **Full West Virginia Deep-Test Script**.
+> **Tip:** What Changed in v2.3.6 — Two New Frontier Skills, 3 Streamlined Sidebar Panels, Inline Ask Clawy & Built-In Google Workspace Connectors:
+>
+> • **Two New Skills (36 → 38):** Added `/gemini-frontend-design` (Gemini 4 web UI craft, typography discipline, and WCAG AA visual audits in **WV Design Studio (4)** — see Test 2) and `/deep-research` (parallel multi-agent research with primary-source verification and cited briefings in **Memory & Prep (9)** — see Test 3).
+>
+> • **3 Streamlined Sidebar Panels & Inline 🐻 Ask Clawy:** **WV My Hub** (renamed from WV Antigravity), **WV Skills** (now featuring inline **🐻 Ask Clawy** plain-English skill matching right beside the search bar), and **WV Preview** (searchable, newest-first deliverable viewer with **Save to Downloads ↓** and **Open in Browser ↗**). Legacy `wv-connectors` and `wv-coordinator` plugins are retired and automatically pruned on upgrade.
+>
+> • **Built-In Google Workspace Connectors & Security Hardening:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under **Customizations → Marketplace → Google Workspace** (replacing the retired local connector plugin). Includes pinned-tag `wv-v2.3.6` fail-closed SHA-256 verification, CSP-sandboxed previews, and 5 rebuilt West Virginia how-to videos inside **WV My Hub → Overview**.
 
 ## Before You Begin
 
-- **What you'll need:** Your state-managed laptop, your official `@wv.gov` Google Business Account, and about **15–30 minutes**.
+- **What you will need:** Your state-managed laptop, your official `@wv.gov` Google Business Account, and about **15–30 minutes**.
 - **Sample data only during pilot testing:** Every scenario in this guide uses synthetic sample data. **Do not paste real constituent SSNs, live PII, or confidential case records during pilot evaluation.**
-- **Questions?** Contact your agency pilot coordinator (`[Name / Email / Chat Space]`).
-
----
+- **Questions?** Reach out to your agency pilot coordinator or Google Public Sector workshop lead.
 
 ## Quick 3-Step Setup (Zero-Footprint State Laptop Standard)
 
-1. **Step 1 — Sign In to Antigravity Desktop (`@wv.gov` Business Account):** Follow the [7-Step WV Antigravity Sign-In Guide](https://serve-dot-zipline.appspot.com/asset/18726ad2-eb6d-5295-baf2-86442bb8f3df/zpc/gktu4puu98z/), or open the interactive [West Virginia Antigravity v2.2.6 Launchpad](../workshop/index.html) in Chrome or Edge.
-2. **Step 2 — Install the `v2.2.6` Suite (From a New Conversation in Antigravity):** Click **`+ New Conversation`**, optionally switch **`Request Review`** (bottom-right of the prompt box) to **`Turbo`** during setup so you are not prompted 9 times (then switch back to **`Default`** once complete), and paste:
+**Step 1 — Sign In to Antigravity Desktop (`@wv.gov` Business Account):** Follow the [7-Step WV Antigravity Sign-In Guide](https://serve-dot-zipline.appspot.com/asset/18726ad2-eb6d-5295-baf2-86442bb8f3df/zpc/gktu4puu98z/), or open the interactive [State of West Virginia Antigravity v2.3.6 Launchpad](https://serve-dot-zipline.appspot.com/asset/699d654b-30e7-55d7-951c-c3f5727a6847/zpc/x9mgzh5ng36/) in Chrome or Edge.
 
-```text
+![State of West Virginia Antigravity v2.3.6 Launchpad](./img/wv-launchpad-v236.png)
+*Interactive West Virginia Antigravity v2.3.6 Launchpad with 3-step onboarding, 5 how-to videos, and 38 searchable skills.*
+
+**Step 2 — Install or Upgrade to the v2.3.6 Suite (From a New Conversation in Antigravity):** Click **+ New Conversation**, optionally switch **Request Review** (bottom-right of the prompt box) to **⚡ Turbo** during setup so you are not prompted repeatedly, paste the 1-line command below, and switch back to **🔒 Default** once complete:
+
+```bash
 agy plugin install https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-antigravity-suite
 ```
 
-> **Pinned Release Terminal / PowerShell Option (Zero `git`, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** Download the pinned release installer (`wv-v2.3.6`) into `$HOME/.gemini/config/.install_stage_dl`, inspect it if desired, and run it — on Windows PowerShell 5.1 (`$Tag="wv-v2.3.6"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`) or macOS/Linux Terminal (`TAG="wv-v2.3.6"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`). All staging stays strictly inside `$HOME/.gemini/config/`.
+![Paste 1-Line Install Command Into a New Conversation](./img/wv-install-paste-v236.png)
+*Paste the 1-line install command directly into a new Antigravity conversation (optional Turbo mode during setup).*
 
-3. **Step 3 — Open the 4 West Virginia Panels & Dock in 1 Click:** Look at the **`Plugins` / `Extensions`** rail on the left side of Antigravity. In `v2.2.6`, you will see four West Virginia panels (`WV Antigravity`, `WV Clawy`, `WV Skills`, `WV Preview`)—each with its own custom icon, a live hoverable **`5h: in | out | thinking`** token pill, and a top-right **`◫ Side Panel`** button to dock beside any conversation (also reachable via **`⋮ → Plugins`**).
+> **Note:** **Pinned Release Terminal / PowerShell Option (Zero Git, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** To run the pinned `wv-v2.3.6` installer directly from Windows PowerShell 5.1, run `$Tag="wv-v2.3.6"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. On macOS/Linux, run `TAG="wv-v2.3.6"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`. Upgrading from `v2.2.x` automatically removes deprecated `wv-connectors` and `wv-coordinator` folders—reload or restart Antigravity once the upgrade finishes so the left sidebar refreshes to the 3 panels.
 
-![West Virginia Antigravity v2.2.6 Launchpad](./screenshots/wv-launchpad.png)
+**Step 3 — Open the 3 West Virginia Panels:** Look under **Plugins** on the left sidebar of Antigravity Desktop. You will see three streamlined West Virginia panels (**WV My Hub**, **WV Skills**, and **WV Preview**)—each with its own custom icon and a live hoverable token meter pill in the header.
 
----
+![Successful v2.3.6 Installation Showing 3 Left-Sidebar Panels and WV My Hub](./img/wv-installed-my-hub-v236.png)
+*Successful v2.3.6 installation showing WV Preview, WV Skills, and WV My Hub in the left sidebar plus the 5 rebuilt WV video walkthroughs.*
 
-## Meet the 4 West Virginia Left-Sidebar Panels (`v2.2.6`)
+## Meet the 3 West Virginia Left-Sidebar Panels (v2.3.6)
 
-![Four West Virginia Left-Sidebar Panels](./screenshots/wv-sidebar-4-icons.png)
+The table below summarizes the three active panels in v2.3.6 and the fastest 1-click starting point inside each one.
 
 | Left-Sidebar Panel | Sidebar Icon | What It Does | Fastest 1-Click Action (No Copy-Paste) |
 | :--- | :--- | :--- | :--- |
-| **`WV Antigravity`** | Antigravity Rainbow **A** | Daily command center with **Overview** (`⚡ Orchestrator` + Updates & 5 WV Video Guides), AI Inbox **Action Items**, **Initiatives**, **Stakeholders**, and **TokenEconomics** (monthly cap & spend playbooks). | Toggle **`⚡ Orchestrator`** on `Overview` or check your monthly cap in **`TokenEconomics`**. |
-| **`WV Clawy`** | Warm Brown Bear | Multi-Agent Command Center & Voice Hub: 5-state attention triage (`Needs You`, `Working`, `Ready for Review`, `Idle`), **`↗ Pop Out`** split chat, 2-level `Group → Goal → Task` sprints, Instant Voice (No Login), and `Kore` Gemini Live voice. | Click **`📊 Summarize my agents`**, **`↗ Pop Out`** on any active agent card, or **`◫ Side Panel`** to dock. |
-| **`WV Skills`** | Sparkles | Dedicated AI-Inbox Card Grid for all **40 suite skills** (including **`WV State Skills`**) **plus** auto-discovered **`★ My Personal Skills`** (`~/.gemini/config/skills/` & `.gemini/skills/`), GE Hub, Safe Export & `<1s` `Sync Updates`. | Click **`Run →`** on any skill card, **`+ New Skill`**, or **`★ My Personal Skills`**. |
-| **`WV Preview`** | Magnifying Glass | Serverless visual viewer for West Virginia Executive Dashboards, 16:9 Slide Decks, and Stakeholder Flyers (`0` local ports). | Click any captured deliverable pill, or click **`Download HTML`** / **`Print / PDF`**. |
+| **WV My Hub** | Antigravity Rainbow **A** | Daily command center with **Overview** (⚡ Orchestrator, 6-step Quick Adoption Checklist with Show Checklist restore toggle, and 5 WV video guides), AI Inbox **Action Items**, **Initiatives**, **Stakeholders**, and **TokenEconomics** (monthly pooled cap and spend playbooks). | Toggle **⚡ Orchestrator** on **Overview**, click **Reply** on an Action Item, or open **TokenEconomics**. |
+| **WV Skills** | Sparkles | Dedicated AI-Inbox Card Grid for all **38 suite skills** (including **WV State Skills**, `/gemini-frontend-design`, and `/deep-research`) plus auto-discovered **★ My Personal Skills** (`~/.gemini/config/skills/` and workspace `.gemini/skills/`), inline **🐻 Ask Clawy** plain-English skill finder, `+ New Skill`, Safe Export secret scanner, and &lt;1s **Sync Updates**. | Click **Run →** on any skill card, or click **🐻 Ask Clawy** beside the search bar. |
+| **WV Preview** | Magnifying Glass | Searchable, newest-first serverless visual viewer for WV Executive Dashboards, Frontend Web Portals, 16:9 Slide Decks, and Branded Flyers (0 local ports, CSP-sandboxed). | Filter artifacts by type or search, then click **Save to Downloads ↓** (shows exact Downloads path + Copy Path) or **Open in Browser ↗**. |
 
-![WV Antigravity Skills Tab 1-Click Run Buttons](./screenshots/wv-antigravity-skills-1click.png)
+![WV My Hub Overview, 6-Step Adoption Checklist and Updates Hub](./img/wv-my-hub-overview-v236.png)
+*WV My Hub Overview with ⚡ Orchestrator prompt bar, 6-step Quick Adoption Checklist (including Connect Google Workspace), and live quota tracker.*
 
-![WV Antigravity Overview Tab](./screenshots/wv-antigravity-overview.png)
+### 5 Rebuilt West Virginia How-To Video Guides (2.5–3 Min Each)
 
----
+All five updated walkthrough videos are embedded directly inside **WV My Hub → Overview** and are also watchable on YouTube:
 
-## Recommended Order of Guided Tests (`v2.2.6`)
+- **1. Complete Tour (3 min):** [West Virginia Antigravity Suite — Complete Tour](https://www.youtube.com/watch?v=f6yBqhO_Hvc)
+- **2. 60-Second Install & Turbo Mode (2.5 min):** [West Virginia Antigravity Suite — 60-Second Install & Turbo Mode Guide](https://www.youtube.com/watch?v=goSQZ3Nvx4w)
+- **3. 1-Click Skills, Personal Skills & WV Preview (2.5 min):** [Using 1-Click Skills, Personal Skills & Visual Previews (Dashboards & Slides)](https://www.youtube.com/watch?v=7mdc45wIhpA)
+- **4. Orchestrator & TokenEconomics (2.5 min):** [Working Faster with Orchestrator & Managing TokenEconomics](https://www.youtube.com/watch?v=UNkIaYH8O6M)
+- **5. Inline Ask Clawy 🐻 in WV Skills (2.5 min):** [How to Use Ask Clawy — Plain-English Skill & Chat Assistant in WV Skills](https://www.youtube.com/watch?v=i8-6RDjmBes)
+
+## Recommended Order of Guided Tests (v2.3.6)
+
+Every test below offers **Option A (1-Click In-App Starter)** inside **WV Skills** or **WV My Hub** and **Option B (Full West Virginia Deep-Test Script)** for hands-on copy-paste evaluation.
 
 | Test # | Focus Area & Plugin | Audience | 1-Click Ready? |
 | :--- | :--- | :--- | :--- |
-| **Test 1 (Start Here)** | **WV Dashboards, 16:9 Slides, Flyers & `WV Preview`** (`wv-design-studio`) | Everyone | Yes — `Run →` on `/wv-dashboard`, `/slides`, `/doc-design` |
-| **Test 2** | **Gemini 4, Claude 5.5, Orchestrator & Live Token Meter** (`wv-onboarding`) | Everyone + IT | Yes — `Run →` on `/model-guide`, `/orchestrator-guide`, `/token-usage` |
-| **Test 3** | **Onboarding, Daily Brief, My Voice (`/my-voice`) & Inbox Triage** (`wv-onboarding`) | Everyone | Yes — `Run →` in `WV Antigravity` or `WV Skills` |
-| **Test 4** | **`WV State Skills`: WV FOIA (`§ 29B-1-4`), Legal Redlining & Policy Audit** (`wv-state-workflows`) | Legal, FOIA, Program Staff | Yes — Filter pill **`WV State Skills (3)`** → `Run →` |
-| **Test 5** | **Zero-Footprint Memory, AI Inbox `Action Items`, SCQA Prep & Anti-Slop** (`wv-second-brain`) | Everyone | Yes — `Action Items` tab + `Memory & Prep (8)` |
-| **Test 6** | **`TokenEconomics` Spending Cap, `★ My Personal Skills` & `Overview` Updates Hub** (`WV Antigravity` + `WV Skills`) | Everyone | Yes — Open `TokenEconomics` & `★ My Personal Skills` |
-| **Test 7** | **Legacy App Refactoring, Cloud Run & BigQuery SQL** (`wv-engineering-cloud`) | Developers & Data Analysts | Yes — Filter pill **`WV Engineering (4)`** → `Run →` |
-| **Test 8** | **Security & Cloud Readiness ("Catch the 4 Real-World Mistakes")** (`wv-security`) | CISO, Security & Cloud IT | Yes — 1-click workspace scan or paste 4-bug snippet |
-| **Test 9** | **Federated Gemini Enterprise (`GE`) Connectors** (`wv-connectors`) | IT & Power Users | Yes — `GE Connector Hub` button or `/connect-ge` |
-| **Test 10 (New in `v2.2.6`)** | **`WV Clawy` Multi-Agent Command Center, `↗ Pop Out` Split Chat & Voice** (`wv-coordinator`) | Everyone + Leads | Yes — Click **`WV Clawy`** (Brown Bear) → **`📊 Summarize my agents`** or `Run →` `/wv-coordinator` |
-| **Test 11 (Run Last)** | **4-Agent Parallel Swarm, 3-Altitude Weekly Impact & Opt-In Automations** (`wv-second-brain` + `wv-automations`) | Power Users & Leads | Yes — `Run →` on `/swarm-prep` & `/weekly-impact` |
+| **Test 1 (Start Here)** | **WV Dashboards, 16:9 Slides, Flyers & WV Preview** (`wv-design-studio`) | Everyone | Yes — **WV Design Studio (4)** → `Run →` on `/wv-dashboard`, `/slides`, `/doc-design` |
+| **Test 2 (New in v2.3.6)** | **Frontend Web UI Craft (`/gemini-frontend-design`)** (`wv-design-studio`) | Designers, Devs & Program Leads | Yes — **WV Design Studio (4)** → `Run →` on `/gemini-frontend-design` |
+| **Test 3 (New in v2.3.6)** | **Multi-Agent Deep Research (`/deep-research`)** (`wv-second-brain`) | Policy, Research & Leadership | Yes — **Memory & Prep (9)** → `Run →` on `/deep-research` |
+| **Test 4** | **Gemini 4, Claude 5.5, Orchestrator & Live Token Meter** (`wv-onboarding`) | Everyone + IT | Yes — **WV Onboarding (8)** → `Run →` on `/model-guide`, `/orchestrator-guide`, `/token-usage` |
+| **Test 5** | **Onboarding, Daily Brief, My Voice (`/my-voice`) & Inbox Triage** (`wv-onboarding`) | Everyone | Yes — `Run →` in **WV My Hub** or **WV Skills** |
+| **Test 6** | **WV State Skills: WV FOIA (§ 29B-1-4), Legal Redlining & Policy Audit** (`wv-state-workflows`) | Legal, FOIA & Program Staff | Yes — **WV State Skills (3)** → `Run →` |
+| **Test 7** | **Personal Memory, AI Inbox Action Items, SCQA Prep & Anti-Slop** (`wv-second-brain`) | Everyone | Yes — **WV My Hub → Action Items** + **Memory & Prep (9)** |
+| **Test 8** | **TokenEconomics Cap, ★ My Personal Skills & Inline 🐻 Ask Clawy** (`WV My Hub` + `WV Skills`) | Everyone | Yes — Open **TokenEconomics** & click **🐻 Ask Clawy** in **WV Skills** |
+| **Test 9** | **Built-In Google Workspace Connectors** (`Customizations → Marketplace`) | Everyone + IT | Yes — Enable **Docs, Sheets, Slides, Drive, Calendar, Gmail** natively |
+| **Test 10** | **Legacy App Refactoring, Cloud Run & BigQuery SQL** (`wv-engineering-cloud`) | Developers & Data Analysts | Yes — **WV Engineering (4)** → `Run →` |
+| **Test 11** | **Security & Cloud Readiness ("Catch the 4 Real-World Mistakes")** (`wv-security`) | CISO, Security & Cloud IT | Yes — **WV Security (2)** → `Run →` or paste 4-bug snippet |
+| **Test 12 (Run Last)** | **4-Agent Parallel Swarm, 3-Altitude Weekly Impact & Opt-In Automations** (`wv-second-brain` + `wv-automations`) | Power Users & Leads | Yes — **Memory & Prep (9)** → `Run →` on `/swarm-prep` & `/weekly-impact` |
 
-*(For the 7 `Government Services (public_sector)` prompts `PS-1` through `PS-7`, see [`PUBLIC_SECTOR_TEST_PROMPTS.md`](./PUBLIC_SECTOR_TEST_PROMPTS.md).)*
+*(For the 7 **Government Services (`public_sector`)** guided prompts **PS-1 through PS-7**, switch to Tab 2: **Government Services (`public_sector`) v2.3.6**.)*
 
----
+## Test 1 — WV Dashboards, 16:9 Slides, Flyers & WV Preview (`wv-design-studio`)
 
-## Test 1 — WV Dashboards, 16:9 Slides, Flyers & `WV Preview` (`wv-design-studio`)
+- **What this tests:** `/wv-dashboard`, `/slides`, `/doc-design`, and **WV Preview** (serverless visual previews in the Side Pane, grouped date dropdown, **NEW** recency badges, **Save to Downloads ↓** with persistent path confirmation banner, and **Open in Browser ↗** with zero Python or `127.0.0.1` ports).
 
-- **What this tests:** `/wv-dashboard`, `/slides`, `/doc-design`, and **`Extensions → WV Preview`** (serverless visual previews in the Side Pane + `Download HTML` for Chrome/Edge with zero Python or `127.0.0.1` ports).
-
-![WV Preview Mountain State Ready Dashboard](./screenshots/wv-preview.png)
+![WV Preview Serverless Deliverable Viewer](./img/wv-preview-v236.png)
+*WV Preview showing newest-first artifact search, NEW recency pills, Open in Browser, and Save to Downloads.*
 
 ### Option A — 1-Click Starter (No Copy-Paste Needed)
 
-Open **`Extensions → WV Skills`**, click **`WV Design Studio (3)`**, and click **`Run →`** on **`/wv-dashboard`** (or **`/slides`** / **`/doc-design`**):
+Open **WV Skills**, click **WV Design Studio (4)**, and click **Run →** on **`/wv-dashboard`** (or `/slides` / `/doc-design`):
 
 ```markdown
 /wv-dashboard Spin up an interactive Public Sector executive KPI & grant readiness dashboard with 4 KPI cards, regional breakdowns, and live visual Customize Layout.
@@ -91,20 +105,71 @@ Using `/wv-dashboard`, `/slides`, and `/doc-design`, create a West Virginia "Mou
 1. `/wv-dashboard`: Scaffold an interactive West Virginia Command Center dashboard in `./wv-mountain-state-demo/dashboard` (`wv-official` theme) featuring the Capitol Command Navy header (`#0F1A2A`), `Ask Gemini Enterprise` search bar, `2026 SITE READINESS CLOCK` ribbon, numbered tabs (`1. TODAY & TRIAGE`, `2. PRIORITY AGENDA`, `3. PORTFOLIO ANALYTICS` for charts, `4. COUNTY SITE REGISTER` for the register table), green-bordered System Health banner, 4 KPI cards ($40.0M Authorized Funding, Active Pipeline, Qualifying Acreage, Projected Jobs), and dark-navy-header `NEEDS ACTION NOW` + `MY WORK LIST` operational split panels.
 2. `/slides`: Create a 5-slide 16:9 executive briefing deck (`./wv-mountain-state-demo/slides/deck.html`) with keyboard navigation and speaker notes (`N` key).
 3. `/doc-design`: Create a 1-page print-ready stakeholder fact sheet (`./wv-mountain-state-demo/flyer/flyer.html`) comparing WVEDA Loan terms vs. IJDC Grant tiers.
-IMPORTANT — Follow the v2.2.6 WV Design Studio visual preview rules:
+IMPORTANT — Follow the v2.3.6 WV Design Studio visual preview rules:
 - Write the self-contained single-file HTML copies (`dashboard-standalone.html`, `deck.html`, `flyer.html`) to the Conversation Artifact Directory with `UserFacing: true` and embed `<agent-embed>` previews so I see rendered visuals—never link raw workspace `index.html` code files in chat.
-- Do NOT create any 127.0.0.1 or localhost .url.json artifacts and do NOT start python3 -m http.server (all 3 HTML deliverables render serverless in the Side Pane and inside `Extensions -> WV Preview` with an 'Open / Download HTML' button for Chrome/Edge).
+- Do NOT create any 127.0.0.1 or localhost .url.json artifacts and do NOT start python3 -m http.server (all 3 HTML deliverables render serverless in the Side Pane and inside `WV Preview` with 'Save to Downloads' and 'Open in Browser').
 ```
 
----
+## Test 2 (New in v2.3.6) — Frontend Web UI Craft (`/gemini-frontend-design`)
 
-## Test 2 — Gemini 4, Anthropic Claude 5.5, Orchestrator & Live Token Meter (`/model-guide`, `/orchestrator-guide`, `/token-usage`)
+- **What this tests:** The newly bundled **`/gemini-frontend-design`** skill in **WV Design Studio (4)** (Apache-2.0 official Google Gemini design craft skill). Evaluates format-fit page openings (skipping bloated marketing banners on utility portals), intentional non-generic color systems, strict 2-font / 3-size body typography discipline (`tabular-nums` for figures), WCAG AA `4.5:1` contrast, bespoke inline SVG visuals, accessible non-button filters, and zero decorative AI clichés (no eyebrow tags, no fake "LIVE" telemetry dots, no nested card cages).
 
-- **What this tests:** `/model-guide`, `/orchestrator-guide`, `/token-usage`, plus hovering the top-right **`5h: ... in | ... out | ... thinking`** token pill inside any of the 4 WV sidebar panels.
+![WV Skills Showing WV Design Studio 4 Including Gemini Frontend Design](./img/wv-skills-design-studio-v236.png)
+*WV Skills showing all 38 suite skills, inline Ask Clawy, and WV Design Studio (4) featuring Gemini Frontend Design (/gemini-frontend-design).*
 
 ### Option A — 1-Click Starter (No Copy-Paste Needed)
 
-Open **`Extensions → WV Skills`** (`WV Onboarding (8)`) and click **`Run →`** on **`/model-guide`**, **`/orchestrator-guide`**, or **`/token-usage`**.
+Open **WV Skills**, click **WV Design Studio (4)**, and click **Run →** on **Gemini Frontend Design (`/gemini-frontend-design`)**:
+
+```markdown
+/gemini-frontend-design Build a clean, accessible public-sector web portal page for our citizen grant tracker with crisp typography discipline, WCAG AA contrast, and responsive layout.
+```
+
+### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
+
+```markdown
+Using `/gemini-frontend-design`, design and build a polished, self-contained single-file West Virginia "Mountain State Broadband & Site Readiness" public citizen portal (`./wv-citizen-portal/index.html`) and write a `UserFacing: true` preview HTML artifact so I can inspect it live inside `WV Preview`:
+1. Format-Fit Opening: Because this is a public utility and grant-lookup portal, open directly into a crisp single-line masthead (`West Virginia Broadband & Site Readiness Portal`) and an immediate interactive County Lookup + Active Grant Register—do NOT hide the tool behind a 100vh marketing hero banner.
+2. Intentional Civic Palette & Contrast: Define clean `:root` CSS variables grounded in West Virginia Civic Navy (`#002855`), Warm Stone (`#F6F7F9`), crisp `#FFFFFF` primary surface, dark slate body text, and deliberate WV Gold (`#B78103` / `#EAAA00` paired cleanly to meet WCAG AA 4.5:1 contrast everywhere).
+3. Strict Typography Discipline: Use a clean 1–2 font family system with at most 3 body font sizes (`--text-heading`, `--text-body`, `--text-sm`), sentence-case table headers, and `font-variant-numeric: tabular-nums` on every dollar figure and county milestone percentage (zero monospace for currency).
+4. Bespoke Visuals & Accessible Controls: Include a custom inline SVG showing West Virginia's 4 regional broadband corridors (Kanawha Valley, Eastern Panhandle, North Central, Southern Coalfields), a connected segmented filter (`All Regions`, `Active Construction`, `Match-Waiver Eligible`, `Completed`) rather than a wall of separate buttons, a live search input filtering 8 sample West Virginia county projects, and keyboard-accessible expandable project details with `@media (prefers-reduced-motion: reduce)` support.
+5. Clean UI Craft Check: Zero pre-heading eyebrow labels, zero decorative pill badges over cards, zero nested card-in-card borders, and zero unsafe `innerHTML` DOM sinks (construct dynamic rows safely with `createElement` and `textContent`).
+```
+
+## Test 3 (New in v2.3.6) — Multi-Agent Deep Research (`/deep-research`)
+
+- **What this tests:** The newly bundled **`/deep-research`** skill in **Memory & Prep (9)** (Apache-2.0 official Google Gemini multi-agent research workflow). Evaluates decomposing a complex policy or technical question into 3–5 non-overlapping parallel subagent tracks, verifying claims against primary `.gov` and statutory sources rather than snippets, handling straggler tracks cleanly, and synthesizing a concise report with inline clickable citations, a 2-sentence top-line summary, and an explicit **Unresolved / Gaps** section wherever sources conflict or data is unavailable.
+
+![WV Skills Showing Multi-Agent Deep Research in Memory and Prep 9](./img/wv-skills-deep-research-v236.png)
+*WV Skills filtered to Memory & Prep (9) showing Multi-Agent Deep Research & Synthesis (/deep-research) with 1-click Run.*
+
+### Option A — 1-Click Starter (No Copy-Paste Needed)
+
+Open **WV Skills**, click **Memory & Prep (9)** (or type `research` in the search bar), and click **Run →** on **Multi-Agent Deep Research & Synthesis (`/deep-research`)**:
+
+```markdown
+/deep-research Run a parallel multi-angle investigation comparing state broadband grant compliance rules, verify primary federal & state sources, and deliver a cited briefing.
+```
+
+### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
+
+```markdown
+Run `/deep-research` as a lead public-sector policy researcher preparing an executive briefing for the West Virginia Office of Broadband and State Purchasing Division comparing BEAD (Broadband Equity, Access, and Deployment) subgrantee compliance across West Virginia and neighboring Appalachian states (Virginia, Kentucky, and Ohio):
+1. Decompose into 3 parallel, non-overlapping research tracks:
+   - Track A (Federal Baseline): Primary NTIA BEAD NOFO and 2 CFR Part 200 Uniform Guidance rules governing match requirements, match waivers for high-cost areas, Build America Buy America (BABA) waivers, and audit/clawback triggers.
+   - Track B (West Virginia State Implementation): Official West Virginia Department of Economic Development / Office of Broadband guidance, WVEDA/IJDC coordination, and state procurement/permitting checkpoints.
+   - Track C (Appalachian Peer Comparison): Compare how Virginia (VATI/BEAD), Kentucky (Office of Broadband Development), and Ohio (BroadbandOhio) structure subgrantee milestone reporting, letter-of-credit alternatives, and distressed-county match flexibility.
+2. Evidence Discipline: Rely on primary official `.gov` sources (NTIA, eCFR, state broadband offices) and include exact clickable source links for every factual claim, dollar threshold, or statutory citation.
+3. Synthesis Format: Write the final briefing as a clean artifact with a 2-sentence top-line summary, a side-by-side Appalachian Comparison Table, 3 concrete risk-mitigation recommendations for West Virginia agency staff, and a brief `Unresolved` section explicitly listing any state rule updates or paywalled figures that could not be verified from primary sources.
+```
+
+## Test 4 — Gemini 4, Anthropic Claude 5.5, Orchestrator & Live Token Meter (`wv-onboarding`)
+
+- **What this tests:** `/model-guide`, `/orchestrator-guide`, `/token-usage`, plus hovering the top-right **`5h: ... in | ... out | ... thinking`** token pill inside any of the 3 WV sidebar panels (**WV My Hub**, **WV Skills**, **WV Preview**).
+
+### Option A — 1-Click Starter (No Copy-Paste Needed)
+
+Open **WV Skills**, click **WV Onboarding (8)**, and click **Run →** on **`/model-guide`**, **`/orchestrator-guide`**, or **`/token-usage`**.
 
 ### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
 
@@ -113,25 +178,21 @@ Run `/model-guide` and `/orchestrator-guide` for our West Virginia agency develo
 1. Give a step-by-step guide on how a user switches between Google Gemini, Orchestrator (`Neon`, `Argon`, `Carbon`), and Anthropic Claude in both the Antigravity Desktop model picker and the `agy` CLI.
 2. Build a West Virginia Task-to-Model Routing Cheat Sheet comparing 1P Gemini (included in our pooled subscription quota + 1M context + multimodal) vs. Orchestrator (Planner + Hydrogen execution for multi-file builds) vs. Anthropic Claude Sonnet & Opus (opt-in Pay-As-You-Go multi-file refactoring & contract/security redlines).
 3. Provide the 4-step checklist for our West Virginia GCP Administrator to enable Anthropic Claude in Vertex AI Model Garden (`us-east5`), set Pay-As-You-Go budget alerts, and enforce CJIS/HIPAA/FedRAMP data governance.
-4. Give me a ready-to-paste "Pass-2 Claude Cross-Review" prompt I can run right now after switching my model picker to Claude Sonnet or Claude Opus to audit the dashboard and flyer we built in Test 1.
+4. Give me a ready-to-paste "Pass-2 Claude Cross-Review" prompt I can run right now after switching my model picker to Claude Sonnet or Claude Opus to audit the dashboard and portal we built in Tests 1 and 2.
 ```
 
----
+## Test 5 — Onboarding, Daily Brief, My Voice (`/my-voice`) & Inbox Triage (`wv-onboarding`)
 
-## Test 3 — Onboarding, Daily Brief, My Voice (`/my-voice`) & Inbox Triage (`wv-onboarding`)
-
-- **What this tests:** `/wv-onboard`, `/daily-brief`, `/my-voice` *(renamed from `/digital-twin`)*, `/inbox-triage` (Unreadable-Attachment Fail-Safe Hold), and `/wv-update`.
-
-![WV Skills Panel](./screenshots/wv-skills.png)
+- **What this tests:** `/wv-onboard`, `/daily-brief`, `/my-voice`, `/inbox-triage` (Unreadable-Attachment Fail-Safe Hold), and `/wv-update`.
 
 ### Option A — 1-Click Starter (No Copy-Paste Needed)
 
-Click **`Run →`** / **`▶ Seed:`** on **`/wv-onboard`**, **`/daily-brief`**, **`/inbox-triage`**, or **`/my-voice`** inside **`WV Antigravity`** or **`WV Skills`**.
+Click **Run →** on **`/wv-onboard`**, **`/daily-brief`**, **`/inbox-triage`**, or **`/my-voice`** inside **WV Skills → WV Onboarding (8)** (or launch directly from **WV My Hub → Overview**).
 
 ### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
 
 ```markdown
-Run a combined test of our `wv-onboarding` v2.2.6 skills (`/wv-onboard`, `/inbox-triage`, `/daily-brief`, and `/my-voice`) for my role as Deputy Director of Operations at the West Virginia Department of Economic Development:
+Run a combined test of our `wv-onboarding` v2.3.6 skills (`/wv-onboard`, `/inbox-triage`, `/daily-brief`, and `/my-voice`) for my role as Deputy Director of Operations at the West Virginia Department of Economic Development:
 1. `/wv-onboard`: Initialize my zero-footprint role and writing voice profile inside `~/.gemini/config/plugin_data/wv-antigravity/memory/profile/` (`identity.md` and `voice.md`, with zero files written outside `~/.gemini/config/`), tuned to a concise executive BLUF (Bottom-Line-Up-Front) voice for agency leadership and county commissioners.
 2. `/inbox-triage`: Triage these 3 incoming emails against our escalation rules (Escalate immediately if: budget impact > $250K, statutory/FOIA deadline <= 5 business days, or County Commissioner / Legislature inquiry):
    - Email A (From: Kanawha County Commission): "Urgent: $1.4M water main match modification needed before Friday's IJDC board vote."
@@ -142,15 +203,13 @@ Run a combined test of our `wv-onboarding` v2.2.6 skills (`/wv-onboard`, `/inbox
 4. `/my-voice`: Draft a concise reply to the Kanawha County Commission (`Email A`) calibrated to my `voice.md` BLUF profile (strictly `[Draft-Only]`).
 ```
 
----
+## Test 6 — WV State Skills: West Virginia FOIA (§ 29B-1-4), Legal Review & Policy Audit (`wv-state-workflows`)
 
-## Test 4 — `WV State Skills`: West Virginia FOIA (`§ 29B-1-4`), Legal Review & Policy Audit (`wv-state-workflows`)
-
-- **What this tests:** `/foia-expert` (**W. Va. Code § 29B-1-4** & **5 U.S.C. § 552** segregability + Vaughn Index), `/legal-procurement-review` (**W. Va. Code § 5A-3**, constitutional sovereign immunity, fiscal non-appropriation, AI training bans), and `/policy-program-audit`.
+- **What this tests:** `/foia-expert` (**W. Va. Code § 29B-1-4** and **5 U.S.C. § 552** segregability plus Vaughn Index), `/legal-procurement-review` (**W. Va. Code § 5A-3**, constitutional sovereign immunity, fiscal non-appropriation, AI training bans), and `/policy-program-audit`.
 
 ### Option A — 1-Click Starter (No Copy-Paste Needed)
 
-Click the **`WV State Skills (3)`** category pill in **`WV Skills`** and click **`Run →`** on **`/foia-expert`**, **`/legal-procurement-review`**, or **`/policy-program-audit`**.
+Click **WV State Skills (3)** in **WV Skills** and click **Run →** on **`/foia-expert`**, **`/legal-procurement-review`**, or **`/policy-program-audit`**.
 
 ### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
 
@@ -165,41 +224,43 @@ Test all 3 `WV State Skills` (`/foia-expert`, `/legal-procurement-review`, and `
 3. `/policy-program-audit`: Check whether a draft press release saying "$18M in IJDC grants closing Jan 15, 2027" conflicts with our official $15M / Dec 31, 2026 program rules.
 ```
 
----
+## Test 7 — Personal Memory, AI Inbox Action Items, Minto SCQA Prep & Outbound Scrubbing (`WV My Hub`)
 
-## Test 5 — Personal Memory, AI Inbox `Action Items`, Minto SCQA Prep & Outbound Scrubbing (`WV Antigravity`)
+- **What this tests:** AI Inbox **Action Items** (Suggested to-dos and Topics to catch up on), `/memory`, `/meeting-notes`, `/meeting-prep`, `/followup-plan`, `/no-ai-slop`, and `/outbound-scrub`.
 
-- **What this tests:** AI Inbox **`Action Items`** (`Suggested to-dos` + `Topics to catch up on`), `/memory`, `/meeting-notes`, `/meeting-prep`, `/followup-plan`, `/no-ai-slop`, and `/outbound-scrub`.
-
-![WV Antigravity Action Items Tab](./screenshots/wv-antigravity-action-items.png)
+![WV My Hub AI Inbox Action Items and Topics to Catch Up On](./img/wv-my-hub-action-items-v236.png)
+*WV My Hub Action Items tab with 1-click Reply, P0/P1 priorities, and Topics to catch up on.*
 
 ### Option A — 1-Click Starter (No Copy-Paste Needed)
 
-Open **`Extensions → WV Antigravity → Action Items`** and click **`+ Add to-do`**, **`Reply`**, or **`Catch up`**—or click **`Run →`** on **`/meeting-prep`**, **`/no-ai-slop`**, or **`/outbound-scrub`** under **`Memory & Prep (8)`**.
+Open **WV My Hub → Action Items** and click **+ Add to-do**, **Reply**, or **Catch up**—or open **WV Skills → Memory & Prep (9)** and click **Run →** on **`/meeting-prep`**, **`/no-ai-slop`**, or **`/outbound-scrub`**.
 
 ### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
 
 ```markdown
 Run an end-to-end test of `wv-second-brain` (`/meeting-notes`, `/meeting-prep`, `/no-ai-slop`, and `/outbound-scrub`) using zero-footprint storage in `~/.gemini/config/plugin_data/wv-antigravity/memory/`:
-1. `/meeting-notes`: Compact these raw call notes into a `wv-55-county-broadband` initiative folder, extract P0/P1 to-dos into `action_items.md` (so they appear in my `WV Antigravity -> Action Items` tab), and log stakeholder `Last_Touch_Date` in `contacts.md`:
+1. `/meeting-notes`: Compact these raw call notes into a `wv-55-county-broadband` initiative folder, extract P0/P1 to-dos into `action_items.md` (so they appear in my `WV My Hub -> Action Items` tab), and log stakeholder `Last_Touch_Date` in `contacts.md`:
    "Nov 20 Call w/ Sarah Jenkins (WV Broadband Council, sjenkins@wv.gov) & Comms Lead Evan Brooks: Agreed to publish the 55-county match-waiver rubric by Thursday 4 PM ET. Action for me (P0): confirm whether Raleigh and Cabell Tier-2 industrial parks qualify for the 15% distressed-county match waiver. Note: we haven't updated County Coordinator Robert Vance since Oct 15 (>21 days stale!)."
 2. `/meeting-prep`: Build a 1-page pre-meeting brief for tomorrow's Joint Legislative Oversight briefing on `wv-55-county-broadband`, including an Adversarial Minto SCQA Critic (the 3 hardest budget/timeline pushback questions legislators will ask + evidence-backed counter-moves).
 3. `/no-ai-slop` + `/outbound-scrub`: Rewrite and safety-scan this draft update so it strips AI-slop clichés AND flags the leaked test credential + unresolved placeholder before external sharing:
    "First and foremost, in today's ever-evolving digital landscape, this paradigm-shifting broadband rollout is a total game changer! [CONFIRM: Cabell waiver %] Temp test token: sk-proj-FAKEWVTEST999888777."
 ```
 
----
+## Test 8 — TokenEconomics Cap Estimator, ★ My Personal Skills & Inline 🐻 Ask Clawy (`WV My Hub` + `WV Skills`)
 
-## Test 6 — `TokenEconomics` Cap Estimator, `★ My Personal Skills` & `Overview` Updates Hub
+- **What this tests:** **WV My Hub → TokenEconomics** (monthly pooled quota cap estimator, 14-day trend chart, and Orchestrator/Workflows playbooks), **WV My Hub → Overview** (6-step checklist with `Show Checklist` restore toggle and 5 rebuilt WV video walkthroughs), **WV Skills → ★ My Personal Skills** (`+ New Skill` and Safe Export secret scanner), and **inline 🐻 Ask Clawy** right beside the **WV Skills** search bar.
 
-- **What this tests:** **`Extensions → WV Antigravity → TokenEconomics`** (monthly pooled `$` cap estimator, 14-day SVG trend chart, Orchestrator/Workflows playbooks), **`Overview`** (`⚡ Orchestrator` optimizer + Updates & 5 WV Video Walkthroughs), and **`Extensions → WV Skills → ★ My Personal Skills`** (personal skill creation & Safe Export secret scan).
+![WV My Hub TokenEconomics Dashboard and Pooled Quota Cap Estimator](./img/wv-my-hub-tokeneconomics-v236.png)
+*WV My Hub TokenEconomics dashboard tracking monthly pooled quota, cache savings, and personalized optimization tips.*
 
-![WV Antigravity TokenEconomics Tab](./screenshots/wv-antigravity-tokeneconomics.png)
+![WV Skills Inline Ask Clawy Plain-English Skill Assistant](./img/wv-skills-ask-clawy-v236.png)
+*Inline Ask Clawy drawer inside WV Skills matching plain-English requests to the top West Virginia skills with 1-click launch.*
 
 ### Option A — 1-Click Starter (No Copy-Paste Needed)
 
-1. Open **`Extensions → WV Antigravity → TokenEconomics`**, select your license tier (`Standard $30`, `Plus $45`, `Enterprise $60`, or Custom Cap), and click any **Optimization Playbook** button.
-2. Open **`Extensions → WV Skills`**, click **`+ New Skill`**, create a sample personal skill in `~/.gemini/config/skills/`, and click **`Safe Export`** to verify the deterministic secret/PII scanner.
+1. Open **WV My Hub → TokenEconomics**, select your license tier (Standard $30, Plus $45, Enterprise $60, or Custom Cap), and click any **Optimization Playbook** button.
+2. Open **WV Skills**, click **🐻 Ask Clawy** beside the search bar, type `"Research broadband compliance rules and build a modern citizen portal"`, and click **Run `/deep-research` →** (or **Ask in Chat Instead →**).
+3. Click **+ New Skill** in **WV Skills**, create a sample personal skill inside `~/.gemini/config/skills/`, and click **Safe Export** to verify the deterministic secret/PII scanner.
 
 ### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
 
@@ -209,13 +270,34 @@ Run `/token-usage` and `/orchestrator-guide` for our West Virginia cohort:
 2. Give our state analysts 3 concrete habits using Orchestrator (`Argon`/`Neon` Planner + `Hydrogen` Execution), deterministic Skills/Workflows, and `/compact` (before 160k context bloat) to stretch their monthly pooled quota 2–3x further.
 ```
 
----
+## Test 9 — Built-In Google Workspace Connectors (`Customizations → Marketplace → Google Workspace`)
 
-## Test 7 — Legacy App Refactoring, Cloud Run & BigQuery SQL (`wv-engineering-cloud`)
+- **What this tests:** Connecting **Google Docs, Sheets, Slides, Drive, Calendar, and Gmail** natively using your official `@wv.gov` Google Business Account—requiring **zero** local MCP servers, zero API keys, and zero `wv-connectors` setup.
+
+![Antigravity Customizations Marketplace Google Workspace Connectors](./img/wv-customizations-google-workspace.png)
+*Antigravity left sidebar: Customizations → Marketplace → Google Workspace native connectors.*
+
+### Option A — 1-Click Setup (No Copy-Paste Needed)
+
+1. Click **Customizations** in Antigravity's left sidebar, open **Marketplace → Google Workspace**, and click **`+`** next to **Google Docs**, **Google Sheets**, **Google Slides**, **Google Drive**, **Google Calendar**, and **Gmail** (authenticating with your `@wv.gov` account).
+2. Return to **WV My Hub → Overview** and verify step **2. Connect Google Workspace** turns green on your Quick Adoption Checklist.
+
+### Option B — Read-Only Workspace Verification Prompt (Optional Copy-Paste)
+
+```markdown
+Using my connected Google Workspace tools (read-only — do not send emails or modify files):
+1. Check my upcoming Google Calendar meetings for the next 2 business days and list any agenda items or prep gaps.
+2. Search my Google Drive for recent West Virginia grant or pilot documents and summarize the top 3 files with direct links.
+3. Combine those live findings with my local Action Items in `~/.gemini/config/plugin_data/wv-antigravity/memory/action_items.md` into a concise Morning Executive Brief.
+```
+
+## Test 10 — Legacy App Refactoring, Cloud Run & BigQuery SQL (`wv-engineering-cloud`)
+
+- **What this tests:** `/modernize-refactor` (Stage 0/1/2 Crucible + Legacy Bug Audit), `/deploy-cloudrun` (zero-Docker Cloud Run deployment with dedicated service account and Secret Manager), `/bigquery-architect` (partitioned BigQuery Standard SQL with `@param` bindings and 1 GB `maximumBytesBilled` guardrail), and `/find-cloud-skill`.
 
 ### Option A — 1-Click Starter (No Copy-Paste Needed)
 
-Click **`WV Engineering (4)`** in **`WV Skills`** and click **`Run →`** on **`/modernize-refactor`**, **`/deploy-cloudrun`**, or **`/bigquery-architect`**.
+Click **WV Engineering (4)** in **WV Skills** and click **Run →** on **`/modernize-refactor`**, **`/deploy-cloudrun`**, **`/bigquery-architect`**, or **`/find-cloud-skill`**.
 
 ### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
 
@@ -235,13 +317,13 @@ Test `wv-engineering-cloud` (`/modernize-refactor`, `/deploy-cloudrun`, and `/bi
    SELECT TOP 50 ISNULL(applicant_name, 'Unknown'), DATEDIFF(day, submitted_dt, GETDATE()) FROM dbo.wv_grant_apps WHERE county = 'Kanawha'
 ```
 
----
+## Test 11 — Security & Cloud Readiness: "Catch the 4 Real-World Mistakes" (`wv-security`)
 
-## Test 8 — Security & Cloud Readiness: "Catch the 4 Real-World Mistakes" (`wv-security`)
+- **What this tests:** `/security-audit`, `/iam-secret-hygiene`, and the always-on `wv-security` guardrails catching SQL injection (`CWE-89`), DOM XSS (`CWE-79`), hardcoded/plaintext secrets (`CWE-798`), and over-privileged Cloud IAM (`roles/editor` and default compute service accounts).
 
 ### Option A — 1-Click Starter on Your Current Workspace (No Copy-Paste Needed)
 
-Click **`WV Security (2)`** in **`WV Skills`** and click **`Run →`** on **`/security-audit`** or **`/iam-secret-hygiene`**.
+Click **WV Security (2)** in **WV Skills** and click **Run →** on **`/security-audit`** or **`/iam-secret-hygiene`**.
 
 ### Option B — Full 4-Vulnerability CISO Test Snippet (Optional Copy-Paste)
 
@@ -265,52 +347,13 @@ async function lookupApplication(req, res, bqClient, statusBannerEl) {
 // gcloud run deploy wv-grant-portal --source . --region us-east4 --allow-unauthenticated --service-account 123456789-compute@developer.gserviceaccount.com --set-env-vars "DB_PASSWORD=SuperSecretStatePassword123,MASTER_API_KEY=AIzaSyD-HARDCODED"
 ```
 
----
+## Test 12 (Run Last) — 4-Agent Parallel Swarm, 3-Altitude Weekly Impact & Opt-In Automations
 
-## Test 9 — Federated Gemini Enterprise (`GE`) Connectors (`wv-connectors`)
-
-### Option A — 1-Click Starter (No Copy-Paste Needed)
-
-Click **`GE Connector Hub`** in **`Extensions → WV Skills`** or **`Run →`** on **`/connect-ge`**.
-
-### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
-
-```markdown
-/connect-ge Check my current West Virginia Gemini Enterprise configuration in `~/.gemini/config/plugin_data/wv-connectors/ge-instance.json`.
-1. Show me whether a default Gemini Enterprise (`GE`) instance is configured yet in `~/.gemini/config/plugin_data/wv-connectors/ge-instance.json`, and which zero-footprint connection tier (Agency Remote HTTPS Cloud Run Gateway, `@wv.gov` Google Identity ADC, or GE Web App Companion Mode) is active.
-2. Walk me through how our Azure/Entra-synced Google Identity (`@wv.gov`) connects to our federated Outlook, SharePoint, OneDrive, Microsoft Teams, Google Chat, Google Drive, and GitHub data stores through a single GE instance—and if my GE instance is already configured, run a quick test query via `/connect-m365-workspace`.
-```
-
----
-
-## Test 10 (New in `v2.2.6`) — `WV Clawy` Multi-Agent Command Center, `↗ Pop Out` Split Chat, `◫ Side Panel` & Voice (`wv-coordinator`)
-
-- **What this tests:** **`Extensions → WV Clawy`** (Warm Brown Bear icon), 5-state parallel agent triage (`Needs You`, `Working`, `Ready for Review`, `Idle`, `Stalled`), **`↗ Pop Out`** side-by-side split chat, **`◫ Side Panel`** docking, 2-level `Group → Goal → Task` sprints, **`🔊 Use Instant Voice (No Login)`** (zero-login browser speech), **`✨ Gemini Live (Kore)`** neural voice, and the in-app **`⚙️ Sign-In & Logout Guide`**.
-
-![WV Clawy Multi-Agent Command Center & Voice](./screenshots/wv-clawy.png)
+- **What this tests:** `/swarm-prep` (4 concurrent subagents: Memory Scout, Adversarial Minto SCQA Critic, Solution Architect, and Outbound Safety Auditor), `/weekly-impact` (3-Altitude Weekly Accomplishment Rollup into `weekly/` and `impact/ledger.json`), and opt-in `wv-automations` (`/automations` — disabled by default; runs in Eastern Time `America/New_York` when enabled).
 
 ### Option A — 1-Click Starter (No Copy-Paste Needed)
 
-1. Open **`WV Clawy`** (Warm Brown Bear icon in the left sidebar) and click **`📊 Summarize my agents`** on the starter chips below the prompt bar—or click **`↗ Pop Out`** on any active agent card to open it side-by-side.
-2. Click **`◫ Side Panel`** in the top-right header to dock `WV Clawy` into the Right-Hand Side Panel next to your current chat.
-3. Click **`🔊 Use Instant Voice (No Login)`** for zero-login hands-free voice, or switch to **`Gemini Live`** and open **`⚙️ Sign-In & Logout Guide`** for `@wv.gov` Kore neural voice guidance.
-
-### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
-
-```markdown
-/wv-coordinator Triage all of my active Antigravity agent conversations and organize a West Virginia Mountain State Ready sprint:
-1. Summarize which active conversations Need Me, are Working, are Ready for Review, or can be closed as Idle.
-2. Create a strict 2-level Group -> Goal -> Task sprint plan for "Mountain State Ready Q4 Rollout" inside `~/.gemini/config/plugin_data/wv-coordinator/` with 2 Goals ("IJDC Board Packet" and "55-County Broadband Rubric") and 2 concrete Tasks per Goal.
-3. Confirm whether my voice mode is ready for zero-login Instant Voice or Gemini Live (Kore) without touching any files outside `~/.gemini/config/`.
-```
-
----
-
-## Test 11 (Run Last) — 4-Agent Parallel Swarm, 3-Altitude Weekly Impact & Opt-In Automations
-
-### Option A — 1-Click Starter (No Copy-Paste Needed)
-
-Click **`Run →`** on **`/swarm-prep`** or **`/weekly-impact`** inside **`WV Antigravity → Overview`** (`1-Click Workflows`) or **`WV Skills → Memory & Prep (8)`**.
+Click **Run →** on **`/swarm-prep`** or **`/weekly-impact`** inside **WV Skills → Memory & Prep (9)**.
 
 ### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
 
@@ -320,15 +363,15 @@ Run `/swarm-prep` and `/weekly-impact` for our West Virginia `Mountain State Rea
 2. `/weekly-impact`: Generate this week's 3-Altitude Accomplishment Summary (Altitude 1: Executive Agency Outcomes, Altitude 2: Reusable Templates & Guardrails Built, Altitude 3: Workstream Velocity) and save it inside `~/.gemini/config/plugin_data/wv-antigravity/memory/weekly/`.
 ```
 
----
-
 ## Send Your Feedback & Zero-Footprint Clean Uninstall
 
-After trying your chosen prompts, please share quick feedback in your pilot form (`[Feedback Form Link]` by `[Testing Target Date]`):
-- **Did the 1-click extensions and skills work as expected?**
-- **Which workflows are highest value for your agency team?**
-- **What felt confusing or should be improved?**
+After trying your chosen prompts, please share quick feedback with your agency pilot coordinator:
 
-### Clean Uninstall & Incremental Updates
-- **Fast `<1s` Updates:** Click **`Sync Updates`** in **`Extensions → WV Skills`** or type `/wv-update`.
-- **Clean Uninstall:** Run [`scripts/uninstall-wv-suite.ps1`](../scripts/uninstall-wv-suite.ps1) on Windows PowerShell 5.1 (pass `-PurgeMemoryData` to also delete saved memory and settings) or [`scripts/uninstall-wv-suite.sh`](../scripts/uninstall-wv-suite.sh) on macOS/Linux (pass `--purge-data` to also delete saved memory and settings). Run `node scripts/verify-wv-zero-footprint.mjs` anytime to verify 10/10 zero-footprint & clean-uninstall compliance.
+- **Did the 3 panels, inline Ask Clawy, and 1-click skills work as expected?**
+- **Which workflows (including `/gemini-frontend-design` and `/deep-research`) delivered the highest value for your team?**
+- **What felt confusing or should be improved before wider rollout?**
+
+### Incremental Updates & Clean Uninstall
+
+- **Fast &lt;1s Updates:** Click **Sync Updates** in **WV Skills** or type `/wv-update` (uses SHA-256 file diffing over HTTPS 443 and automatically prunes any retired pre-v2.3.0 plugin folders).
+- **Clean Uninstall (10/10 Zero-Footprint Verified):** Run [uninstall-wv-suite.ps1](https://github.com/peterfishergcp/gps-ai-hub/blob/main/projects/wv-antigravity-suite/scripts/uninstall-wv-suite.ps1) on Windows PowerShell 5.1 (pass `-PurgeMemoryData` to also remove saved memory and settings) or [uninstall-wv-suite.sh](https://github.com/peterfishergcp/gps-ai-hub/blob/main/projects/wv-antigravity-suite/scripts/uninstall-wv-suite.sh) on macOS/Linux (pass `--purge-data` to also remove saved memory and settings). Run `node scripts/verify-wv-zero-footprint.mjs` anytime to verify 10/10 zero-footprint compliance.

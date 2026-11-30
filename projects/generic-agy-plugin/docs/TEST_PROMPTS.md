@@ -4,14 +4,14 @@
 > **New in `v2.0.4` — 3 Streamlined Panels (`My Hub`, `Skills` + Inline `🐻 Ask Clawy`, `Preview` w/ `Save to Downloads`), `38` Skills (incl. `/gemini-frontend-design` & `/deep-research`), and Built-In Google Workspace Connectors:**
 > - **3 Clean Left-Sidebar Panels:** Open **`My Hub`** (Overview, Quick Adoption Checklist w/ **`Show Checklist`** restore toggle, Action Items, Initiatives, Stakeholders, `TokenEconomics 💎`, and Customize), **`Skills ✨`** (`38` curated suite skills + **`★ My Personal Skills`** + inline **`🐻 Ask Clawy`** plain-English skill finder), and **`Preview 🔍`** (searchable, newest-first visual viewer with **`Save to Downloads ↓`** and **`Open in Browser ↗`**).
 > - **Built-In Google Workspace Connectors:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under Antigravity's left sidebar **`Customizations → Marketplace → Google Workspace`**.
-> - **5 Video Walkthroughs (`2.5–3 min` each):** Watch directly inside **`My Hub → Overview`** or via the links below (`gzGHjeHr4K0`, `-kdXijMaSGE`, `LOE3u--Trqw`, `UNkIaYH8O6M`, `zYP59Z-cjlw`).
+> - **5 Video Walkthroughs (`2.5–3 min` each):** Watch directly inside **`My Hub → Overview`** or via the links below (`gzGHjeHr4K0`, `Pv4LZ-_6m0g`, `LOE3u--Trqw`, `UNkIaYH8O6M`, `zYP59Z-cjlw`).
 
 ## Video Walkthroughs (`v2.0.4`)
 
 | # | Video Guide | Watch Link |
 | :--- | :--- | :--- |
 | **01** | Google Antigravity Plugin Suite — Complete Tour | https://www.youtube.com/watch?v=gzGHjeHr4K0 |
-| **02** | Getting Started in 60 Seconds & Using Turbo Mode | https://www.youtube.com/watch?v=-kdXijMaSGE |
+| **02** | Getting Started in 60 Seconds & Using Turbo Mode | https://www.youtube.com/watch?v=Pv4LZ-_6m0g |
 | **03** | Using 1-Click Skills, Personal Skills & Visual Previews | https://www.youtube.com/watch?v=LOE3u--Trqw |
 | **04** | Working Faster with Orchestrator & Managing TokenEconomics | https://www.youtube.com/watch?v=UNkIaYH8O6M |
 | **05** | How to Use Ask Clawy 🐻 — Plain-English Skill & Chat Assistant in Skills | https://www.youtube.com/watch?v=zYP59Z-cjlw |
