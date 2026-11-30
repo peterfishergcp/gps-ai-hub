@@ -23,14 +23,14 @@ Welcome to **Version 2.3.6** of the **State of West Virginia Antigravity Suite**
 ![State of West Virginia Antigravity v2.3.6 Launchpad](./img/wv-launchpad-v236.png)
 *Interactive West Virginia Antigravity v2.3.6 Launchpad with 3-step onboarding, 5 how-to videos, and 38 searchable skills.*
 
-**Step 2 — Install or Upgrade to the v2.3.6 Suite (From a New Conversation in Antigravity):** Click **+ New Conversation**, optionally switch **Request Review** (bottom-right of the prompt box) to **⚡ Turbo** during setup so you are not prompted repeatedly, paste the 1-line command below, and switch back to **🔒 Default** once complete:
+**Step 2 — Install or Upgrade to the v2.3.6 Suite (From a New Conversation in Antigravity):** Click **+ New Conversation**, optionally switch **Request Review** (bottom-right of the prompt box) to **⚡ Turbo** during setup so you are not prompted repeatedly, paste the 1-line install prompt below, and switch back to **🔒 Default** once complete:
 
-```bash
-agy plugin install https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-antigravity-suite
+```text
+Install the West Virginia Antigravity Suite by following the README at https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-antigravity-suite
 ```
 
-![Paste 1-Line Install Command Into a New Conversation](./img/wv-install-paste-v236.png)
-*Paste the 1-line install command directly into a new Antigravity conversation (optional Turbo mode during setup).*
+![Paste 1-Line Install Prompt Into a New Conversation](./img/wv-install-paste-v236.png)
+*Paste the 1-line install prompt directly into a new Antigravity conversation (optional Turbo mode during setup).*
 
 > **Note:** **Pinned Release Terminal / PowerShell Option (Zero Git, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** To run the pinned `wv-v2.3.6` installer directly from Windows PowerShell 5.1, run `$Tag="wv-v2.3.6"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. On macOS/Linux, run `TAG="wv-v2.3.6"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`. Upgrading from `v2.2.x` automatically removes deprecated `wv-connectors` and `wv-coordinator` folders—reload or restart Antigravity once the upgrade finishes so the left sidebar refreshes to the 3 panels.
 
