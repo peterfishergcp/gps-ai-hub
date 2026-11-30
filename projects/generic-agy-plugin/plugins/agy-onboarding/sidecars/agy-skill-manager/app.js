@@ -1314,7 +1314,7 @@
       showToast(
         res.updatedSkillsCount > 0
           ? 'Updated ' + res.updatedSkillsCount + ' skills (' + res.updatedFilesCount + ' files)'
-          : 'All ' + (res.checkedSkillsCount || 36) + ' skills are up to date (v' + (res.suiteVersion || '2.3.0') + ')'
+          : 'All ' + (res.checkedSkillsCount || 38) + ' skills are up to date (v' + (res.suiteVersion || '2.0.4') + ')'
       );
     } catch (err) {
       showToast('Sync check offline or unreachable — local skills remain ready');

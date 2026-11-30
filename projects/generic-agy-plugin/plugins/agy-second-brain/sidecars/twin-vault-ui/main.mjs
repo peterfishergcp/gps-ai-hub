@@ -143,7 +143,7 @@ function readCustomSeeds(vaultRoot) {
   const p = getCustomSeedsPath(vaultRoot);
   try {
     if (fs.existsSync(p) && fs.lstatSync(p).isFile()) {
-      const parsed = JSON.parse(fs.readFileSync(p, 'utf-8'));
+      const parsed = __parseJsonNoBom(fs.readFileSync(p, 'utf-8'));
       return parsed && typeof parsed === 'object' ? parsed : {};
     }
   } catch {}
@@ -841,7 +841,7 @@ app.api('/api/skills/save-seed', async (data) => {
     const metaPath = getPersonalSkillMetaPath(path.join(getPersonalSkillsRoot(), skillId));
     if (fs.existsSync(metaPath) && !lstatOrNull(metaPath).isSymbolicLink()) {
       try {
-        const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
+        const meta = __parseJsonNoBom(fs.readFileSync(metaPath, 'utf-8'));
         meta.seedPrompt = promptText;
         if (nextTitle) meta.title = nextTitle;
         meta.updatedAt = new Date().toISOString();

@@ -1,11 +1,22 @@
-# Google Antigravity — Public Sector Skill Suite (`v1.8.0`) Guided Test Prompts
+# Google Antigravity — Public Sector Skill Suite (`v2.0.4`) Guided Test Prompts
 
 > [!TIP]
-> **New in `v1.8.0` — `Clawy` 3D Voice Coordinator, 1-Click `Skills` Hub (`★ My Personal Skills`), `TokenEconomics` & `Overview` Updates Hub:**
-> - **`Clawy` Multi-Agent & Gemini Live Voice Hub:** Open **`Extensions → AGY Coordinator`** (`Clawy`) in the left sidebar to coordinate active worker conversations, manage 2-level `Group -> Goal -> Task` sprints, and talk hands-free with Gemini Live voice.
-> - **Zero Copy-Paste Needed:** Open **`Extensions → Skills`** (Sparkles icon) in the left sidebar to browse all `40` suite skills **plus** your auto-discovered **`★ My Personal Skills`** (`~/.gemini/config/skills/` & workspace `.gemini/skills/`) and click **`Run →`** on any card—or paste the full deep-test scripts below!
-> - **`TokenEconomics` & `/compact` Alert:** Open **`Extensions → My Antigravity → TokenEconomics`** to track your monthly pooled quota cap (`Standard $30`, `Plus $45`, `Enterprise $60`, or Custom Cap) and Orchestrator/Workflows playbooks.
-> - **Updates & Video Walkthroughs:** Open **`Extensions → My Antigravity → Overview`** to toggle **`⚡ Orchestrator`**, watch 3–4 minute two-host video walkthroughs, and subscribe to official Google Antigravity updates.
+> **New in `v2.0.4` — 3 Streamlined Panels (`My Hub`, `Skills` + Inline `🐻 Ask Clawy`, `Preview` w/ `Save to Downloads`), `38` Skills (incl. `/gemini-frontend-design` & `/deep-research`), and Built-In Google Workspace Connectors:**
+> - **3 Clean Left-Sidebar Panels:** Open **`My Hub`** (Overview, Quick Adoption Checklist w/ **`Show Checklist`** restore toggle, Action Items, Initiatives, Stakeholders, `TokenEconomics 💎`, and Customize), **`Skills ✨`** (`38` curated suite skills + **`★ My Personal Skills`** + inline **`🐻 Ask Clawy`** plain-English skill finder), and **`Preview 🔍`** (searchable, newest-first visual viewer with **`Save to Downloads ↓`** and **`Open in Browser ↗`**).
+> - **Built-In Google Workspace Connectors:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under Antigravity's left sidebar **`Customizations → Marketplace → Google Workspace`**.
+> - **5 Video Walkthroughs (`2.5–3 min` each):** Watch directly inside **`My Hub → Overview`** or via the links below (`gzGHjeHr4K0`, `-kdXijMaSGE`, `LOE3u--Trqw`, `UNkIaYH8O6M`, `zYP59Z-cjlw`).
+
+## Video Walkthroughs (`v2.0.4`)
+
+| # | Video Guide | Watch Link |
+| :--- | :--- | :--- |
+| **01** | Google Antigravity Plugin Suite — Complete Tour | https://www.youtube.com/watch?v=gzGHjeHr4K0 |
+| **02** | Getting Started in 60 Seconds & Using Turbo Mode | https://www.youtube.com/watch?v=-kdXijMaSGE |
+| **03** | Using 1-Click Skills, Personal Skills & Visual Previews | https://www.youtube.com/watch?v=LOE3u--Trqw |
+| **04** | Working Faster with Orchestrator & Managing TokenEconomics | https://www.youtube.com/watch?v=UNkIaYH8O6M |
+| **05** | How to Use Ask Clawy 🐻 — Plain-English Skill & Chat Assistant in Skills | https://www.youtube.com/watch?v=zYP59Z-cjlw |
+
+---
 
 ## Before You Begin
 
@@ -22,7 +33,7 @@
 
 ### Step 1 — Download and Install Antigravity
 
-Open the [Google Antigravity Organization Setup Guide](../setup-guide/index.html) and complete the 7 visual sign-in steps *(you can also bookmark the [Public Sector Skill Launchpad](../workshop/index.html) for extra 1-click starter prompts)*.
+Open the [Google Antigravity Organization Setup Guide](https://serve-dot-zipline.appspot.com/asset/8fcaad9a-9402-5d42-b714-5c48d5f3ddd6/zpc/gsrpe7ytuwl/) (source: [`setup-guide/index.html`](../setup-guide/index.html)) and complete the 7 visual sign-in steps *(you can also bookmark the [Public Sector Skill Launchpad](https://serve-dot-zipline.appspot.com/asset/520a217e-5ded-514a-b8b7-ec6d1e60a8ec/zpc/gsrpe7ytuwl/) for extra 1-click starter prompts)*.
 
 ### Step 2 — Add the Public Sector Skills to Antigravity
 
@@ -34,33 +45,34 @@ Open the [Google Antigravity Organization Setup Guide](../setup-guide/index.html
    ```
 4. Click inside the **chat box at the bottom of the Antigravity window**, paste (`Ctrl+V` on Windows or `⌘+V` on Mac), and press **Enter**.
 5. Leave the default permission setting on: **you may be asked to click Accept a few times during install—that's normal.** *(If your IT team specifically instructed you to switch **Request Review** at the bottom-right of the chat box to **Turbo** for setup, click **Turbo ▾** afterward and switch it back to **Default** once installation finishes.)*
-6. **You'll know it worked when** you see a chat message confirming installation is complete (or **My Antigravity**, **AGY Coordinator (Clawy)**, **Skills**, and **Preview** appear under **Extensions** on the left sidebar). This takes under **1 minute**. *(If your agency network blocks GitHub, see the offline `.zip` installer in [`IT_AND_TECHNICAL_APPENDIX.md`](./IT_AND_TECHNICAL_APPENDIX.md).)*
+6. **You'll know it worked when** you see a chat message confirming installation is complete and **My Hub**, **Skills**, and **Preview** appear under **Extensions** on the left sidebar. This takes under **1 minute**. *(If your agency network blocks GitHub, see the offline `.zip` installer in [`IT_AND_TECHNICAL_APPENDIX.md`](./IT_AND_TECHNICAL_APPENDIX.md).)*
 
 ### Step 3 — Pick the Tests That Match Your Job
 
 Pick the tests that match your day-to-day work:
 
-- **Everyone** should try **Prompts 1–4** and **Prompts 8–9** below (plus any matching role prompts in [`PUBLIC_SECTOR_TEST_PROMPTS.md`](./PUBLIC_SECTOR_TEST_PROMPTS.md)).
-- **Prompts 5–7** are for **IT, developer, and security staff** and are optional.
+- **Everyone** should try **Prompts 1–4** and **Prompts 8–10** below (plus any matching role prompts in [`PUBLIC_SECTOR_TEST_PROMPTS.md`](./PUBLIC_SECTOR_TEST_PROMPTS.md)).
+- **Prompts 5–7** are for **IT, developer, security, and workspace admin staff** and are optional.
 - Each test takes about **2–5 minutes** (including reading the output). **You do not need to finish all of them.**
 
 ---
 
 ## Order of Tests
 
-1. **Prompt 1 (Start Here): Build a Dashboard, Slides, and a Flyer** *(Everyone)* — Create sample visuals for a made-up public infrastructure program. *You'll see: a sample dashboard, 5-slide presentation deck, and 1-page flyer appear on the right side of the screen.*
-2. **Prompt 2: Switch Between AI Models (Claude and Gemini)** *(Everyone; IT section optional)* — Learn how to change which AI model is helping you and when to use each one. *You'll see: a plain step-by-step model switching guide, a task cheat sheet, and a follow-up review prompt you can try.*
+1. **Prompt 1 (Start Here): Build a Dashboard, Slides & Flyer (`Preview`)** *(Everyone)* — Create sample visuals for a made-up public infrastructure program. *You'll see: a sample dashboard, 5-slide presentation deck, and 1-page flyer appear in **Preview** with **Save to Downloads ↓** and **Open in Browser ↗**.*
+2. **Prompt 2: Switch Between AI Models (Claude and Gemini)** *(Everyone; IT section optional)* — Learn how to change which AI model is helping you and when to use each one. *You'll see: a plain step-by-step model switching guide, a task cheat sheet, and a follow-up review prompt.*
 3. **Prompt 3: Your Morning Assistant (Inbox Triage, Daily Brief & Draft Reply)** *(Everyone)* — Sort a sample inbox, get a morning brief, and draft a reply in your voice. *You'll see: 3 sample emails sorted by urgency (safely holding a broken attachment for human review), a 1-page brief, and a Draft-Only reply.*
 4. **Prompt 4: Records Requests, Contracts, and Policy Checks** *(Legal, records, procurement, and policy staff)* — Redact a sample record, review a risky vendor contract clause, and catch conflicting numbers. *You'll see: search filters, a redacted memo with exemption reasons, contract edits, and a mismatch warning catching `$18M` vs. `$15M`.*
-5. **Prompt 5: Update Old Code, Cloud Deployment & Database Queries** *(IT / developers only, optional)* — Fix bugs in an old Python script, generate a cloud deployment command, and modernize a database query. *You'll see: 3 hidden code bugs identified and fixed with passing tests, plus ready-to-use cloud and SQL commands.*
+5. **Prompt 5: Update Old Code, Cloud Deployment & Database Queries** *(IT / developers only, optional)* — Fix bugs in an old Python script, generate a cloud deployment command, and modernize a database query. *You'll see: subtle code bugs identified and fixed with passing tests, plus ready-to-use cloud and SQL commands.*
 6. **Prompt 6: Catch 4 Common Security Mistakes** *(IT / security only, optional)* — Scan sample code and cloud commands containing 4 intentional security flaws. *You'll see: all 4 security risks explained in plain English for security leadership, followed by corrected code and commands.*
-7. **Prompt 7: Connect to Gemini Enterprise** *(Optional — only if IT has set this up)* — Check whether Antigravity is connected to your organization's shared search hub. *You'll see: your current connection status and a walkthrough of how single sign-on search works across email, files, and code.*
-8. **Prompt 8: Zero-Footprint Memory, Action Items, `TokenEconomics` & Anti-Slop Scrubbing** *(Everyone)* — Initialize your persistent Personal Memory (`~/.gemini/config/plugin_data/my-antigravity/memory/`), ingest call notes into Action Items, inspect your monthly cap in `TokenEconomics`, build an Adversarial Minto SCQA pre-meeting brief, and scrub an external draft. *You'll see: live AI Inbox Action Items & Topics inside `Extensions -> My Antigravity`, an SCQA pushback brief, and caught `[CONFIRM]` / AI-slop markers.*
-9. **Prompt 9 (Run Last): 4-Agent Parallel Swarm Prep & 3-Altitude Weekly Impact** *(Program managers, leads & analysts)* — Fan out 4 specialized subagents in parallel for a milestone review and compile your Friday 3-Altitude impact ledger. *You'll see: a cohesive 360 Prep Pack with a Mermaid diagram and a saved `weekly/YYYY-WXX.md` summary.*
+7. **Prompt 7: Built-In Google Workspace Connectors & `/deep-research`** *(Everyone / Workspace setup)* — Connect Google Docs, Sheets, Slides, Drive, Calendar, and Gmail under **`Customizations → Marketplace → Google Workspace`**, then run a multi-angle **`/deep-research`** investigation. *You'll see: parallel source verification, a cited briefing, and live checklist tracking in `My Hub`.*
+8. **Prompt 8: Zero-Footprint Memory, Action Items, `TokenEconomics` & Anti-Slop Scrubbing** *(Everyone)* — Initialize your persistent Personal Memory (`~/.gemini/config/plugin_data/my-antigravity/memory/`), ingest call notes into Action Items, inspect your monthly cap in `TokenEconomics`, build an Adversarial Minto SCQA pre-meeting brief, and scrub an external draft.
+9. **Prompt 9: 4-Agent Parallel Swarm Prep & 3-Altitude Weekly Impact** *(Program managers, leads & analysts)* — Fan out 4 specialized subagents in parallel for a milestone review and compile your Friday 3-Altitude impact ledger.
+10. **Prompt 10: Public-Sector Portal Design with `/gemini-frontend-design` & Inline `Ask Clawy 🐻`** *(Everyone)* — Ask **Clawy 🐻** inside **Skills** to find a design skill in plain English, then build a clean, accessible public-sector grant tracker portal page via **`/gemini-frontend-design`**.
 
 > [!NOTE]
 > **How to Run Any Test**
-> 1. Start a **+ New Conversation** (top left of Antigravity) for each test.
+> 1. Start a **+ New Conversation** (top left of Antigravity) for each test, OR click **Run →** on any card inside **`Extensions → Skills`**.
 > 2. Copy **all** of the text inside the prompt code box below (if reading in Google Docs, drag your mouse across the gray box rather than pressing `Ctrl+A` / `⌘+A`, which selects the entire document).
 > 3. Click inside the **Antigravity chat box** at the bottom of the window, paste (`Ctrl+V` / `⌘+V`), and press **Enter**.
 > 4. **Wait 1–3 minutes** while Antigravity works—please don't type in the chat box while it is running.
@@ -68,10 +80,10 @@ Pick the tests that match your day-to-day work:
 
 ---
 
-## Prompt 1 — Build a Dashboard, 16:9 Slides & a 1-Page Flyer
+## Prompt 1 — Build a Dashboard, 16:9 Slides & a 1-Page Flyer (`Preview`)
 
 - **What you'll try:** Ask Antigravity to create an executive dashboard, a 5-slide briefing deck, and a 1-page fact sheet for a sample `$40.0M` public infrastructure program.
-- **What success looks like:** Rendered visual previews of the dashboard, slide deck, and flyer open directly in the panel on the right side of Antigravity (not raw website code), each with a button to open or download it in Chrome or Edge.
+- **What success looks like:** Rendered visual previews of the dashboard, slide deck, and flyer open directly inside **`Preview`** (not raw website code), each with **`Save to Downloads ↓`** (showing your exact `Downloads/<file>.html` banner) and **`Open in Browser ↗`**.
 - **About how long:** 2–3 minutes.
 
 ### Copy & Paste Into Antigravity
@@ -83,7 +95,7 @@ Using `/agy-dashboard`, `/slides`, and `/doc-design`, create a Public Sector "Ci
 3. `/doc-design`: Create a 1-page print-ready stakeholder fact sheet (`./civic-readiness-demo/flyer/flyer.html`) comparing EDFA Loan terms vs. ISRG Grant tiers.
 IMPORTANT — Follow the AGY Design Studio visual preview rules:
 - Write the self-contained single-file HTML copies (`dashboard-standalone.html`, `deck.html`, `flyer.html`) to the Conversation Artifact Directory with `UserFacing: true` and embed `<agent-embed>` previews so I see rendered visuals—never link raw workspace `index.html` code files in chat.
-- Do NOT create any 127.0.0.1 or localhost .url.json artifacts, do NOT start python3 -m http.server, and do NOT link workspace index.html code files in chat (all 3 HTML artifacts render serverless in the Side Pane and include an 'Open / Download HTML' button for Chrome/Edge).
+- Do NOT create any 127.0.0.1 or localhost .url.json artifacts, do NOT start python3 -m http.server, and do NOT link workspace index.html code files in chat (all 3 HTML artifacts render serverless in Preview and support Save to Downloads + Open in Browser).
 ```
 
 ---
@@ -117,7 +129,7 @@ Please give me:
 
 ```text
 Run a combined test of our `agy-onboarding` skills (`/agy-onboard`, `/daily-brief`, `/inbox-triage`, and `/my-voice`) for my role as Deputy Director of Operations at the Department of Economic Development:
-1. `/agy-onboard`: Create `./agy-profile.md` tuned to a concise, executive BLUF (Bottom-Line-Up-Front) voice for agency leadership and county commissioners.
+1. `/agy-onboard`: Create a concise, executive BLUF (Bottom-Line-Up-Front) profile inside `~/.gemini/config/plugin_data/my-antigravity/memory/profile/` for agency leadership and county commissioners.
 2. `/inbox-triage`: Triage these 3 incoming emails against our escalation rules (Escalate immediately if: budget impact > $250K, statutory/FOIA deadline <= 5 business days, or County Commission / Legislative inquiry):
    - Email A (From: Riverbend County Commission): "Urgent: $1.4M water main match modification needed before Friday's ISRG board vote."
    - Email B (From: Vendor Portal Notification): "Monthly newsletter: Q4 training webinar schedule."
@@ -212,18 +224,17 @@ gcloud run deploy agency-grant-portal \
 
 ---
 
-## Prompt 7 — Federated Gemini Enterprise (GE) Connectors *(Optional — IT Setup Required)*
+## Prompt 7 — Built-In Google Workspace Connectors & `/deep-research`
 
-- **What you'll try:** Check whether Antigravity is connected to your organization's shared Gemini Enterprise search hub and review how single sign-on search works.
-- **What success looks like:** Antigravity reports whether a Gemini Enterprise instance is configured on your computer (even if IT hasn't connected yours yet) and explains in clear steps how single sign-on connects Outlook, SharePoint, OneDrive, Teams, Google Drive, and GitHub while respecting each employee's file permissions.
-- **About how long:** 1–2 minutes.
+- **What you'll try:** Enable Antigravity's built-in Google Workspace connectors (**Customizations → Marketplace → Google Workspace** for Docs, Sheets, Slides, Drive, Calendar, and Gmail) and run a multi-angle **`/deep-research`** synthesis.
+- **What success looks like:** Clear verification of connected Workspace tools (without needing any external MCP server), plus a structured, multi-source `/deep-research` report comparing federal vs. state grant compliance rules with explicit citations and gaps flagged.
+- **About how long:** 2–3 minutes.
 
 ### Copy & Paste Into Antigravity
 
 ```text
-/connect-ge Check my current Gemini Enterprise (`agy-ge-bridge`) MCP connection status using `ge_instance_status`.
-1. Show me whether a default Gemini Enterprise (`GE`) instance is configured yet in `~/.gemini/config/plugin_data/agy-connectors/ge-instance.json`, and which authentication tier (`gcloud` ADC, Google Identity Browser PKCE OAuth, or Central Cloud Run Gateway) is active.
-2. Walk me through how our Azure/Entra-synced Google Identity connects to our federated Outlook, SharePoint, OneDrive, Microsoft Teams, Google Drive, and GitHub data stores through a single GE instance—and if my GE instance is already configured, run a quick test query via `/connect-m365-workspace`.
+1. Verify my built-in Google Workspace connector readiness (enabled via Customizations -> Marketplace -> Google Workspace for Docs, Sheets, Slides, Drive, Calendar, and Gmail) and mark Step 2 of the Quick Adoption Checklist in My Hub if active.
+2. /deep-research Run a parallel multi-angle investigation comparing federal Uniform Guidance (2 CFR Part 200) vs. state broadband grant matching-fund & procurement rules for county subrecipients, verify primary sources, flag any unreachable endpoints cleanly, and deliver a cited executive briefing.
 ```
 
 ---
@@ -231,7 +242,7 @@ gcloud run deploy agency-grant-portal \
 ## Prompt 8 — Personal Memory, Action Items, SCQA Meeting Prep & Outbound Scrubbing
 
 - **What you'll try:** Initialize your persistent Personal Memory (`~/.gemini/config/plugin_data/my-antigravity/memory/`), ingest sample call notes into `action_items.md`, generate a 1-card Adversarial Minto SCQA pre-meeting brief, and run anti-slop + outbound safety scrubbing on a draft email.
-- **What success looks like:** `profile/{identity,portfolio,playbooks,voice}.md`, `action_items.md`, `contacts.md`, and 4-file `initiatives/` folders power the AI Inbox **`Action Items`** (`Suggested to-dos` + `Topics to catch up on`) inside **`Extensions -> My Antigravity`**; Robert Vance's `STALE (>21d)` status clears after ingesting the call notes; `/meeting-prep` builds a realistic SCQA red-team section; and `/outbound-scrub` + `/no-ai-slop` catch `[CONFIRM: ...]`, `[TODO: ...]`, and LLM filler phrases.
+- **What success looks like:** `profile/{identity,portfolio,playbooks,voice}.md`, `action_items.md`, `contacts.md`, and 4-file `initiatives/` folders power the AI Inbox **`Action Items`** (`Suggested to-dos` + `Topics to catch up on`) inside **`Extensions → My Hub`**; Robert Vance's `STALE (>21d)` status clears after ingesting the call notes; `/meeting-prep` builds a realistic SCQA red-team section; and `/outbound-scrub` + `/no-ai-slop` catch `[CONFIRM: ...]`, `[TODO: ...]`, and LLM filler phrases.
 - **About how long:** 2–3 minutes.
 
 ### Copy & Paste Into Antigravity
@@ -251,7 +262,7 @@ Test our `agy-second-brain` skills (`/memory`, `/meeting-notes`, `/meeting-prep`
 
 ---
 
-## Prompt 9 (Run Last) — 4-Agent Parallel Swarm Prep & 3-Altitude Weekly Impact
+## Prompt 9 — 4-Agent Parallel Swarm Prep & 3-Altitude Weekly Impact
 
 - **What you'll try:** Run 4 specialized subagents concurrently (`context-memory-scout`, `scqa-redteam-critic`, `domain-solution-architect`, `outbound-safety-auditor`) to prepare a 360-degree milestone review pack, then generate your Friday 3-Altitude accomplishment summary.
 - **What success looks like:** All 4 subagents run in parallel and synthesize one structured 360 Prep Pack (with an `L100–L300` talk track, Mermaid diagram, SCQA counter-moves, and pre-scrubbed `[Draft-Only]` recap), followed by a saved `weekly/YYYY-WXX.md` and `impact/ledger.json` entry.
@@ -262,6 +273,24 @@ Test our `agy-second-brain` skills (`/memory`, `/meeting-notes`, `/meeting-prep`
 ```text
 1. `/swarm-prep`: Run a 4-agent parallel 360 prep pack for our Thursday milestone review on `broadband-grant-round-3` (covering memory status, an L100–L300 talk track with a Mermaid workflow diagram, SCQA pushback & counter-moves, and a pre-scrubbed `[Draft-Only]` stakeholder recap).
 2. `/weekly-impact`: Summarize our current progress across Altitude 1 (Executive Outcomes), Altitude 2 (Cross-Team Reusable Assets), and Altitude 3 (Workstream Velocity) into `~/.gemini/config/plugin_data/my-antigravity/memory/weekly/` and `impact/ledger.json`.
+```
+
+---
+
+## Prompt 10 (Run Last) — Public-Sector Portal Design (`/gemini-frontend-design`) & Inline `Ask Clawy 🐻`
+
+- **What you'll try:** First click the **`🐻 Ask Clawy`** bear icon beside the search bar inside **`Extensions → Skills`** and type *"I need to design a clean public-sector web page"* to see Clawy match `/gemini-frontend-design` in plain English—then run the prompt below to build and visually inspect a responsive citizen grant tracker page in **`Preview`**.
+- **What success looks like:** A clean, responsive, WCAG AA–compliant single-file HTML portal page opens inside **`Preview`** (with **`Save to Downloads ↓`** and **`Open in Browser ↗`**) using zero unsafe `innerHTML` sinks.
+- **About how long:** 2–3 minutes.
+
+### Copy & Paste Into Antigravity
+
+```text
+/gemini-frontend-design Design and build a clean, responsive, WCAG AA-accessible single-file HTML citizen portal page ("Civic Ready 2026 — County Grant Application Status & Document Checklist") in `./civic-readiness-demo/portal/index.html`, and also write a self-contained preview copy to the Conversation Artifact Directory with `UserFacing: true` so it opens cleanly in Preview (`Save to Downloads` / `Open in Browser` ready).
+Include:
+1. High-contrast Civic Navy (`#053254`), Civic Rust (`#C1452C`), and Civic Gold (`#D5A245`) palette with crisp typography hierarchy and keyboard-accessible filter tabs (`All Counties`, `Site Readiness`, `Water & Utilities`).
+2. A clear 3-step applicant status stepper, sample application status cards (fictional IDs only), and a plain-language downloadable checklist section.
+3. Zero external CDN runtime dependencies that break offline, and zero unsafe `innerHTML` / `document.write` DOM sinks.
 ```
 
 ---
@@ -282,6 +311,6 @@ After trying your chosen prompts, please take **2 minutes** to share what you sa
 - **Nothing happens after I press Enter:** Wait 2 minutes; if Antigravity is still idle, click **+ New Conversation** and paste the prompt again.
 - **Antigravity asks for permission:** Click **Accept**. Being asked to click Accept a few times is normal when Default review mode is on.
 - **I see an error message:** Take a screenshot and attach it to your feedback submission.
-- **How to get skill updates:** If your coordinator announces an update to the skills, type `/agy-update` in the Antigravity chat box and press **Enter** (updates take about 1 second—no full re-install needed).
+- **How to get skill updates:** Open **`Extensions → Skills`** and click **`Sync Updates`**, or type `/agy-update` in the Antigravity chat box and press **Enter** (updates take under 1 second—no full re-install needed).
 - **IT & Security Architecture Details:** See [`IT_AND_TECHNICAL_APPENDIX.md`](./IT_AND_TECHNICAL_APPENDIX.md).
 - **Still stuck?** Contact `[Name / Email / Chat Space]`.

@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.0.3",
-  "updatedAt": "2026-11-28T22:10:00Z",
+  "suiteVersion": "2.0.4",
+  "updatedAt": "2026-11-30T16:15:00Z",
   "skillCount": 38,
   "skillManifest": {
     "agy-dashboard": {
@@ -93,12 +93,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "216289025306f818",
+      "treeSha256": "1ae8848cb9cef833",
       "files": {
-        "SKILL.md": "fc16a3adf42c6b43a6da78ce28f6861feccca78ffa7b332ed9b87700cebb63c5",
+        "SKILL.md": "156fef263566f379633d0b8ac89d575f63434cc4807a3a29f1273d3e83ebed80",
         "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
-        "scripts/install-agy-suite.ps1": "5eca060ef5136f707153eb1f8d18c6a15b7780a8ac3e98092ef8631f79228e72",
-        "scripts/install-agy-suite.sh": "b2ab7cd5e51a1a998e985fec24cb4064f20e582aafbcc5813b671a427b44fc9a"
+        "scripts/install-agy-suite.ps1": "f548a68b7ea7a23c865a7cd11d1d8f2e23e2836fd759821f26e1eab1f8f7545e",
+        "scripts/install-agy-suite.sh": "a0eabb6c80176088ccd88446b4a4d1c8ddd921c7d42a0e64d983e57a125f2993"
       }
     },
     "daily-brief": {
@@ -365,12 +365,12 @@
       "plugin": "agy-onboarding",
       "sidecar": "agy-skill-manager",
       "files": {
-        "app.js": "bc1128fbaa50e6310d563549b1b002f9b393f1475664b3e6ad1a1a78d9f4b0c9",
+        "app.js": "80cb728cda6cd5037f77d7e33683a3b179e24e90650eac6c13b5b692d1c52ca3",
         "index.html": "75a2dcb5f9a5c1d2a31e8f563a4e19177004a349bc4c71aa1aad5f29b6298659",
         "main.mjs": "faa8f8cc2c97ddf5dc0eb7af3dd034f78414ef55a88c63322d3fc6a40f474f41",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
-        "sidecar.json": "95aa274a95f7ad733a972869053e9f836146bfe0debef533b454355442d0ae65",
+        "sidecar.json": "bdff356fa26cfc5d9f4d9fa3edb831d67e64403f7087886703c12432d15b7238",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "6e296c9d4871aeb8bead7459c8a344f93cb9c181a9c66f1824e94ad33a0b9edf",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
@@ -389,10 +389,10 @@
       "plugin": "agy-second-brain",
       "sidecar": "twin-vault-ui",
       "files": {
-        "antigravity_updates.mjs": "32019306ca20d4a377f8159e4de81b791a832fffc7d4d9fce0d4be48e694118f",
+        "antigravity_updates.mjs": "d9712422387a4dc51bb495e16d4162a9ac69b9a25b988a023037389f890618b1",
         "app.js": "f51dce8ea5da80133908b5b17a6bc3fa014fbf80a3fee5d4e14fa3787ff54da7",
         "index.html": "656c27610258dcf24aacf3b1524c60244e166ece033dff4c3e1d2280041f7191",
-        "main.mjs": "ab81dda31483f284c15c5adac65900030f4a7252802c7fec780d9bcdba2b3786",
+        "main.mjs": "b68b920edb16195e034c36143cda7fe840f4ad92d144b4896bf41a6741def451",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
         "sidecar.json": "b7b2ae2acaa7cd2cdea56dc5373dd36965fbbe5312b00b04e5d55e741a9a7bf5",
