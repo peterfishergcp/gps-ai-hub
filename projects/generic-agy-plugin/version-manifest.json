@@ -389,7 +389,7 @@
       "plugin": "agy-second-brain",
       "sidecar": "twin-vault-ui",
       "files": {
-        "antigravity_updates.mjs": "d9712422387a4dc51bb495e16d4162a9ac69b9a25b988a023037389f890618b1",
+        "antigravity_updates.mjs": "f158b548232b9259e294518b3ab19cbd155cdd99c53bbf9ce0aeb405c682a750",
         "app.js": "f51dce8ea5da80133908b5b17a6bc3fa014fbf80a3fee5d4e14fa3787ff54da7",
         "index.html": "656c27610258dcf24aacf3b1524c60244e166ece033dff4c3e1d2280041f7191",
         "main.mjs": "b68b920edb16195e034c36143cda7fe840f4ad92d144b4896bf41a6741def451",

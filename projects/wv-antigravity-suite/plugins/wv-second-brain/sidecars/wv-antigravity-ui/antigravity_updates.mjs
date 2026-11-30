@@ -61,7 +61,7 @@ export const BUNDLED_VIDEO_GUIDES = [
     title: 'West Virginia Antigravity Suite — 60-Second Install & Turbo Mode Guide',
     summary:
       'Step-by-step WV guide to pasting the wv-antigravity-suite command, using ⚡ Turbo during setup vs. 🔒 Default daily, and enabling built-in Google Workspace connectors (Gmail, Drive, Docs, Sheets, Slides, Calendar) under Customizations.',
-    url: 'https://www.youtube.com/watch?v=f9fuvFpQHlY',
+    url: 'https://www.youtube.com/watch?v=goSQZ3Nvx4w',
     tryLabel: 'Run 60s Setup →',
     tryPrompt:
       '/memory Check my role profile, writing voice, and personal memory setup and confirm Default review safety best practices.',
@@ -121,6 +121,7 @@ const LEGACY_VIDEO_URLS = new Set([
   'https://www.youtube.com/watch?v=OjdnOHKMfNA',
   'https://www.youtube.com/watch?v=EBNOPmh48d0',
   'https://www.youtube.com/watch?v=TeWdmiyXnxo',
+  'https://www.youtube.com/watch?v=f9fuvFpQHlY',
 ]);
 
 export const BUNDLED_BLOG_UPDATES = [

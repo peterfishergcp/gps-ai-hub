@@ -61,7 +61,7 @@ export const BUNDLED_VIDEO_GUIDES = [
     title: 'Getting Started in 60 Seconds & Using Turbo Mode',
     summary:
       'Step-by-step guide to pasting the 1-line install command, using ⚡ Turbo during setup vs. 🔒 Default daily, and enabling built-in Google Workspace connectors under Customizations.',
-    url: 'https://www.youtube.com/watch?v=-kdXijMaSGE',
+    url: 'https://www.youtube.com/watch?v=Pv4LZ-_6m0g',
     tryLabel: 'Run 60s Setup →',
     tryPrompt:
       '/memory Check my role profile, writing voice, and personal memory setup and confirm Default review safety best practices.',
@@ -120,6 +120,7 @@ const LEGACY_VIDEO_URLS = new Set([
   'https://www.youtube.com/watch?v=JMNn19uuJCo',
   'https://www.youtube.com/watch?v=EBNOPmh48d0',
   'https://www.youtube.com/watch?v=TeWdmiyXnxo',
+  'https://www.youtube.com/watch?v=-kdXijMaSGE',
 ]);
 
 export const BUNDLED_BLOG_UPDATES = [

@@ -93,7 +93,7 @@ Whenever new skills, FOIA templates, or dashboard improvements are pushed and `v
 
 - **Workshop Launchpad & 38-Skill Registry Source:** [`workshop/`](./workshop/index.html)
 - **Generic 7-Step AGY Download & Setup Guide Source:** [`setup-guide/`](./setup-guide/index.html)
-- **5 Video Walkthroughs (`video-guides.json`):** [`video-guides.json`](./video-guides.json) (`gzGHjeHr4K0` Tour, `-kdXijMaSGE` 60s Setup & Turbo, `LOE3u--Trqw` 38 Skills & Preview, `UNkIaYH8O6M` Orchestrator & TokenEconomics, `zYP59Z-cjlw` Ask Clawy 🐻)
+- **5 Video Walkthroughs (`video-guides.json`):** [`video-guides.json`](./video-guides.json) (`gzGHjeHr4K0` Tour, `Pv4LZ-_6m0g` 60s Setup & Turbo, `LOE3u--Trqw` 38 Skills & Preview, `UNkIaYH8O6M` Orchestrator & TokenEconomics, `zYP59Z-cjlw` Ask Clawy 🐻)
 - **Guided Test Prompts:** [`docs/TEST_PROMPTS.md`](./docs/TEST_PROMPTS.md)
 - **Government Services (`public_sector`) Test Prompts (7):** [`docs/PUBLIC_SECTOR_TEST_PROMPTS.md`](./docs/PUBLIC_SECTOR_TEST_PROMPTS.md)
 - **IT & Technical Appendix (Offline `.zip` & Security Policy):** [`docs/IT_AND_TECHNICAL_APPENDIX.md`](./docs/IT_AND_TECHNICAL_APPENDIX.md)

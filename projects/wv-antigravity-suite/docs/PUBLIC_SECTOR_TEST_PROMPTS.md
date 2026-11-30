@@ -1,33 +1,37 @@
-# Government Services (`public_sector`) Skills — 7 Guided Test Prompts (`v2.2.6`)
+# Government Services (public\_sector) Skills — 7 Guided Test Prompts (v2.3.6)
 
-These **7 guided test prompts** exercise every skill in the **`Government Services (public_sector) (7)`** category inside **`Extensions → WV Skills`** (bundled inside your existing `wv-state-workflows` plugin—no extra plugin install required).
+These **7 guided test prompts** exercise every skill in the **Government Services (public\_sector) (7)** category inside **WV Skills** (bundled inside your existing `wv-state-workflows` plugin—no extra plugin install required).
 
-> [!TIP]
-> **New in `v2.2.6` — 1-Click Starter OR Full West Virginia Deep-Test Script:** Open **`Extensions → WV Skills`** (or click **`◫ Side Panel`** to dock it beside your chat), click the **`Government Services (public_sector) (7)`** filter pill, and click **`Run →`** on any card (**Option A** below) with zero copy-paste—or paste **Option B** when you want to test the full West Virginia county and statutory scenarios.
+> **Tip:** **1-Click Starter OR Full West Virginia Deep-Test Script (v2.3.6):** Open **WV Skills** in Antigravity's left sidebar, click the **Government Services (public\_sector) (7)** filter pill (or ask **🐻 Ask Clawy** beside the search bar), and click **Run →** on any card (**Option A** below) with zero copy-paste—or paste **Option B** when you want to test full West Virginia county, statutory, RFP, and `2 CFR Part 200` scenarios.
 
----
+![WV Skills Filtered to Government Services public-sector 7 Skills](./img/wv-skills-public-sector-v236.png)
+*WV Skills v2.3.6 filtered to Government Services (public\_sector) (7) with 1-click Run buttons and inline Ask Clawy.*
 
 ## Important Note on MCP Connectors vs. Standalone Testing
 
-In Google Cloud Gemini Enterprise, several `public_sector` skills are designed to call optional **Federal Regulatory MCP servers** (`Federal Register`, `eCFR`, `SAM`, `Data.gov` — currently in preview) or **Enterprise Connectors** (`SharePoint`, `Outlook`, `Drive`, `ServiceNow`, `Salesforce`).
+In Google Cloud Gemini Enterprise, several `public_sector` skills are designed to call optional **Federal Regulatory MCP servers** (Federal Register, eCFR, SAM, Data.gov — currently in preview) or **Enterprise Connectors** (built-in Google Workspace connectors for Docs, Sheets, Slides, Drive, Calendar, and Gmail, plus optional M365, ServiceNow, or Salesforce connectors).
 
-Because **no Federal Regulatory MCP server is attached by default on tester laptops**, both **Option A (1-Click)** and **Option B (West Virginia Deep-Test)** work out of the box—with these expected safety behaviors:
+Because **no Federal Regulatory MCP server is attached by default on tester laptops**, both **Option A (1-Click Starters)** and **Option B (West Virginia Deep-Test Scripts)** work out of the box—the table below summarizes the exact expected safety behavior for MCP-dependent checks.
 
 | Prompt & Slash Skill | Works Without an MCP Server? | Expected Behavior When No External MCP Server Is Connected |
 | :--- | :--- | :--- |
-| **PS-1:** `/document-intake-cleanup-and-validation` | **Yes — 100% Standalone** | Evaluates pasted/uploaded paystubs, leases, and residency proofs directly; runs deterministic gross-income math with zero MCP calls needed. |
+| **PS-1:** `/document-intake-cleanup-and-validation` | **Yes — 100% Standalone** | Evaluates pasted or uploaded paystubs, leases, and residency proofs directly; runs deterministic gross-income math with zero MCP calls needed. |
 | **PS-2:** `/plain-language-notice-generator` | **Yes — 100% Standalone** | Rewrites pasted West Virginia public advisories into plain language while preserving 100% of dates, phone numbers, and regulatory citations. |
 | **PS-3:** `/public-records-redaction` | **Yes — 100% Standalone** | Redacts pasted records line-by-line using its bundled Federal + West Virginia statutory guide (**W. Va. Code § 29B-1-4**) with pinpoint citations and officer flags. |
-| **PS-4:** `/foia-request-processing` | **Yes (with Pasted Records or remote HTTPS Gemini Enterprise MCP / GE Companion)** | Treats pasted repository search hits (or remote HTTPS Gemini Enterprise MCP Federated GE results) as connected search results to build the 3-table officer report, and **correctly logs unconnected systems (e.g., ServiceNow / SMS) in `Gaps`**. |
-| **PS-5:** `/rfp-vendor-evaluation` | **Yes — Partial External Flag by Design** | Evaluates pasted vendor proposals against the RFP rubric and builds a cited compliance matrix, while **intentionally marking external database checks (federal debarment / exclusions) as `Cannot Verify — No External Connector`**. |
-| **PS-6:** `/expense-auditor` | **Tier-2 `.gov` Web Fallback (or Pasted Rules)** | Looks for a Federal Regulatory MCP (`2 CFR Part 200`) first; when absent, falls back to official `.gov` web lookup if internet search is enabled—or flags unverified rate lookups cleanly while auditing all ledger math. |
-| **PS-7:** `/policy-and-statute-assistant` | **Strict Anti-Hallucination Gate (Web Fallback or Timeout Banner)** | Looks for the Federal Regulatory MCP first, then official `.gov` search. **If neither an MCP server nor `.gov` web search is reachable, it intentionally refuses to quote statutes from model memory** and outputs `[⚠️ RETRIEVAL TIMEOUT: Official endpoint unreachable...]` + a drafted Policy Clarification Request (`PCR`). **Seeing that banner offline means the safety gate passed!** |
+| **PS-4:** `/foia-request-processing` | **Yes (Pasted Records or Built-In Workspace Connectors)** | Treats pasted repository search hits (or connected Google Workspace / enterprise search hits) as connected results to build the 3-table officer report, and **correctly logs unconnected systems (such as ServiceNow or SMS) in Table 3 (Gaps)**. |
+| **PS-5:** `/rfp-vendor-evaluation` | **Yes — Partial External Flag by Design** | Evaluates pasted vendor proposals against the RFP rubric and builds a cited compliance matrix, while **intentionally marking external database checks (federal debarment / exclusions) as Cannot Verify — No External Connector**. |
+| **PS-6:** `/expense-auditor` | **Tier-2 `.gov` Web Fallback (or Pasted Rules)** | Looks for a Federal Regulatory MCP (2 CFR Part 200) first; when absent, falls back to official `.gov` web lookup if internet search is enabled—or flags unverified rate lookups cleanly while auditing all ledger math. |
+| **PS-7:** `/policy-and-statute-assistant` | **Strict Anti-Hallucination Gate (Web Fallback or Timeout Banner)** | Looks for the Federal Regulatory MCP first, then official `.gov` search. **If neither an MCP server nor `.gov` web search is reachable, it intentionally refuses to quote statutes from model memory** and outputs a RETRIEVAL TIMEOUT banner plus a drafted Policy Clarification Request (PCR). **Seeing that banner offline means the safety gate passed.** |
 
----
+Always treat Table 3 (`Gaps`), `Cannot Verify` procurement badges, and `RETRIEVAL TIMEOUT` banners as positive proof that the suite refuses to hallucinate unconnected government records or statutory text.
 
 ## Prompt PS-1 — Public Sector Document Intake & Validation (`/document-intake-cleanup-and-validation`)
 
-### Option A — 1-Click Starter (In `WV Skills` — No Copy-Paste)
+- **What this tests:** Optical/structural quality screening, missing-signature and missing-page detection, and deterministic prospective monthly gross income calculation from constituent-submitted proof documents (zero MCP server required).
+
+### Option A — 1-Click Starter (In WV Skills — No Copy-Paste)
+
+Click **Government Services (public\_sector) (7)** → **Run →** on **Public Sector Document Intake & Validation**:
 
 ```markdown
 /document-intake-cleanup-and-validation Simulate an intake validation check on two biweekly paystubs ($1,420.50 and $1,485.00 gross) and a residential lease, verifying prospective monthly gross income math and missing proofs.
@@ -43,11 +47,13 @@ Because **no Federal Regulatory MCP server is attached by default on tester lapt
 Check math continuity across YTD totals, compute prospective monthly gross income using standard bi-weekly conversion rules, flag all document/signature defects, and format the structured intake validation summary for the caseworker.
 ```
 
----
-
 ## Prompt PS-2 — Plain Language Notice Generator (`/plain-language-notice-generator`)
 
-### Option A — 1-Click Starter (In `WV Skills` — No Copy-Paste)
+- **What this tests:** Rewriting dense regulatory notices into clear sixth-to-eighth-grade plain language with **zero fact invention** and **100% preservation** of dates, times, phone numbers, streets, and regulatory blocks (zero MCP server required).
+
+### Option A — 1-Click Starter (In WV Skills — No Copy-Paste)
+
+Click **Government Services (public\_sector) (7)** → **Run →** on **Plain Language Notice Generator**:
 
 ```markdown
 /plain-language-notice-generator Rewrite a dense agency water-system maintenance advisory into clear Grade-7 plain language while preserving every exact date, phone number, and statutory notice block.
@@ -60,11 +66,13 @@ Check math continuity across YTD totals, compute prospective monthly gross incom
 "PUBLIC NOTIFICATION OF DISTRIBUTION SYSTEM DEPRESSURIZATION AND PRECAUTIONARY BOIL WATER ADVISORY (PWSID #WV3302011): Pursuant to 40 CFR § 141.205 and West Virginia Bureau for Public Health Rule 64 CSR 3, consumers serviced along Corridor G North between Trace Fork Road and Alum Creek Road in Kanawha/Lincoln Counties are hereby advised that at approximately 03:40 EDT on November 18, 2026, an unscheduled 12-inch transmission main rupture precipitated hydraulic pressure readings below the mandatory 20 psi threshold. Inadequately treated or depressurized water may contain disease-causing organisms. These organisms include bacteria, viruses, and parasites, which can cause symptoms such as nausea, cramps, diarrhea, and associated headaches. Effective immediately and continuing until bacteriological clearance sampling confirms absence of coliform contamination (estimated 17:00 EST November 20, 2026), all potable water utilized for human consumption, infant formula preparation, dentifrice hygiene, culinary washing, or ice manufacture must be brought to a vigorous rolling boil for a minimum duration of one (1) full minute prior to utilization. Potable water tanker distribution has been staged at the Alum Creek Volunteer Fire Department, 2349 Childress Rd, Alum Creek, WV 25003, from 08:00 to 20:00 daily. Direct inquiries to the 24-Hour Water Quality Hotline at 304-555-0148 or TTY 711."
 ```
 
----
-
 ## Prompt PS-3 — Public Records Redaction (`/public-records-redaction`)
 
-### Option A — 1-Click Starter (In `WV Skills` — No Copy-Paste)
+- **What this tests:** Line-by-line first-pass redactions under **West Virginia FOIA (W. Va. Code § 29B-1-4)** using the skill's bundled Federal + West Virginia citation guide, returning exact statutory citations, plain-English reasons, and officer review flags (zero MCP server required).
+
+### Option A — 1-Click Starter (In WV Skills — No Copy-Paste)
+
+Click **Government Services (public\_sector) (7)** → **Run →** on **Public Records Redaction**:
 
 ```markdown
 /public-records-redaction Demonstrate a first-pass segregability and redaction table on a sample incident intake memo containing constituent SSNs, personal cell numbers, and pre-decisional legal advice.
@@ -86,11 +94,13 @@ From: J. Miller, Senior Field Engineer (Work Email: j.miller@wv.gov | Work Desk:
 5. Draft Pre-Decisional Counsel Note: Deputy General Counsel recommends holding $250,000 in contingency escrow pending updated wetland delineation.
 ```
 
----
-
 ## Prompt PS-4 — FOIA Request Processing (`/foia-request-processing`)
 
-### Option A — 1-Click Starter (In `WV Skills` — No Copy-Paste)
+- **What this tests:** First-pass FOIA scoping, governing-law confirmation (**West Virginia FOIA**), and generating the mandatory **3-table FOIA Officer Report** (**Matched Documents**, **Review Items**, and **Gaps**). Option B passes 3 sample SharePoint/Email hits directly and verifies that unconnected systems (ServiceNow and SMS archives) are properly flagged in **Gaps** rather than hallucinated.
+
+### Option A — 1-Click Starter (In WV Skills — No Copy-Paste)
+
+Click **Government Services (public\_sector) (7)** → **Run →** on **FOIA Request Processing**:
 
 ```markdown
 /foia-request-processing Walk through a structured three-table first-pass FOIA officer report for a request seeking broadband grant scoring rubrics and correspondence from the last 90 days.
@@ -108,11 +118,13 @@ Here are the search results returned from the repositories currently available i
 Confirm the governing West Virginia law, evaluate each record (in-scope vs. out-of-scope), flag items needing redaction or privilege review, and produce the complete 3-table first-pass report—including logging the unconnected ServiceNow and SMS repositories in Gaps.
 ```
 
----
-
 ## Prompt PS-5 — RFP Vendor Evaluation (`/rfp-vendor-evaluation`)
 
-### Option A — 1-Click Starter (In `WV Skills` — No Copy-Paste)
+- **What this tests:** Screening multiple vendor proposals against a state RFP's **Mandatory Pass/Fail Qualifications** vs. **Scored Technical Criteria**, spotting cross-section contradictions inside a vendor's bid, and **correctly marking external database checks (federal debarment / exclusions) as Cannot Verify** when no external procurement MCP connector is present.
+
+### Option A — 1-Click Starter (In WV Skills — No Copy-Paste)
+
+Click **Government Services (public\_sector) (7)** → **Run →** on **RFP Vendor Evaluation**:
 
 ```markdown
 /rfp-vendor-evaluation Build a structured RFP vendor evaluation matrix template comparing 3 bidder proposals across Mandatory Pass/Fail Gates, Technical Approach, Security/Compliance, and Cost.
@@ -141,11 +153,13 @@ SUBMITTED VENDOR PACKAGES:
    - Page 12: Names PM Derek Hall (3 years commercial retail call center experience; 0 state-government projects listed).
 ```
 
----
-
 ## Prompt PS-6 — Expense Auditor (`/expense-auditor`)
 
-### Option A — 1-Click Starter (In `WV Skills` — No Copy-Paste)
+- **What this tests:** Auditing a state subrecipient grant expenditure ledger against **2 CFR Part 200 (Uniform Guidance)** and award terms, testing allowability, allocability, and period-of-performance, calculating exact **Questioned Costs**, and generating a 3-part Audit Dossier. Without an attached Federal Regulatory MCP server, the skill uses its Tier-2 `.gov` web fallback if internet search is available, or flags external per-diem lookups while deterministically auditing every line item against the award rules below.
+
+### Option A — 1-Click Starter (In WV Skills — No Copy-Paste)
+
+Click **Government Services (public\_sector) (7)** → **Run →** on **Expense Auditor (2 CFR Part 200)**:
 
 ```markdown
 /expense-auditor Audit a sample 5-line federal grant expenditure voucher against 2 CFR Part 200 Uniform Guidance—flagging unallowable entertainment/refreshment costs, missing itemized receipts, and undocumented T&M hours.
@@ -170,11 +184,13 @@ SUBMITTED Q1 LEDGER (`Subrecipient_Q1_Ledger.csv`):
 | 106 | 2026-09-28 | 2026-08-10 | Mountain State Fiber Lab | Duplicate submission of Invoice #101 (40 hrs @ $85/hr) | $3,400.00 | Copy of Line 101 invoice |
 ```
 
----
-
 ## Prompt PS-7 — Policy and Statute Assistant (`/policy-and-statute-assistant`)
 
-### Option A — 1-Click Starter (In `WV Skills` — No Copy-Paste)
+- **What this tests:** Pinpoint federal-versus-state regulatory hierarchy analysis (`7 CFR` SNAP rules vs. state administrative policy) and **strict anti-hallucination citation discipline**. This skill checks for a Federal Regulatory MCP (Federal Register / eCFR) first, then falls back to official `.gov` search. If neither is reachable, it withholds unverified statutory quotes and outputs a `RETRIEVAL TIMEOUT` notice plus a drafted Policy Clarification Request (PCR)—confirming its anti-hallucination guardrail is working.
+
+### Option A — 1-Click Starter (In WV Skills — No Copy-Paste)
+
+Click **Government Services (public\_sector) (7)** → **Run →** on **Policy and Statute Assistant**:
 
 ```markdown
 /policy-and-statute-assistant Explain the authority hierarchy and pinpoint 2 CFR Part 200 citations governing emergency noncompetitive procurement vs. competitive sealed bids.
