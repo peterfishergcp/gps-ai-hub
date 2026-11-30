@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var STEP2_INSTALL_PROMPT = 'agy plugin install https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-plugin';
+  var STEP2_INSTALL_PROMPT = 'Install the Generic Antigravity Suite by following the README at https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-plugin';
 
   var SKILLS = [
     { id: '/agy-onboard', title: 'Agency Role, Personal Memory & Quickstart', category: 'Onboarding & Triage', type: 'SOP Playbook', desc: '60-second setup for agency role, personal voice tone, Personal Memory initialization, built-in Google Workspace connectors, 30-60-90 plans, and SOP builders.', prompt: '/agy-onboard Help me set up my agency role, Personal Memory, and built-in Google Workspace connectors.' },
@@ -214,7 +214,7 @@
     var copyStep2 = document.getElementById('copyStep2PromptBtn');
     if (copyStep2) {
       copyStep2.addEventListener('click', function () {
-        copyWithFeedback(STEP2_INSTALL_PROMPT, copyStep2, 'Copy 1-Line Install Command');
+        copyWithFeedback(STEP2_INSTALL_PROMPT, copyStep2, 'Copy Install Prompt');
       });
     }
 
