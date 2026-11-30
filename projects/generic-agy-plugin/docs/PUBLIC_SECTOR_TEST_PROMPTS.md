@@ -1,13 +1,13 @@
-# Government Services Prompts — 7 Role-Based Workflows (`v1.0.1`)
+# Government Services Prompts — 7 Role-Based Workflows (`v2.0.4`)
 
-These 7 tests are built for common government tasks: checking applicant documents, rewriting public notices in plain language, redacting records, reviewing vendor bids, auditing expenses, and answering policy questions. Pick the ones that match your work.
+These 7 tests are built for common government tasks: checking applicant documents, rewriting public notices in plain language, redacting records, reviewing vendor bids, auditing expenses, and answering policy questions. You can launch any of them in 1 click from **`Extensions → Skills`** (or ask **`🐻 Ask Clawy`** beside the Skills search bar in plain English).
 
 > [!NOTE]
 > **Heads up: some tests may show a warning, and that's OK.**
 >
-> All 7 tests below work right out of the box using the sample information included inside each prompt.
+> All 7 tests below work right out of the box using the sample information included inside each prompt—and with Antigravity's built-in **Customizations → Marketplace → Google Workspace** connectors (Docs, Sheets, Slides, Drive, Calendar, Gmail), you can also apply them directly to your team's files once authorized.
 >
-> A few tests (`PS-4`, `PS-5`, `PS-6`, and `PS-7`) also check whether optional government databases or official `.gov` websites are reachable online. If an external system isn't connected on your computer, Antigravity will display a clear warning banner or mark that check `Cannot Verify` instead of guessing. **That warning means the safety check is working—please don't report it as a bug.** *(IT teams can view the full connector matrix in [`IT_AND_TECHNICAL_APPENDIX.md`](./IT_AND_TECHNICAL_APPENDIX.md).)*
+> A few tests (`PS-4`, `PS-5`, `PS-6`, and `PS-7`) also check whether optional government databases or official `.gov` websites are reachable online. If an external system isn't connected on your computer, Antigravity will display a clear warning banner or mark that check `Cannot Verify` instead of guessing. **That warning means the safety check is working—please don't report it as a bug.** *(IT teams can view the full technical matrix in [`IT_AND_TECHNICAL_APPENDIX.md`](./IT_AND_TECHNICAL_APPENDIX.md).)*
 
 ---
 
@@ -173,7 +173,7 @@ SUBMITTED Q1 LEDGER (`Subrecipient_Q1_Ledger.csv`):
 1. Under federal SNAP regulations (7 CFR § 273.9), how are non-recurring lump-sum payments (such as a one-time insurance settlement or tax refund) treated—as countable monthly income in the month received, or as a resource?
 2. Under 7 CFR § 273.12(a), what is the federal baseline reporting threshold that triggers a simplified-reporting household's duty to report a mid-certification increase in gross monthly income (130% of the Federal Poverty Level), and where may a state agency's administrative manual set state-specific verification procedures without overriding the federal gross-income threshold?
 
-Follow your strict retrieval hierarchy (use official `.gov` fallback sources if no Federal Regulatory MCP connector is attached in this session, and emit your standard `[⚠️ RETRIEVAL TIMEOUT]` + Policy Clarification Request for any citation whose live official text cannot be retrieved).
+Follow your strict retrieval hierarchy (use official `.gov` fallback sources if no external regulatory connector is attached in this session, and emit your standard `[⚠️ RETRIEVAL TIMEOUT]` + Policy Clarification Request for any citation whose live official text cannot be retrieved).
 ```
 
 ---

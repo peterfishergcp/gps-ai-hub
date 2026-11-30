@@ -2,7 +2,7 @@
  * Zero-Footprint Antigravity Blog Updates & Video Walkthroughs Feed (`antigravity_updates.mjs`)
  *
  * - Ships a rich offline-first snapshot of official Google Antigravity Blog feature drops
- *   + the 4 Generic 3–4 Min Two-Host Tutorial Videos on https://www.youtube.com/@PeterFisher-gps-google.
+ *   + the 5 Generic 2.5–3 Min Two-Host Tutorial Videos on https://www.youtube.com/@PeterFisher-gps-google.
  * - Supports user-initiated HTTPS sync (`syncAntigravityUpdates`) against HARDCODED allowlisted
  *   endpoints ONLY (`https://antigravity.google/blog/rss.xml` + optional GitHub video manifest),
  *   parsing XML purely as plain text (zero HTML execution, strict https:// URL whitelist) and
@@ -47,7 +47,7 @@ export const BUNDLED_VIDEO_GUIDES = [
     title: 'Google Antigravity Plugin Suite — Complete Tour',
     summary:
       'Practical tour of where to click across My Hub Overview, Action Items, Skills (with Ask Clawy 🐻) & Personal Skills, TokenEconomics, Preview, and built-in Google Workspace connectors.',
-    url: 'https://www.youtube.com/watch?v=_VjZQ2_HkSA',
+    url: 'https://www.youtube.com/watch?v=gzGHjeHr4K0',
     tryLabel: 'Tour My Workspace →',
     tryPrompt:
       '/daily-brief Walk me through my workspace Overview, open Action Items, Personal Skills, and TokenEconomics health.',
@@ -61,7 +61,7 @@ export const BUNDLED_VIDEO_GUIDES = [
     title: 'Getting Started in 60 Seconds & Using Turbo Mode',
     summary:
       'Step-by-step guide to pasting the 1-line install command, using ⚡ Turbo during setup vs. 🔒 Default daily, and enabling built-in Google Workspace connectors under Customizations.',
-    url: 'https://www.youtube.com/watch?v=JMNn19uuJCo',
+    url: 'https://www.youtube.com/watch?v=-kdXijMaSGE',
     tryLabel: 'Run 60s Setup →',
     tryPrompt:
       '/memory Check my role profile, writing voice, and personal memory setup and confirm Default review safety best practices.',
@@ -74,11 +74,11 @@ export const BUNDLED_VIDEO_GUIDES = [
     dateLabel: 'Nov 2026',
     title: 'Using 1-Click Skills, Personal Skills & Visual Previews (Dashboards & Slides)',
     summary:
-      'How to run 36 ready-made skills in Skills, ask Clawy 🐻 to find the right skill, search artifacts in Preview, and Save to Downloads or Open in Browser.',
-    url: 'https://www.youtube.com/watch?v=EBNOPmh48d0',
+      'How to run 38 ready-made skills in Skills, ask Clawy 🐻 to find the right skill, search artifacts in Preview, and Save to Downloads or Open in Browser.',
+    url: 'https://www.youtube.com/watch?v=LOE3u--Trqw',
     tryLabel: 'Build Sample Deck →',
     tryPrompt:
-      '/slides Create a crisp 5-slide executive readiness briefing deck with speaker notes and open the rendered visual preview in the Side Pane.',
+      '/slides Create a crisp 5-slide executive readiness briefing deck with speaker notes and open the rendered visual preview in Preview.',
   },
   {
     id: 'vid-orchestrator-workflows-tokens',
@@ -98,12 +98,12 @@ export const BUNDLED_VIDEO_GUIDES = [
     id: 'vid-clawy-coordinator',
     kind: 'video',
     topic: 'videos',
-    badge: '3 Min · How-To Video',
+    badge: '2.5 Min · How-To Video',
     dateLabel: 'Nov 2026',
     title: 'How to Use Ask Clawy 🐻 — Plain-English Skill & Chat Assistant in Skills',
     summary:
       'How to click the Ask Clawy 🐻 bear icon beside the Skills search bar to match the right Public Sector skill in plain English or launch a chat in 1 click.',
-    url: 'https://www.youtube.com/watch?v=TeWdmiyXnxo',
+    url: 'https://www.youtube.com/watch?v=zYP59Z-cjlw',
     tryLabel: 'Run Daily Brief →',
     tryPrompt:
       '/daily-brief Summarize my active priorities, open Action Items, and any follow-ups waiting on me.',
@@ -116,6 +116,10 @@ const LEGACY_VIDEO_URLS = new Set([
   'https://www.youtube.com/watch?v=g5bVwFgt-xU',
   'https://www.youtube.com/watch?v=jLuitwvpwaY',
   'https://www.youtube.com/watch?v=qw43eb33nzA',
+  'https://www.youtube.com/watch?v=_VjZQ2_HkSA',
+  'https://www.youtube.com/watch?v=JMNn19uuJCo',
+  'https://www.youtube.com/watch?v=EBNOPmh48d0',
+  'https://www.youtube.com/watch?v=TeWdmiyXnxo',
 ]);
 
 export const BUNDLED_BLOG_UPDATES = [
