@@ -39,9 +39,9 @@ Open the [Google Antigravity Organization Setup Guide](https://serve-dot-zipline
 
 1. Open **Antigravity** on your computer.
 2. Click **+ New Conversation** (top left).
-3. Copy the 1-line command in the code box below:
+3. Copy the 1-line install prompt in the code box below:
    ```text
-   agy plugin install https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-plugin
+   Install the Generic Antigravity Suite by following the README at https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-plugin
    ```
 4. Click inside the **chat box at the bottom of the Antigravity window**, paste (`Ctrl+V` on Windows or `⌘+V` on Mac), and press **Enter**.
 5. Leave the default permission setting on: **you may be asked to click Accept a few times during install—that's normal.** *(If your IT team specifically instructed you to switch **Request Review** at the bottom-right of the chat box to **Turbo** for setup, click **Turbo ▾** afterward and switch it back to **Default** once installation finishes.)*
