@@ -32,6 +32,15 @@ import { SidecarApp, Response } from 'sidecar_sdk';
 import { buildSkillsCatalog, pruneRetiredAgyPlugins, SUITE_VARIANT } from './seed_prompts_catalog.mjs';
 import { buildInlinedSidecarHtml } from './sidecar_html_inliner.mjs';
 import { getTokenMeterSummary } from './token_meter.mjs';
+import {
+  closeLiveSession,
+  getLiveCapabilityStatus,
+  pollLiveSession,
+  pushLiveMicAudio,
+  sendLiveTextTurn,
+  startLiveSession,
+  writeLivePrefs,
+} from './vertex_live_bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,62}$/;
@@ -1366,6 +1375,127 @@ app.api('/api/clawy/voice-note', async (data) => {
     expiresHours: 24,
   };
 }, 'POST');
+
+function collectLiveSkillsPool() {
+  try {
+    const categories = buildSkillsCatalog(getPluginsRoot(), {
+      personalSkillsRoot: getPersonalSkillsRoot(),
+      workspaceSkillsRoot: getWorkspaceSkillsRoot(),
+      customSeedsMap: readCustomSeeds(),
+    });
+    const pool = [];
+    for (const c of categories || []) {
+      if (c.scope === 'other') continue;
+      for (const s of c.skills || []) {
+        if (s.enabled === false) continue;
+        pool.push({
+          id: s.id,
+          command: s.command,
+          title: s.title,
+          subtitle: s.subtitle || c.chipLabel || c.categoryLabel || '',
+          categoryLabel: c.chipLabel || c.categoryLabel || '',
+          seedPrompt: s.seedPrompt || '',
+        });
+      }
+    }
+    return pool;
+  } catch {
+    return [];
+  }
+}
+
+function matchLiveSkills(pool, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q || !Array.isArray(pool) || pool.length === 0) return [];
+  const stop = new Set(['the', 'and', 'for', 'with', 'how', 'can', 'what', 'which', 'help', 'helps', 'skill', 'skills', 'need', 'want', 'this', 'that', 'from']);
+  const tokens = q.replace(/[^a-z0-9/_-]+/g, ' ').split(/\s+/).filter((t) => t.length >= 2 && !stop.has(t));
+  return pool
+    .map((s) => {
+      const hay = [s.id, s.command, s.title, s.subtitle, s.categoryLabel, s.seedPrompt].join(' ').toLowerCase();
+      let score = hay.includes(q) ? 10 : 0;
+      for (const tok of tokens) {
+        if (String(s.id || '').toLowerCase().includes(tok) || String(s.command || '').toLowerCase().includes(tok)) score += 5;
+        else if (String(s.title || '').toLowerCase().includes(tok)) score += 3;
+        else if (hay.includes(tok)) score += 1;
+      }
+      return { skill: s, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((x) => ({
+      id: x.skill.id,
+      command: x.skill.command,
+      title: x.skill.title,
+      subtitle: x.skill.subtitle,
+      categoryLabel: x.skill.categoryLabel,
+    }));
+}
+
+app.api('/api/clawy/live/status', async () => {
+  return getLiveCapabilityStatus(getSidecarStateDir());
+}, 'GET');
+
+app.api('/api/clawy/live/prefs', async (data) => {
+  try {
+    const saved = writeLivePrefs(getSidecarStateDir(), data || {});
+    return { ok: true, prefs: saved, status: getLiveCapabilityStatus(getSidecarStateDir()) };
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ ok: false, error: err && err.message ? err.message : 'Invalid Live preferences.' }),
+      { contentType: 'application/json', status: 400 }
+    );
+  }
+}, 'POST');
+
+app.api('/api/clawy/live/start', async (data) => {
+  const pool = collectLiveSkillsPool();
+  const skillsSummary = pool.map((s) => `- ${s.command}: ${s.title}`).join('\n');
+  const result = await startLiveSession({
+    stateDir: getSidecarStateDir(),
+    skillsSummary,
+    matchSkillsFn: (q) => matchLiveSkills(pool, q),
+    overrides: data && typeof data === 'object' ? data : {},
+  });
+  return result;
+}, 'POST');
+
+app.api('/api/clawy/live/audio', async (data) => {
+  const res = pushLiveMicAudio(
+    data && data.sessionId,
+    data && data.audioBase64,
+    data && data.sampleRate
+  );
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: res.error }), {
+      contentType: 'application/json',
+      status: res.status || 400,
+    });
+  }
+  return { ok: true };
+}, 'POST');
+
+app.api('/api/clawy/live/text', async (data) => {
+  const res = sendLiveTextTurn(data && data.sessionId, data && data.text);
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: res.error }), {
+      contentType: 'application/json',
+      status: res.status || 400,
+    });
+  }
+  return { ok: true };
+}, 'POST');
+
+app.api('/api/clawy/live/poll', async (data) => {
+  return pollLiveSession(data && data.sessionId);
+}, 'GET');
+
+app.api('/api/clawy/live/stop', async (data) => {
+  return closeLiveSession(data && data.sessionId, 'user_stopped');
+}, 'POST');
+
+process.on('SIGTERM', () => closeLiveSession(null, 'shutdown'));
+process.on('SIGINT', () => closeLiveSession(null, 'shutdown'));
 
 pruneRetiredAgyPlugins(getPluginsRoot());
 await app.run();

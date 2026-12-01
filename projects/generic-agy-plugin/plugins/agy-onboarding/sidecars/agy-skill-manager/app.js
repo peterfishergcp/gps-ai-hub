@@ -8,8 +8,8 @@
   let showCreateSkillDrawer = false;
   let showClawyDrawer = false;
   let clawyInputText = '';
-  let clawyResponse = null; // { mode: 'matches'|'workspace'|'chat'|'voice_note', query, message, matches: [] }
-  let clawyVoiceState = 'idle'; // 'idle' | 'recording' | 'saving'
+  let clawyResponse = null; // { mode: 'matches'|'workspace'|'chat'|'voice_note'|'live_launched', query, message, matches: [] }
+  let clawyVoiceState = 'idle'; // 'idle' | 'recording' | 'saving' (Voice Note fallback)
   let clawyVoiceStatus = '';
   let clawyVoiceIsError = false;
   let clawyVoiceElapsedSec = 0;
@@ -23,6 +23,30 @@
   let clawyMeterAnalyser = null;
   let clawyMeterRaf = 0;
   const MAX_VOICE_SECONDS = 60;
+  // Real-time Vertex AI Gemini Live state
+  let liveState = 'idle'; // 'idle' | 'connecting' | 'live' | 'fallback' | 'error'
+  let liveSessionId = '';
+  let liveMeta = null; // { projectId, location, voiceName, model, authSource }
+  let liveCaps = null; // cached GET /api/clawy/live/status
+  let liveMuted = false;
+  let liveSpeaking = false;
+  let liveErrorText = '';
+  let liveShowSettings = false;
+  let liveUserTranscript = '';
+  let liveModelTranscript = '';
+  let liveMicStream = null;
+  let liveInputCtx = null;
+  let liveProcessor = null;
+  let livePcmChunks = [];
+  let livePcmSamples = 0;
+  let liveSendInFlight = false;
+  let liveFlushTimer = null;
+  let livePollTimer = null;
+  let livePollInFlight = false;
+  let liveOutputCtx = null;
+  let liveNextPlayTime = 0;
+  let liveActiveSources = [];
+  let liveSpeakingTimer = null;
   let activeForkCardKey = null;
   let activeSeedCardKey = null;
   let confirmDeleteSlug = null;
@@ -768,6 +792,614 @@
     }
   }
 
+  function makeLiveSparkSvg() {
+    const svg = makeSvgEl('svg', {
+      width: 17,
+      height: 17,
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 2.2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    });
+    svg.appendChild(makeSvgEl('line', { x1: 3, y1: 11, x2: 3, y2: 15 }));
+    svg.appendChild(makeSvgEl('line', { x1: 7.5, y1: 7, x2: 7.5, y2: 19 }));
+    svg.appendChild(makeSvgEl('line', { x1: 12, y1: 10, x2: 12, y2: 16 }));
+    const star = makeSvgEl('path', {
+      d: 'M17.5 3.5L18.6 6.4L21.5 7.5L18.6 8.6L17.5 11.5L16.4 8.6L13.5 7.5L16.4 6.4L17.5 3.5Z',
+      fill: 'currentColor',
+      stroke: 'none',
+    });
+    svg.appendChild(star);
+    return svg;
+  }
+
+  function makeGearSvg() {
+    const svg = makeSvgEl('svg', {
+      width: 14,
+      height: 14,
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    });
+    svg.appendChild(makeSvgEl('circle', { cx: 12, cy: 12, r: 3 }));
+    svg.appendChild(
+      makeSvgEl('path', {
+        d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.26 1.3.73 1.77.47.47 1.11.73 1.77.73H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+      })
+    );
+    return svg;
+  }
+
+  function makeMuteSvg(muted) {
+    const svg = makeSvgEl('svg', {
+      width: 13,
+      height: 13,
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 2.1,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    });
+    if (muted) {
+      svg.appendChild(makeSvgEl('line', { x1: 2, y1: 2, x2: 22, y2: 22 }));
+      svg.appendChild(makeSvgEl('path', { d: 'M18.89 13.23A7.12 7.12 0 0 0 19 12v-2' }));
+      svg.appendChild(makeSvgEl('path', { d: 'M5 10v2a7 7 0 0 0 12 5' }));
+      svg.appendChild(makeSvgEl('path', { d: 'M15 9.34V5a3 3 0 0 0-5.68-1.33' }));
+      svg.appendChild(makeSvgEl('path', { d: 'M9 9v3a3 3 0 0 0 5.12 2.12' }));
+      svg.appendChild(makeSvgEl('line', { x1: 12, y1: 19, x2: 12, y2: 22 }));
+    } else {
+      svg.appendChild(makeSvgEl('path', { d: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z' }));
+      svg.appendChild(makeSvgEl('path', { d: 'M19 10v2a7 7 0 0 1-14 0v-2' }));
+      svg.appendChild(makeSvgEl('line', { x1: 12, y1: 19, x2: 12, y2: 22 }));
+    }
+    return svg;
+  }
+
+  function downsampleFloat32ToInt16(float32, inputRate, targetRate) {
+    if (!float32 || float32.length === 0) return new Int16Array(0);
+    if (inputRate === targetRate) {
+      const out = new Int16Array(float32.length);
+      for (let i = 0; i < float32.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32[i]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      return out;
+    }
+    const ratio = inputRate / targetRate;
+    const outLen = Math.max(1, Math.floor(float32.length / ratio));
+    const out = new Int16Array(outLen);
+    let offsetResult = 0;
+    let offsetBuffer = 0;
+    while (offsetResult < outLen) {
+      const nextOffsetBuffer = Math.min(float32.length, Math.round((offsetResult + 1) * ratio));
+      let accum = 0;
+      let count = 0;
+      for (let i = offsetBuffer; i < nextOffsetBuffer; i++) {
+        accum += float32[i];
+        count++;
+      }
+      const avg = count > 0 ? accum / count : 0;
+      const clamped = Math.max(-1, Math.min(1, avg));
+      out[offsetResult] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+      offsetResult++;
+      offsetBuffer = nextOffsetBuffer;
+    }
+    return out;
+  }
+
+  function int16ToBase64(int16Arr) {
+    const bytes = new Uint8Array(int16Arr.buffer, int16Arr.byteOffset, int16Arr.byteLength);
+    let bin = '';
+    const step = 0x4000;
+    for (let i = 0; i < bytes.length; i += step) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return window.btoa(bin);
+  }
+
+  function updateLiveMeterBars(level, isSpeaker) {
+    const meter = document.getElementById('clawy-live-meter');
+    if (!meter) return;
+    if (isSpeaker) meter.classList.add('speaking');
+    else if (!liveSpeaking) meter.classList.remove('speaking');
+    const weights = [0.55, 0.9, 1.0, 0.85, 0.5];
+    const bars = meter.querySelectorAll('.clawy-live-meter-bar');
+    bars.forEach((b, i) => {
+      const pct = Math.max(18, Math.round((0.18 + Math.min(1, level) * 0.82 * weights[i % weights.length]) * 100));
+      b.style.height = pct + '%';
+    });
+  }
+
+  function updateLiveTranscriptDom() {
+    const uEl = document.getElementById('clawy-live-user-tx');
+    if (uEl) {
+      uEl.textContent = liveUserTranscript;
+      if (uEl.parentElement) uEl.parentElement.style.display = liveUserTranscript ? '' : 'none';
+    }
+    const mEl = document.getElementById('clawy-live-model-tx');
+    if (mEl) {
+      mEl.textContent = liveModelTranscript;
+      if (mEl.parentElement) mEl.parentElement.style.display = liveModelTranscript ? '' : 'none';
+    }
+    const box = document.getElementById('clawy-live-tx-wrap');
+    if (box) box.style.display = liveUserTranscript || liveModelTranscript ? '' : 'none';
+  }
+
+  function updateLiveStateLabelDom() {
+    const lbl = document.getElementById('clawy-live-state-label');
+    const dot = document.getElementById('clawy-live-dot');
+    if (!lbl || !dot || liveState !== 'live') return;
+    if (liveMuted) {
+      lbl.textContent = 'Muted · speak disabled';
+      dot.className = 'clawy-live-dot';
+    } else if (liveSpeaking) {
+      lbl.textContent = 'Clawy speaking (talk anytime to interrupt)';
+      dot.className = 'clawy-live-dot speaking';
+    } else {
+      lbl.textContent = 'Live · Listening...';
+      dot.className = 'clawy-live-dot';
+    }
+  }
+
+  function clearLivePlayback() {
+    for (let i = 0; i < liveActiveSources.length; i++) {
+      try {
+        liveActiveSources[i].stop();
+      } catch {}
+    }
+    liveActiveSources = [];
+    if (liveOutputCtx) {
+      liveNextPlayTime = liveOutputCtx.currentTime;
+    } else {
+      liveNextPlayTime = 0;
+    }
+    liveSpeaking = false;
+    if (liveSpeakingTimer) {
+      clearTimeout(liveSpeakingTimer);
+      liveSpeakingTimer = null;
+    }
+    updateLiveStateLabelDom();
+  }
+
+  function ensureLiveOutputContext() {
+    if (liveOutputCtx) {
+      if (liveOutputCtx.state === 'suspended') {
+        liveOutputCtx.resume().catch(() => {});
+      }
+      return liveOutputCtx;
+    }
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    try {
+      liveOutputCtx = new AudioCtor({ sampleRate: 24000 });
+    } catch {
+      liveOutputCtx = new AudioCtor();
+    }
+    liveNextPlayTime = liveOutputCtx.currentTime;
+    return liveOutputCtx;
+  }
+
+  function enqueuePcm24Playback(b64, sampleRate) {
+    const ctx = ensureLiveOutputContext();
+    if (!ctx || !b64) return;
+    try {
+      const bin = window.atob(b64);
+      const byteLen = bin.length - (bin.length % 2);
+      if (byteLen < 2) return;
+      const bytes = new Uint8Array(byteLen);
+      for (let i = 0; i < byteLen; i++) bytes[i] = bin.charCodeAt(i);
+      const view = new DataView(bytes.buffer);
+      const samples = byteLen / 2;
+      const rate = Number(sampleRate) || 24000;
+      const buf = ctx.createBuffer(1, samples, rate);
+      const ch = buf.getChannelData(0);
+      let peak = 0;
+      for (let i = 0; i < samples; i++) {
+        const v = view.getInt16(i * 2, true) / 32768;
+        ch[i] = v;
+        const av = Math.abs(v);
+        if (av > peak) peak = av;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      const now = ctx.currentTime;
+      if (liveNextPlayTime < now + 0.015) liveNextPlayTime = now + 0.025;
+      src.start(liveNextPlayTime);
+      liveNextPlayTime += buf.duration;
+      liveActiveSources.push(src);
+      src.onended = () => {
+        liveActiveSources = liveActiveSources.filter((s) => s !== src);
+      };
+      liveSpeaking = true;
+      updateLiveStateLabelDom();
+      updateLiveMeterBars(Math.min(1, peak * 1.9), true);
+      if (liveSpeakingTimer) clearTimeout(liveSpeakingTimer);
+      const remainMs = Math.max(180, Math.round((liveNextPlayTime - ctx.currentTime) * 1000) + 120);
+      liveSpeakingTimer = setTimeout(() => {
+        liveSpeaking = false;
+        updateLiveStateLabelDom();
+        updateLiveMeterBars(0.05, false);
+      }, remainMs);
+    } catch {}
+  }
+
+  function teardownLiveAudio() {
+    if (liveFlushTimer) {
+      clearInterval(liveFlushTimer);
+      liveFlushTimer = null;
+    }
+    if (livePollTimer) {
+      clearInterval(livePollTimer);
+      livePollTimer = null;
+    }
+    livePollInFlight = false;
+    liveSendInFlight = false;
+    livePcmChunks = [];
+    livePcmSamples = 0;
+    if (liveProcessor) {
+      try {
+        liveProcessor.onaudioprocess = null;
+        liveProcessor.disconnect();
+      } catch {}
+      liveProcessor = null;
+    }
+    if (liveInputCtx) {
+      try {
+        liveInputCtx.close();
+      } catch {}
+      liveInputCtx = null;
+    }
+    if (liveMicStream) {
+      try {
+        liveMicStream.getTracks().forEach((t) => t.stop());
+      } catch {}
+      liveMicStream = null;
+    }
+    clearLivePlayback();
+  }
+
+  async function flushLiveAudioQueue() {
+    if (liveState !== 'live' || !liveSessionId || liveSendInFlight || livePcmSamples === 0) return;
+    const chunks = livePcmChunks;
+    const total = livePcmSamples;
+    livePcmChunks = [];
+    livePcmSamples = 0;
+    const merged = new Int16Array(total);
+    let pos = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      merged.set(chunks[i], pos);
+      pos += chunks[i].length;
+    }
+    const b64 = int16ToBase64(merged);
+    liveSendInFlight = true;
+    try {
+      const fn = window.sidecar && window.sidecar.fetch ? window.sidecar.fetch : window.fetch.bind(window);
+      const res = await fn('/api/clawy/live/audio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: liveSessionId, audioBase64: b64, sampleRate: 16000 }),
+      });
+      if (res.status === 404) {
+        stopClawyLive(true);
+        render();
+      }
+    } catch {
+      // Drop transient frame cleanly; poll loop reports real disconnects.
+    } finally {
+      liveSendInFlight = false;
+    }
+  }
+
+  async function pollLiveOnce() {
+    if (liveState !== 'live' || !liveSessionId || livePollInFlight) return;
+    livePollInFlight = true;
+    try {
+      const data = await apiGet('/api/clawy/live/poll?sessionId=' + encodeURIComponent(liveSessionId));
+      if (!data) return;
+      let needRender = false;
+      const events = Array.isArray(data.events) ? data.events : [];
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[i];
+        if (!ev || !ev.type) continue;
+        if (ev.type === 'interrupted') {
+          clearLivePlayback();
+          liveModelTranscript = '';
+          updateLiveTranscriptDom();
+        } else if (ev.type === 'input_transcript') {
+          if (liveModelTranscript) {
+            liveUserTranscript = '';
+            liveModelTranscript = '';
+          }
+          liveUserTranscript = (liveUserTranscript + ev.text).slice(-280);
+          updateLiveTranscriptDom();
+        } else if (ev.type === 'output_transcript') {
+          liveModelTranscript = (liveModelTranscript + ev.text).slice(-420);
+          updateLiveTranscriptDom();
+        } else if (ev.type === 'recommend_skills' && Array.isArray(ev.matches) && ev.matches.length > 0) {
+          clawyResponse = {
+            mode: 'matches',
+            query: ev.query || liveUserTranscript || 'voice request',
+            message: 'Clawy matched ' + ev.matches.length + ' skill' + (ev.matches.length === 1 ? '' : 's') + ' live:',
+            matches: ev.matches,
+          };
+          needRender = true;
+        } else if (ev.type === 'launch_in_chat' && ev.prompt) {
+          clawyResponse = {
+            mode: 'live_launched',
+            query: ev.skillCommand || 'Antigravity Chat',
+            message: 'Clawy launched this task in Antigravity Chat:',
+            promptToSend: ev.prompt,
+            matches: [],
+          };
+          needRender = true;
+          dispatchPrompt(ev.prompt, ev.skillCommand || 'Clawy Live');
+        } else if (ev.type === 'go_away') {
+          showToast('Live session nearing 10-min Vertex AI limit — click Live to reconnect.');
+        } else if (ev.type === 'closed') {
+          const reason = ev.reason || 'Live session ended.';
+          teardownLiveAudio();
+          liveSessionId = '';
+          liveState = 'idle';
+          liveErrorText = '';
+          showToast(reason);
+          needRender = true;
+        }
+      }
+      const chunks = Array.isArray(data.audioChunks) ? data.audioChunks : [];
+      for (let i = 0; i < chunks.length; i++) {
+        enqueuePcm24Playback(chunks[i].data, chunks[i].sampleRate);
+      }
+      if (!data.active && liveState === 'live') {
+        teardownLiveAudio();
+        liveSessionId = '';
+        liveState = 'idle';
+        needRender = true;
+      }
+      if (needRender) render();
+    } catch {
+      // Ignore transient poll errors.
+    } finally {
+      livePollInFlight = false;
+    }
+  }
+
+  async function startLiveMicCapture() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      throw new Error('Microphone access is unavailable in this window.');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1,
+      },
+    });
+    liveMicStream = stream;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) throw new Error('Web Audio API is unavailable in this window.');
+    liveInputCtx = new AudioCtor();
+    if (liveInputCtx.state === 'suspended') {
+      await liveInputCtx.resume().catch(() => {});
+    }
+    const src = liveInputCtx.createMediaStreamSource(stream);
+    // Keep silent sink node so ScriptProcessorNode ticks without echoing mic audio.
+    const gain = liveInputCtx.createGain();
+    gain.gain.value = 0;
+    const proc = liveInputCtx.createScriptProcessor(4096, 1, 1);
+    liveProcessor = proc;
+    const inRate = liveInputCtx.sampleRate || 48000;
+    proc.onaudioprocess = (ev) => {
+      if (liveState !== 'live' || liveMuted) return;
+      const input = ev.inputBuffer.getChannelData(0);
+      let peak = 0;
+      for (let i = 0; i < input.length; i++) {
+        const av = Math.abs(input[i]);
+        if (av > peak) peak = av;
+      }
+      if (!liveSpeaking) {
+        updateLiveMeterBars(Math.min(1, peak * 3.8), false);
+      }
+      const pcm16 = downsampleFloat32ToInt16(input, inRate, 16000);
+      if (pcm16.length > 0) {
+        livePcmChunks.push(pcm16);
+        livePcmSamples += pcm16.length;
+        // Cap buffered audio at ~1.5s to stay low-latency.
+        while (livePcmSamples > 24000 && livePcmChunks.length > 1) {
+          const dropped = livePcmChunks.shift();
+          livePcmSamples -= dropped.length;
+        }
+      }
+    };
+    src.connect(proc);
+    proc.connect(gain);
+    gain.connect(liveInputCtx.destination);
+    liveFlushTimer = setInterval(flushLiveAudioQueue, 120);
+  }
+
+  async function loadLiveCaps() {
+    try {
+      const res = await apiGet('/api/clawy/live/status');
+      if (res && res.ok) liveCaps = res;
+    } catch {}
+  }
+
+  async function saveLiveSettings(patch) {
+    try {
+      const res = await apiPost('/api/clawy/live/prefs', patch);
+      if (res && res.status) liveCaps = res.status;
+      showToast('Saved Vertex AI Live settings');
+      render();
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Could not save Live settings');
+    }
+  }
+
+  async function stopClawyLive(silent) {
+    const sid = liveSessionId;
+    liveSessionId = '';
+    liveState = 'idle';
+    liveMuted = false;
+    liveSpeaking = false;
+    teardownLiveAudio();
+    if (sid) {
+      try {
+        const fn = window.sidecar && window.sidecar.fetch ? window.sidecar.fetch : window.fetch.bind(window);
+        fn('/api/clawy/live/stop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid }),
+          keepalive: true,
+        }).catch(() => {});
+      } catch {}
+    }
+    if (!silent) {
+      showToast('Ended Clawy Live session');
+      render();
+    }
+  }
+
+  async function startClawyLive() {
+    if (liveState === 'connecting' || liveState === 'live') return;
+    stopClawyVoiceSession(true);
+    showClawyDrawer = true;
+    showCreateSkillDrawer = false;
+    liveState = 'connecting';
+    liveErrorText = '';
+    liveUserTranscript = '';
+    liveModelTranscript = '';
+    liveMuted = false;
+    // Unlock output AudioContext directly inside the user's click gesture.
+    ensureLiveOutputContext();
+    render();
+
+    try {
+      const fn = window.sidecar && window.sidecar.fetch ? window.sidecar.fetch : window.fetch.bind(window);
+      const rawRes = await fn('/api/clawy/live/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await rawRes.json().catch(() => ({ ok: false, error: 'Invalid response from Live bridge.' }));
+      if (!data || !data.ok) {
+        const code = data && data.code ? data.code : 'ERROR';
+        if (code === 'NO_GCP_AUTH' || code === 'NO_GCP_PROJECT') {
+          liveState = 'fallback';
+          liveErrorText =
+            code === 'NO_GCP_PROJECT'
+              ? 'GCP login found, but no default project ID was detected. Pick a project in Settings (\u2699) or send a Voice Note instead.'
+              : 'No active GCP login detected for Vertex AI Live. You can use Voice Note below (uses your Antigravity subscription with zero API key).';
+          await loadLiveCaps();
+        } else {
+          liveState = 'error';
+          liveErrorText = (data && data.error) || 'Could not start Vertex AI Live session.';
+          await loadLiveCaps();
+        }
+        render();
+        return;
+      }
+
+      liveSessionId = data.sessionId;
+      liveMeta = {
+        projectId: data.projectId,
+        location: data.location,
+        voiceName: data.voiceName,
+        model: data.model,
+        authSource: data.authSource,
+      };
+      liveState = 'live';
+      try {
+        await startLiveMicCapture();
+      } catch (micErr) {
+        await stopClawyLive(true);
+        liveState = 'error';
+        const nm = micErr && micErr.name ? micErr.name : '';
+        liveErrorText =
+          nm === 'NotAllowedError' || nm === 'PermissionDeniedError'
+            ? 'Microphone permission was blocked. Allow microphone access in your OS/browser settings and retry.'
+            : 'Connected to Vertex AI Live, but could not open microphone: ' + (micErr && micErr.message ? micErr.message : String(micErr));
+        render();
+        return;
+      }
+      livePollTimer = setInterval(pollLiveOnce, 90);
+      showToast('Clawy Live connected (' + data.projectId + ' · ' + data.voiceName + ')');
+      render();
+    } catch (err) {
+      teardownLiveAudio();
+      liveSessionId = '';
+      liveState = 'error';
+      liveErrorText = 'Could not connect to Vertex AI Live: ' + (err && err.message ? err.message : String(err));
+      render();
+    }
+  }
+
+  function toggleClawyLive() {
+    if (liveState === 'live' || liveState === 'connecting') {
+      stopClawyLive(false);
+    } else {
+      startClawyLive();
+    }
+  }
+
+  function toggleLiveMute() {
+    if (liveState !== 'live') return;
+    liveMuted = !liveMuted;
+    if (liveMuted) {
+      livePcmChunks = [];
+      livePcmSamples = 0;
+    }
+    render();
+  }
+
+  async function sendClawyLiveText(text) {
+    const q = String(text || '').trim();
+    if (!q || liveState !== 'live' || !liveSessionId) return;
+    clawyInputText = '';
+    liveUserTranscript = q;
+    liveModelTranscript = '';
+    const inputNode = document.getElementById('clawy-ask-input');
+    if (inputNode) inputNode.value = '';
+    updateLiveTranscriptDom();
+    try {
+      await apiPost('/api/clawy/live/text', { sessionId: liveSessionId, text: q });
+    } catch (err) {
+      showToast('Could not send message to Live: ' + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  function buildLivePillButton(compact) {
+    const isLive = liveState === 'live';
+    const isConn = liveState === 'connecting';
+    const label = isLive ? 'Live' : isConn ? 'Connecting...' : 'Live';
+    const btn = el(
+      'button',
+      {
+        type: 'button',
+        className: 'clawy-live-pill' + (compact ? ' compact' : '') + (isLive ? ' live' : isConn ? ' connecting' : ''),
+        id: compact ? 'btn-clawy-live-inline' : 'btn-clawy-live-top',
+        title: isLive
+          ? 'End real-time Vertex AI Gemini Live session'
+          : isConn
+            ? 'Cancel connecting to Vertex AI Live'
+            : 'Start real-time two-way voice with Clawy (Vertex AI Gemini Live — auto-uses your GCP project login)',
+        onClick: () => toggleClawyLive(),
+      },
+      [makeLiveSparkSvg(), el('span', { text: label })]
+    );
+    btn.setAttribute('aria-pressed', isLive ? 'true' : 'false');
+    return btn;
+  }
+
   function toggleClawyVoice() {
     if (clawyVoiceState === 'saving') return;
     if (clawyVoiceState === 'recording') {
@@ -777,17 +1409,31 @@
     startVoiceNoteRecording();
   }
 
-  window.addEventListener('beforeunload', () => stopClawyVoiceSession(true));
+  window.addEventListener('beforeunload', () => {
+    stopClawyVoiceSession(true);
+    stopClawyLive(true);
+  });
 
   function buildClawyAssistantDrawer() {
     if (!showClawyDrawer) return null;
+
+    const handleSubmit = (val) => {
+      if (liveState === 'live' && liveSessionId) {
+        sendClawyLiveText(val);
+      } else {
+        runClawySkillAssistant(val);
+      }
+    };
 
     const inputEl = el('input', {
       type: 'text',
       className: 'form-input',
       id: 'clawy-ask-input',
       value: clawyInputText,
-      placeholder: 'Ask Clawy — e.g. "Which skill redacts a FOIA memo?", "Build a KPI dashboard", or "Connect Google Drive"...',
+      placeholder:
+        liveState === 'live'
+          ? 'Speak naturally or type directly into the live Clawy session...'
+          : 'Ask Clawy — e.g. "Which skill redacts a FOIA memo?", "Build a KPI dashboard", or "Connect Google Drive"...',
     });
     inputEl.addEventListener('input', () => {
       clawyInputText = inputEl.value;
@@ -795,7 +1441,7 @@
     inputEl.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
-        runClawySkillAssistant(inputEl.value);
+        handleSubmit(inputEl.value);
       }
     });
 
@@ -874,6 +1520,18 @@
             }),
           ])
         );
+      } else if (r.mode === 'live_launched') {
+        children.push(
+          el('div', { className: 'clawy-match-sub', text: r.promptToSend || '' }),
+          el('div', { className: 'topbar-actions' }, [
+            el('button', {
+              type: 'button',
+              className: 'btn btn-secondary btn-sm',
+              text: 'Send Again \u2192',
+              onClick: () => dispatchPrompt(r.promptToSend, r.query || 'Clawy Live'),
+            }),
+          ])
+        );
       } else {
         children.push(
           el('div', { className: 'topbar-actions' }, [
@@ -890,32 +1548,185 @@
       replyNode = el('div', { className: 'clawy-reply-box' }, children);
     }
 
-    const canRecord = hasMediaRecorderApi();
+    let livePanelNode = null;
+    if (liveState === 'connecting' || liveState === 'live') {
+      const isLive = liveState === 'live';
+      const metaLabel = liveMeta
+        ? 'Vertex AI · ' + liveMeta.projectId + ' · ' + liveMeta.location + ' · ' + liveMeta.voiceName
+        : 'Vertex AI Gemini Live';
+      const statusText = !isLive
+        ? 'Connecting to Vertex AI Gemini Live...'
+        : liveMuted
+          ? 'Muted · speak disabled'
+          : liveSpeaking
+            ? 'Clawy speaking (talk anytime to interrupt)'
+            : 'Live · Listening...';
+      const controls = [];
+      if (isLive) {
+        controls.push(
+          el(
+            'div',
+            {
+              className: 'clawy-live-meter' + (liveSpeaking ? ' speaking' : '') + (liveMuted ? ' muted' : ''),
+              id: 'clawy-live-meter',
+            },
+            [
+              el('span', { className: 'clawy-live-meter-bar' }),
+              el('span', { className: 'clawy-live-meter-bar' }),
+              el('span', { className: 'clawy-live-meter-bar' }),
+              el('span', { className: 'clawy-live-meter-bar' }),
+              el('span', { className: 'clawy-live-meter-bar' }),
+            ]
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn-secondary btn-sm',
+              title: liveMuted ? 'Unmute microphone' : 'Mute microphone',
+              onClick: () => toggleLiveMute(),
+            },
+            [makeMuteSvg(liveMuted), el('span', { style: { marginLeft: '4px' }, text: liveMuted ? 'Unmute' : 'Mute' })]
+          )
+        );
+      }
+      controls.push(
+        el('button', {
+          type: 'button',
+          className: 'clawy-voice-cancel-btn',
+          text: isLive ? 'End Live' : 'Cancel',
+          onClick: () => stopClawyLive(false),
+        })
+      );
+
+      const txWrap = el(
+        'div',
+        {
+          className: 'clawy-live-transcripts',
+          id: 'clawy-live-tx-wrap',
+          style: { display: liveUserTranscript || liveModelTranscript ? '' : 'none' },
+        },
+        [
+          el(
+            'div',
+            { className: 'clawy-live-line', style: { display: liveUserTranscript ? '' : 'none' } },
+            [el('strong', { text: 'You' }), el('span', { id: 'clawy-live-user-tx', text: liveUserTranscript })]
+          ),
+          el(
+            'div',
+            { className: 'clawy-live-line', style: { display: liveModelTranscript ? '' : 'none' } },
+            [el('strong', { text: 'Clawy' }), el('span', { id: 'clawy-live-model-tx', text: liveModelTranscript })]
+          ),
+        ]
+      );
+
+      livePanelNode = el('div', { className: 'clawy-live-panel' + (isLive ? '' : ' connecting') }, [
+        el('div', { className: 'clawy-live-top' }, [
+          el('div', { className: 'clawy-live-status-wrap' }, [
+            el('span', {
+              id: 'clawy-live-dot',
+              className: 'clawy-live-dot' + (!isLive ? ' connecting' : liveSpeaking ? ' speaking' : ''),
+            }),
+            el('div', {}, [
+              el('div', { id: 'clawy-live-state-label', text: statusText }),
+              el('div', { className: 'clawy-live-meta', text: metaLabel }),
+            ]),
+          ]),
+          el('div', { className: 'clawy-live-controls' }, controls),
+        ]),
+        txWrap,
+      ]);
+    } else if (liveState === 'fallback' || liveState === 'error') {
+      const canRec = hasMediaRecorderApi();
+      const isRec = clawyVoiceState === 'recording';
+      const isSav = clawyVoiceState === 'saving';
+      const actions = [];
+      if (canRec) {
+        actions.push(
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'clawy-voice-btn' + (isRec ? ' recording' : isSav ? ' saving' : ''),
+              style: { height: '28px', fontSize: '11.5px', padding: '0 10px' },
+              onClick: () => toggleClawyVoice(),
+            },
+            isRec
+              ? [makeStopSvg(), el('span', { id: 'clawy-voice-timer', text: 'Stop · ' + formatVoiceTimer(clawyVoiceElapsedSec) })]
+              : [makeMicSvg(), el('span', { text: isSav ? 'Sending...' : 'Send Voice Note Instead' })]
+          )
+        );
+      }
+      actions.push(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          text: 'Dismiss',
+          onClick: () => {
+            liveState = 'idle';
+            liveErrorText = '';
+            render();
+          },
+        })
+      );
+      livePanelNode = el('div', { className: 'clawy-live-panel ' + liveState }, [
+        el('div', { className: 'clawy-live-top' }, [
+          el('span', {
+            className: 'clawy-voice-status' + (liveState === 'error' ? ' is-error' : ''),
+            style: { flex: '1', minWidth: '0' },
+            text: liveErrorText,
+          }),
+          el('div', { className: 'clawy-live-controls' }, actions),
+        ]),
+      ]);
+    }
+
+    let settingsNode = null;
+    if (liveShowSettings) {
+      const caps = liveCaps || {
+        projectId: '',
+        projectSource: '',
+        location: 'us-central1',
+        voiceName: 'Kore',
+        model: 'gemini-3.8-live',
+        savedProjectOverride: '',
+        options: {
+          locations: ['us-central1', 'us-east1', 'us-east4', 'us-west1', 'us-south1', 'europe-west1', 'europe-west4'],
+          voices: ['Kore', 'Aoede', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Zephyr'],
+          models: ['gemini-3.8-live', 'gemini-live-2.5-flash-native-audio'],
+        },
+      };
+      const projInput = el('input', {
+        type: 'text',
+        value: caps.savedProjectOverride || '',
+        placeholder: caps.projectId ? 'Auto: ' + caps.projectId : 'Auto-detect from GCP login',
+      });
+      projInput.addEventListener('change', () => saveLiveSettings({ projectId: projInput.value.trim() }));
+
+      const makeSelect = (items, selected, key) => {
+        const sel = el('select', {});
+        (items || []).forEach((item) => {
+          const opt = el('option', { value: item, text: item });
+          if (item === selected) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener('change', () => saveLiveSettings({ [key]: sel.value }));
+        return sel;
+      };
+
+      settingsNode = el('div', { className: 'clawy-live-settings', id: 'clawy-live-settings' }, [
+        el('label', {}, [el('span', { text: 'Voice' }), makeSelect(caps.options.voices, caps.voiceName, 'voiceName')]),
+        el('label', {}, [el('span', { text: 'Region' }), makeSelect(caps.options.locations, caps.location, 'location')]),
+        el('label', {}, [el('span', { text: 'Model' }), makeSelect(caps.options.models, caps.model, 'model')]),
+        el('label', {}, [
+          el('span', { text: 'GCP Project (optional override)' }),
+          projInput,
+        ]),
+      ]);
+    }
+
     const isRecording = clawyVoiceState === 'recording';
     const isSaving = clawyVoiceState === 'saving';
-    const voiceBtnChildren = isRecording
-      ? [makeStopSvg(), el('span', { id: 'clawy-voice-timer', text: 'Stop · ' + formatVoiceTimer(clawyVoiceElapsedSec) })]
-      : isSaving
-        ? [makeMicSvg(), el('span', { text: 'Sending...' })]
-        : [makeMicSvg(), el('span', { text: 'Talk' })];
-    const voiceBtn = el(
-      'button',
-      {
-        type: 'button',
-        className: 'clawy-voice-btn' + (isRecording ? ' recording' : isSaving ? ' saving' : ''),
-        id: 'btn-clawy-voice',
-        title: isRecording
-          ? 'Stop recording and send voice note to Gemini in Antigravity Chat'
-          : canRecord
-            ? 'Record a voice note (max 60s) and send directly to Gemini using your Antigravity subscription — no API key required'
-            : 'Microphone recording is unavailable in this window',
-        onClick: () => toggleClawyVoice(),
-      },
-      voiceBtnChildren
-    );
-    voiceBtn.setAttribute('aria-pressed', isRecording ? 'true' : 'false');
-    if (isSaving || !canRecord) voiceBtn.disabled = true;
-
     let voiceBarNode = null;
     if (isRecording || isSaving || clawyVoiceStatus) {
       const leftNodes = [];
@@ -957,6 +1768,22 @@
       ]);
     }
 
+    const gearBtn = el(
+      'button',
+      {
+        type: 'button',
+        className: 'clawy-icon-btn' + (liveShowSettings ? ' active' : ''),
+        title: 'Vertex AI Live voice, region & project settings (no API key needed)',
+        onClick: async () => {
+          liveShowSettings = !liveShowSettings;
+          if (liveShowSettings) await loadLiveCaps();
+          render();
+        },
+      },
+      [makeGearSvg()]
+    );
+    gearBtn.setAttribute('aria-label', 'Live voice settings');
+
     return el('div', { className: 'clawy-drawer', id: 'clawy-assistant-drawer' }, [
       el('div', { className: 'clawy-drawer-head' }, [
         el('div', { className: 'clawy-drawer-brand' }, [
@@ -966,31 +1793,37 @@
             el('div', {
               className: 'muted',
               style: { fontSize: '11.5px' },
-              text: 'Type or click Talk to send a voice note straight to Gemini (uses your Antigravity subscription — no API key).',
+              text: 'Ask in plain English or click Live for real-time two-way voice via Vertex AI (no API key).',
             }),
           ]),
         ]),
-        el('button', {
-          type: 'button',
-          className: 'btn btn-ghost btn-sm',
-          text: 'Close \u00D7',
-          onClick: () => {
-            stopClawyVoiceSession(true);
-            showClawyDrawer = false;
-            render();
-          },
-        }),
+        el('div', { className: 'clawy-drawer-head-right' }, [
+          gearBtn,
+          el('button', {
+            type: 'button',
+            className: 'btn btn-ghost btn-sm',
+            text: 'Close \u00D7',
+            onClick: () => {
+              stopClawyVoiceSession(true);
+              stopClawyLive(true);
+              showClawyDrawer = false;
+              render();
+            },
+          }),
+        ]),
       ]),
+      settingsNode,
+      livePanelNode,
       el('div', { className: 'clawy-prompt-row' }, [
         inputEl,
         el('button', {
           type: 'button',
           className: 'btn btn-sm',
           id: 'btn-clawy-submit',
-          text: 'Ask Clawy \u2192',
-          onClick: () => runClawySkillAssistant(inputEl.value),
+          text: liveState === 'live' ? 'Send \u2192' : 'Ask Clawy \u2192',
+          onClick: () => handleSubmit(inputEl.value),
         }),
-        voiceBtn,
+        buildLivePillButton(true),
       ]),
       voiceBarNode,
       el(
@@ -1001,7 +1834,7 @@
             type: 'button',
             className: 'skill-chip',
             text: st.label,
-            onClick: () => runClawySkillAssistant(st.q),
+            onClick: () => handleSubmit(st.q),
           })
         )
       ),
@@ -1658,7 +2491,10 @@
         title: 'Ask Clawy to match a skill or launch a chat',
         onClick: () => {
           showClawyDrawer = !showClawyDrawer;
-          if (!showClawyDrawer) stopClawyVoiceSession(true);
+          if (!showClawyDrawer) {
+            stopClawyVoiceSession(true);
+            stopClawyLive(true);
+          }
           if (showClawyDrawer) showCreateSkillDrawer = false;
           render();
           if (showClawyDrawer) {
@@ -1684,6 +2520,7 @@
               searchInput,
             ]),
             clawyToggleBtn,
+            buildLivePillButton(false),
           ]),
           buildClawyAssistantDrawer(),
           el('div', { className: 'skills-chip-row' }, chipButtons),
