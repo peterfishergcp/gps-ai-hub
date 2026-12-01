@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.0.4",
-  "updatedAt": "2026-11-30T16:15:00Z",
+  "suiteVersion": "2.0.5",
+  "updatedAt": "2026-12-01T19:35:00Z",
   "skillCount": 38,
   "skillManifest": {
     "agy-dashboard": {
@@ -365,16 +365,17 @@
       "plugin": "agy-onboarding",
       "sidecar": "agy-skill-manager",
       "files": {
-        "app.js": "80cb728cda6cd5037f77d7e33683a3b179e24e90650eac6c13b5b692d1c52ca3",
+        "app.js": "98ec0e1da5041101824c2fb53467e7cf7374843dd8b72f232c35e8b7e68f7082",
         "index.html": "75a2dcb5f9a5c1d2a31e8f563a4e19177004a349bc4c71aa1aad5f29b6298659",
-        "main.mjs": "faa8f8cc2c97ddf5dc0eb7af3dd034f78414ef55a88c63322d3fc6a40f474f41",
+        "main.mjs": "2015777a3ab5a49b9404d1f993eacd6c4ce4c623558a1da7e4ccbf9d12f749b6",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
         "sidecar.json": "bdff356fa26cfc5d9f4d9fa3edb831d67e64403f7087886703c12432d15b7238",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "6e296c9d4871aeb8bead7459c8a344f93cb9c181a9c66f1824e94ad33a0b9edf",
+        "styles.css": "8d81b43c38c4349a20207289204c2a47b98fe25cb4a39e100943e1bac696bee0",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
+        "vertex_live_bridge.mjs": "c84ef609d410cd5cb14b36aa09f3250f013583395bfcd02f09f45d4591da16c8",
         "assets/clawy_mascot.png": "5e7c18d4a1fa045d580d2366e713dcf099f3c15963c33fb3ab98490d2f448b63",
         "assets/emoji/1f30a.png": "2208a96a3aff677dbd44c036ee9eca6b5722476896e04bb26ce0ae25577382a9",
         "assets/emoji/1f36a.png": "805abcbda345abaad5fbb8ef825a7dcc3cf6a0d0431a76a166a825225e939214",
