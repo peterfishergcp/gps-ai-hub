@@ -831,10 +831,20 @@ def _transform_bq_rows_to_dataset(rows: list[dict], project_id: str, allowed_buc
     }
 
 
+def _get_max_turns_per_surface() -> int:
+    """Returns the bounded per-surface turn limit so high-volume surfaces (e.g. Antigravity) never starve GE or NotebookLM."""
+    try:
+        val = int(os.environ.get("PORTAL_MAX_TURNS_PER_SURFACE", "1000").strip())
+    except ValueError:
+        val = 1000
+    return max(100, min(5000, val))
+
+
 def build_compliance_dataset(project_id: str, force_refresh: bool = False) -> dict:
     """
-    Queries `ge_ediscovery.conversation_turns` and transforms rows into the
-    ComplianceDataResponse structure expected by the React Review Portal.
+    Queries `ge_ediscovery.conversation_turns` with balanced per-surface quotas
+    (Gemini Enterprise, NotebookLM Enterprise, and Antigravity) and transforms
+    rows into the ComplianceDataResponse structure expected by the React Review Portal.
     """
     now = time.time()
     with _CACHE_LOCK:
@@ -844,6 +854,7 @@ def build_compliance_dataset(project_id: str, force_refresh: bool = False) -> di
             _NB_ARCHIVE_CACHE.clear()
 
     allowed_bucket = get_bucket_name(project_id)
+    per_surface_limit = _get_max_turns_per_surface()
     sql = f"""
         SELECT
           session_id,
@@ -864,10 +875,25 @@ def build_compliance_dataset(project_id: str, force_refresh: bool = False) -> di
           event_timestamp,
           harvested_at
         FROM `{project_id}.{BQ_DATASET}.{BQ_TABLE}`
+        QUALIFY ROW_NUMBER() OVER (
+          PARTITION BY CASE
+            WHEN STARTS_WITH(IFNULL(engine_id, ''), 'notebooklm-enterprise') THEN 'NOTEBOOKLM'
+            WHEN STARTS_WITH(IFNULL(engine_id, ''), 'antigravity-devtools')
+              OR STARTS_WITH(LOWER(IFNULL(model_name, '')), 'antigravity:') THEN 'ANTIGRAVITY'
+            ELSE 'GEMINI_ENTERPRISE'
+          END
+          ORDER BY event_timestamp DESC, session_id DESC, turn_index ASC
+        ) <= @per_surface_limit
         ORDER BY event_timestamp DESC, session_id, turn_index ASC
-        LIMIT 2000
     """
-    rows = run_bq_query(project_id, sql)
+    params = [
+        {
+            "name": "per_surface_limit",
+            "parameterType": {"type": "INT64"},
+            "parameterValue": {"value": str(per_surface_limit)},
+        }
+    ]
+    rows = run_bq_query(project_id, sql, params)
     result = _transform_bq_rows_to_dataset(rows, project_id, allowed_bucket)
     with _CACHE_LOCK:
         _LOGS_CACHE["data"] = result
@@ -1347,9 +1373,18 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
             redact_query = os.environ.get("AUDIT_REDACT_SEARCH_TEXT", "false").strip().lower() == "true"
             logged_query_text = "[REDACTED]" if (redact_query and q) else _sanitize_audit_str(q, 1024)
             try:
+                per_surface_limit = _get_max_turns_per_surface()
                 sql = f"""
                     WITH matched AS (
-                      SELECT DISTINCT session_id
+                      SELECT
+                        session_id,
+                        CASE
+                          WHEN STARTS_WITH(IFNULL(ANY_VALUE(engine_id), ''), 'notebooklm-enterprise') THEN 'NOTEBOOKLM'
+                          WHEN STARTS_WITH(IFNULL(ANY_VALUE(engine_id), ''), 'antigravity-devtools')
+                            OR STARTS_WITH(LOWER(IFNULL(ANY_VALUE(model_name), '')), 'antigravity:') THEN 'ANTIGRAVITY'
+                          ELSE 'GEMINI_ENTERPRISE'
+                        END AS surface_group,
+                        MAX(event_timestamp) AS latest_ts
                       FROM `{PROJECT_ID}.{BQ_DATASET}.{BQ_TABLE}`
                       WHERE (
                         @search_term = ''
@@ -1360,7 +1395,11 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
                         OR LOWER(user_iam_principal) LIKE CONCAT('%', LOWER(@search_term), '%')
                       )
                       AND (@user_email = '' OR LOWER(user_iam_principal) LIKE CONCAT('%', @user_email, '%'))
-                      LIMIT 200
+                      GROUP BY session_id
+                      QUALIFY ROW_NUMBER() OVER (
+                        PARTITION BY surface_group
+                        ORDER BY latest_ts DESC, session_id DESC
+                      ) <= 100
                     )
                     SELECT
                       t.session_id,
@@ -1383,8 +1422,11 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
                     FROM `{PROJECT_ID}.{BQ_DATASET}.{BQ_TABLE}` AS t
                     INNER JOIN matched AS m
                       ON t.session_id = m.session_id
+                    QUALIFY ROW_NUMBER() OVER (
+                      PARTITION BY m.surface_group
+                      ORDER BY t.event_timestamp DESC, t.session_id DESC, t.turn_index ASC
+                    ) <= @per_surface_limit
                     ORDER BY t.event_timestamp DESC, t.session_id, t.turn_index ASC
-                    LIMIT 2000
                 """
                 params = [
                     {
@@ -1396,6 +1438,11 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
                         "name": "user_email",
                         "parameterType": {"type": "STRING"},
                         "parameterValue": {"value": user_email},
+                    },
+                    {
+                        "name": "per_surface_limit",
+                        "parameterType": {"type": "INT64"},
+                        "parameterValue": {"value": str(per_surface_limit)},
                     },
                 ]
                 rows = run_bq_query(PROJECT_ID, sql, params)
