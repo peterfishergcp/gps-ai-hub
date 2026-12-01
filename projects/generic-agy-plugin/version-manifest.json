@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.0.5",
-  "updatedAt": "2026-12-01T19:35:00Z",
+  "suiteVersion": "2.0.6",
+  "updatedAt": "2026-12-01T20:22:00Z",
   "skillCount": 38,
   "skillManifest": {
     "agy-dashboard": {
@@ -93,12 +93,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "1ae8848cb9cef833",
+      "treeSha256": "90c7d86ccdf4b210",
       "files": {
-        "SKILL.md": "156fef263566f379633d0b8ac89d575f63434cc4807a3a29f1273d3e83ebed80",
+        "SKILL.md": "56c857dd128362bf6d7d22b3172a5f3fca19bfcccac907963a0ae57946b6acdd",
         "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
-        "scripts/install-agy-suite.ps1": "f548a68b7ea7a23c865a7cd11d1d8f2e23e2836fd759821f26e1eab1f8f7545e",
-        "scripts/install-agy-suite.sh": "a0eabb6c80176088ccd88446b4a4d1c8ddd921c7d42a0e64d983e57a125f2993"
+        "scripts/install-agy-suite.ps1": "22d1202e534d835919999a75da0dd6522524999578bf2ba911e8e6e709b008db",
+        "scripts/install-agy-suite.sh": "d1d7b3be9e4d7dddd69d294867e55ee10c665a2aa263d8f18f10d76ef2471eb8"
       }
     },
     "daily-brief": {
@@ -365,7 +365,7 @@
       "plugin": "agy-onboarding",
       "sidecar": "agy-skill-manager",
       "files": {
-        "app.js": "98ec0e1da5041101824c2fb53467e7cf7374843dd8b72f232c35e8b7e68f7082",
+        "app.js": "7893c5cbb53cf7a4f323a8a09761bf12b385c7936724ee360ad2dd312056609b",
         "index.html": "75a2dcb5f9a5c1d2a31e8f563a4e19177004a349bc4c71aa1aad5f29b6298659",
         "main.mjs": "2015777a3ab5a49b9404d1f993eacd6c4ce4c623558a1da7e4ccbf9d12f749b6",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",

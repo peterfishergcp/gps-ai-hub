@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Fast (<2 second) Zero-Footprint installer & updater for the Public Sector Antigravity Suite (v2.0.4).
+  Fast (<2 second) Zero-Footprint installer & updater for the Public Sector Antigravity Suite (v2.0.6).
 .DESCRIPTION
   Stages strictly inside $HOME\.gemini\config\.install_stage_<guid> (zero %TEMP% writes, zero
   local MCP subprocesses, zero standalone Node/Python/Git required). Verifies SHA-256 integrity
@@ -15,7 +15,7 @@ param(
   [string]$ZipUrl = "",
 
   [Parameter(Mandatory = $false)]
-  [string]$Ref = "agy-v2.0.4",
+  [string]$Ref = "agy-v2.0.6",
 
   [Parameter(Mandatory = $false)]
   [string]$ExpectedSha256 = "",
@@ -34,7 +34,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$SuiteVersion = "2.0.4"
+$SuiteVersion = "2.0.6"
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 if ($Ref -notmatch '^[A-Za-z0-9._/-]+$' -or $Ref.Contains('..')) {
   throw "Refusing invalid -Ref value: $Ref"
@@ -91,12 +91,21 @@ if (-not [string]::IsNullOrWhiteSpace($MyInvocation.MyCommand.Path)) {
   $SuiteRoot = Split-Path -Parent $ScriptRoot
 }
 
-if ([string]::IsNullOrWhiteSpace($ZipUrl)) {
-  $HasLocalPlugins = (-not [string]::IsNullOrWhiteSpace($SuiteRoot)) -and (Test-Path (Join-Path $SuiteRoot "plugins"))
-  $HasLocalZip = (-not [string]::IsNullOrWhiteSpace($SuiteRoot)) -and (Test-Path (Join-Path $SuiteRoot "dist\generic-agy-plugin.zip"))
-  if ((-not $HasLocalPlugins) -and (-not $HasLocalZip)) {
-    $ZipUrl = $DefaultZipUrl
+$IsLocalCheckout = $false
+if (-not [string]::IsNullOrWhiteSpace($SuiteRoot)) {
+  $NormSuite = [System.IO.Path]::GetFullPath($SuiteRoot).TrimEnd('\', '/')
+  $NormTarget = [System.IO.Path]::GetFullPath($TargetConfigDir).TrimEnd('\', '/')
+  $SameAsTarget = [string]::Equals($NormSuite, $NormTarget, [System.StringComparison]::OrdinalIgnoreCase)
+  $HasManifest = Test-Path (Join-Path $SuiteRoot "version-manifest.json")
+  $HasLocalPlugins = Test-Path (Join-Path $SuiteRoot "plugins\agy-onboarding")
+  $HasLocalZip = Test-Path (Join-Path $SuiteRoot "dist\generic-agy-plugin.zip")
+  if ((-not $SameAsTarget) -and $HasManifest -and ($HasLocalPlugins -or $HasLocalZip)) {
+    $IsLocalCheckout = $true
   }
+}
+
+if ([string]::IsNullOrWhiteSpace($ZipUrl) -and (-not $IsLocalCheckout)) {
+  $ZipUrl = $DefaultZipUrl
 }
 
 $StageDir = $null
@@ -130,9 +139,9 @@ try {
         $SourcePluginsDir = Join-Path $sub.FullName "plugins"
       }
     }
-  } elseif ((-not [string]::IsNullOrWhiteSpace($SuiteRoot)) -and (Test-Path (Join-Path $SuiteRoot "plugins"))) {
+  } elseif ($IsLocalCheckout -and (Test-Path (Join-Path $SuiteRoot "plugins"))) {
     $SourcePluginsDir = Join-Path $SuiteRoot "plugins"
-  } elseif ((-not [string]::IsNullOrWhiteSpace($SuiteRoot)) -and (Test-Path (Join-Path $SuiteRoot "dist\generic-agy-plugin.zip"))) {
+  } elseif ($IsLocalCheckout -and (Test-Path (Join-Path $SuiteRoot "dist\generic-agy-plugin.zip"))) {
     $StageDir = Join-Path $TargetConfigDir (".install_stage_" + [System.Guid]::NewGuid().ToString("N"))
     $ExtractDir = Join-Path $StageDir "extracted"
     New-Item -ItemType Directory -Force -Path $ExtractDir | Out-Null

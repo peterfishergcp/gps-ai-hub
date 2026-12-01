@@ -1290,7 +1290,22 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const data = await rawRes.json().catch(() => ({ ok: false, error: 'Invalid response from Live bridge.' }));
+      const rawText = await rawRes.text().catch(() => '');
+      let data = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {}
+      if (!data || typeof data !== 'object') {
+        const snippet = rawText.trim().replace(/\s+/g, ' ').slice(0, 140);
+        data = {
+          ok: false,
+          code: rawRes.status === 404 ? 'ROUTE_NOT_LOADED' : 'NON_JSON_RESPONSE',
+          error:
+            rawRes.status === 404
+              ? 'Live bridge route not loaded yet (HTTP 404). Toggle the Skills plugin (agy-onboarding) off/on or reload Antigravity once, then click Live again.'
+              : 'Live bridge returned HTTP ' + rawRes.status + (snippet ? ': ' + snippet : ' (empty response).'),
+        };
+      }
       if (!data || !data.ok) {
         const code = data && data.code ? data.code : 'ERROR';
         if (code === 'NO_GCP_AUTH' || code === 'NO_GCP_PROJECT') {
