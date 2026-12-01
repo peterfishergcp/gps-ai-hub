@@ -2102,3 +2102,132 @@ svg.brand-logo {
   font-size: 11.5px;
   color: var(--tv-muted-fg);
 }
+
+/* === v2.0.5: Subscription-Native Inline Talk to Clawy Voice Note === */
+.clawy-voice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #2563eb 42%, var(--tv-border));
+  background: color-mix(in srgb, #2563eb 8%, var(--tv-card));
+  color: #1d4ed8;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+:root[data-theme="dark"] .clawy-voice-btn {
+  color: #93c5fd;
+  background: color-mix(in srgb, #3b82f6 16%, var(--tv-card));
+  border-color: rgba(96, 165, 250, 0.4);
+}
+
+.clawy-voice-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, #2563eb 16%, var(--tv-card));
+  border-color: #2563eb;
+  transform: translateY(-1px);
+}
+
+.clawy-voice-btn.recording {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  animation: clawyMicPulse 1.4s ease-in-out infinite;
+}
+
+.clawy-voice-btn.saving {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+.clawy-voice-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@keyframes clawyMicPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.42); }
+  50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+}
+
+.clawy-voice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -2px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tv-surface) 85%, transparent);
+  border: 1px dashed var(--tv-border);
+  font-size: 11.5px;
+}
+
+.clawy-voice-bar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.clawy-voice-status {
+  color: var(--tv-muted-fg);
+  line-height: 1.35;
+}
+
+.clawy-voice-status.is-active {
+  color: var(--tv-fg);
+  font-weight: 500;
+}
+
+.clawy-voice-status.is-error {
+  color: #dc2626;
+  font-weight: 500;
+}
+
+:root[data-theme="dark"] .clawy-voice-status.is-error {
+  color: #fca5a5;
+}
+
+.clawy-voice-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.clawy-voice-meter-bar {
+  width: 3px;
+  height: 22%;
+  border-radius: 2px;
+  background: #dc2626;
+  transition: height 0.08s linear;
+}
+
+.clawy-voice-cancel-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--tv-border);
+  background: var(--tv-card);
+  color: var(--tv-muted-fg);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.clawy-voice-cancel-btn:hover {
+  color: var(--tv-fg);
+  border-color: #dc2626;
+}

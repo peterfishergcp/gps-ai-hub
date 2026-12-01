@@ -38,7 +38,20 @@ const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 const SAFE_SKILL_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,62}$/;
 const SAFE_SEG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 const MAX_FORK_BYTES = 5 * 1024 * 1024;
+const MAX_VOICE_BYTES = 3 * 1024 * 1024;
+const MIN_VOICE_BYTES = 64;
+const MAX_VOICE_FILES = 10;
+const VOICE_TTL_MS = 24 * 60 * 60 * 1000;
 const WRITABLE_EXTENSIONS = new Set(['.md', '.json', '.txt', '.yaml', '.yml']);
+const VOICE_MIME_SPECS = Object.freeze({
+  'audio/webm': { ext: '.webm', check: (b) => b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 },
+  'audio/ogg': { ext: '.ogg', check: (b) => b.length >= 4 && b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53 },
+  'audio/mp4': { ext: '.m4a', check: (b) => b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70 },
+  'audio/x-m4a': { ext: '.m4a', check: (b) => b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70 },
+  'audio/m4a': { ext: '.m4a', check: (b) => b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70 },
+  'audio/wav': { ext: '.wav', check: (b) => b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x41 && b[10] === 0x56 && b[11] === 0x45 },
+  'audio/x-wav': { ext: '.wav', check: (b) => b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x41 && b[10] === 0x56 && b[11] === 0x45 },
+});
 const ALLOWED_EMOJI_CODES = new Set(['2728', '1f60e', '1f36a', '1f48e', '2699_fe0f']);
 
 const DEFAULT_RAW_BASE =
@@ -1239,6 +1252,119 @@ app.api('/api/file', async (data) => {
   fs.writeFileSync(tmp, content, { mode: 0o600 });
   fs.renameSync(tmp, check.resolved);
   return { ok: true, path: check.resolved };
+}, 'POST');
+
+function pruneOldVoiceNotes(voiceDir) {
+  try {
+    const now = Date.now();
+    const entries = [];
+    for (const name of fs.readdirSync(voiceDir)) {
+      if (!name.startsWith('clawy-voice-')) continue;
+      const full = path.join(voiceDir, name);
+      const st = lstatOrNull(full);
+      if (!st || st.isSymbolicLink() || !st.isFile()) continue;
+      if (now - st.mtimeMs > VOICE_TTL_MS) {
+        try {
+          fs.unlinkSync(full);
+        } catch {}
+        continue;
+      }
+      entries.push({ full, mtimeMs: st.mtimeMs });
+    }
+    entries.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    for (let i = MAX_VOICE_FILES; i < entries.length; i++) {
+      try {
+        fs.unlinkSync(entries[i].full);
+      } catch {}
+    }
+  } catch {}
+}
+
+app.api('/api/clawy/voice-note', async (data) => {
+  const rawMime = typeof (data && data.mimeType) === 'string' ? data.mimeType.trim().toLowerCase() : '';
+  const baseMime = rawMime.split(';')[0].trim();
+  const spec = Object.prototype.hasOwnProperty.call(VOICE_MIME_SPECS, baseMime) ? VOICE_MIME_SPECS[baseMime] : null;
+  if (!spec) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Unsupported audio format. Allowed: webm, ogg, mp4/m4a, wav.' }),
+      { contentType: 'application/json', status: 400 }
+    );
+  }
+  const rawB64 = typeof (data && data.audioBase64) === 'string' ? data.audioBase64.replace(/\s+/g, '') : '';
+  if (!rawB64 || rawB64.length > Math.ceil((MAX_VOICE_BYTES * 4) / 3) + 16) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Voice note is empty or exceeds the 3 MB limit (max 60 seconds).' }),
+      { contentType: 'application/json', status: 413 }
+    );
+  }
+  if (!/^[A-Za-z0-9+/]+=*$/.test(rawB64)) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Invalid base64 audio payload.' }),
+      { contentType: 'application/json', status: 400 }
+    );
+  }
+  const buf = Buffer.from(rawB64, 'base64');
+  if (buf.length < MIN_VOICE_BYTES) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Recording was too short. Hold or speak for at least 1 second.' }),
+      { contentType: 'application/json', status: 400 }
+    );
+  }
+  if (buf.length > MAX_VOICE_BYTES) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Voice note exceeds the 3 MB limit (max 60 seconds).' }),
+      { contentType: 'application/json', status: 413 }
+    );
+  }
+  if (!spec.check(buf)) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Audio payload header did not match declared MIME type.' }),
+      { contentType: 'application/json', status: 400 }
+    );
+  }
+
+  const stateRoot = getSidecarStateDir();
+  const voiceDir = path.join(stateRoot, 'voice_notes');
+  const existingDirStat = lstatOrNull(voiceDir);
+  if (existingDirStat && (existingDirStat.isSymbolicLink() || !existingDirStat.isDirectory())) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Voice notes directory is invalid.' }),
+      { contentType: 'application/json', status: 403 }
+    );
+  }
+  fs.mkdirSync(voiceDir, { recursive: true, mode: 0o700 });
+  if (hasSymlinkUnderRoot(voiceDir, stateRoot)) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Voice notes path contains a symlink.' }),
+      { contentType: 'application/json', status: 403 }
+    );
+  }
+
+  const realVoiceDir = fs.realpathSync(voiceDir);
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15);
+  const rand = crypto.randomBytes(4).toString('hex');
+  const fileName = `clawy-voice-${stamp}-${rand}${spec.ext}`;
+  const finalPath = path.resolve(realVoiceDir, fileName);
+  if (!finalPath.startsWith(realVoiceDir + path.sep)) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Resolved voice note path escaped target directory.' }),
+      { contentType: 'application/json', status: 403 }
+    );
+  }
+
+  const stagingPath = `${finalPath}.part-${process.pid}-${rand}`;
+  fs.writeFileSync(stagingPath, buf, { mode: 0o600 });
+  fs.renameSync(stagingPath, finalPath);
+  pruneOldVoiceNotes(voiceDir);
+
+  return {
+    ok: true,
+    path: finalPath,
+    fileName,
+    bytes: buf.length,
+    mimeType: baseMime,
+    expiresHours: 24,
+  };
 }, 'POST');
 
 pruneRetiredAgyPlugins(getPluginsRoot());

@@ -8,7 +8,21 @@
   let showCreateSkillDrawer = false;
   let showClawyDrawer = false;
   let clawyInputText = '';
-  let clawyResponse = null; // { mode: 'matches'|'workspace'|'chat', query, message, matches: [] }
+  let clawyResponse = null; // { mode: 'matches'|'workspace'|'chat'|'voice_note', query, message, matches: [] }
+  let clawyVoiceState = 'idle'; // 'idle' | 'recording' | 'saving'
+  let clawyVoiceStatus = '';
+  let clawyVoiceIsError = false;
+  let clawyVoiceElapsedSec = 0;
+  let clawyMediaStream = null;
+  let clawyMediaRecorder = null;
+  let clawyMediaChunks = [];
+  let clawyRecordMime = 'audio/webm';
+  let clawyRecordCancel = false;
+  let clawyRecordTimer = null;
+  let clawyMeterCtx = null;
+  let clawyMeterAnalyser = null;
+  let clawyMeterRaf = 0;
+  const MAX_VOICE_SECONDS = 60;
   let activeForkCardKey = null;
   let activeSeedCardKey = null;
   let confirmDeleteSlug = null;
@@ -456,6 +470,315 @@
     render();
   }
 
+  function makeSvgEl(tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) {
+      Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+    }
+    return node;
+  }
+
+  function makeMicSvg() {
+    const svg = makeSvgEl('svg', {
+      width: 14,
+      height: 14,
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 2.2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    });
+    svg.appendChild(makeSvgEl('path', { d: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z' }));
+    svg.appendChild(makeSvgEl('path', { d: 'M19 10v2a7 7 0 0 1-14 0v-2' }));
+    svg.appendChild(makeSvgEl('line', { x1: 12, y1: 19, x2: 12, y2: 22 }));
+    return svg;
+  }
+
+  function makeStopSvg() {
+    const svg = makeSvgEl('svg', {
+      width: 12,
+      height: 12,
+      viewBox: '0 0 24 24',
+      fill: 'currentColor',
+      'aria-hidden': 'true',
+    });
+    svg.appendChild(makeSvgEl('rect', { x: 5, y: 5, width: 14, height: 14, rx: 3 }));
+    return svg;
+  }
+
+  function formatVoiceTimer(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const mm = Math.floor(s / 60);
+    const ss = String(s % 60).padStart(2, '0');
+    return mm + ':' + ss;
+  }
+
+  function hasMediaRecorderApi() {
+    return (
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') &&
+      typeof window.MediaRecorder === 'function'
+    );
+  }
+
+  function updateClawyVoiceTimerDom() {
+    const timerEl = document.getElementById('clawy-voice-timer');
+    if (timerEl && clawyVoiceState === 'recording') {
+      timerEl.textContent = 'Stop · ' + formatVoiceTimer(clawyVoiceElapsedSec);
+    }
+  }
+
+  function teardownMicMeter() {
+    if (clawyMeterRaf) {
+      cancelAnimationFrame(clawyMeterRaf);
+      clawyMeterRaf = 0;
+    }
+    clawyMeterAnalyser = null;
+    if (clawyMeterCtx) {
+      try {
+        clawyMeterCtx.close();
+      } catch {}
+      clawyMeterCtx = null;
+    }
+    if (clawyRecordTimer) {
+      clearInterval(clawyRecordTimer);
+      clawyRecordTimer = null;
+    }
+    if (clawyMediaStream) {
+      try {
+        clawyMediaStream.getTracks().forEach((t) => t.stop());
+      } catch {}
+      clawyMediaStream = null;
+    }
+  }
+
+  function startMicMeter(stream) {
+    try {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+      clawyMeterCtx = new AudioCtor();
+      const src = clawyMeterCtx.createMediaStreamSource(stream);
+      clawyMeterAnalyser = clawyMeterCtx.createAnalyser();
+      clawyMeterAnalyser.fftSize = 64;
+      src.connect(clawyMeterAnalyser);
+      const bins = new Uint8Array(clawyMeterAnalyser.frequencyBinCount);
+      const weights = [0.65, 0.95, 1.0, 0.9, 0.6];
+      const tick = () => {
+        if (!clawyMeterAnalyser || clawyVoiceState !== 'recording') return;
+        clawyMeterAnalyser.getByteTimeDomainData(bins);
+        let peak = 0;
+        for (let i = 0; i < bins.length; i++) {
+          const v = Math.abs(bins[i] - 128) / 128;
+          if (v > peak) peak = v;
+        }
+        const level = Math.min(1, peak * 3.4);
+        const bars = document.querySelectorAll('#clawy-voice-meter .clawy-voice-meter-bar');
+        bars.forEach((bar, idx) => {
+          const pct = Math.max(18, Math.round((0.18 + level * 0.82 * weights[idx % weights.length]) * 100));
+          bar.style.height = pct + '%';
+        });
+        clawyMeterRaf = requestAnimationFrame(tick);
+      };
+      clawyMeterRaf = requestAnimationFrame(tick);
+    } catch {}
+  }
+
+  function stopClawyVoiceSession(cancelOnly) {
+    if (clawyMediaRecorder && clawyMediaRecorder.state !== 'inactive') {
+      clawyRecordCancel = Boolean(cancelOnly);
+      try {
+        clawyMediaRecorder.stop();
+      } catch {}
+    } else {
+      teardownMicMeter();
+    }
+    if (cancelOnly) {
+      clawyVoiceState = 'idle';
+      clawyVoiceElapsedSec = 0;
+      clawyVoiceStatus = '';
+      clawyVoiceIsError = false;
+    }
+  }
+
+  function pickRecorderMimeType() {
+    if (typeof window.MediaRecorder !== 'function' || typeof window.MediaRecorder.isTypeSupported !== 'function') {
+      return '';
+    }
+    const candidates = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/ogg;codecs=opus',
+      'audio/ogg',
+      'audio/mp4',
+    ];
+    for (let i = 0; i < candidates.length; i++) {
+      if (window.MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
+    }
+    return '';
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read recorded audio'));
+      reader.onloadend = () => {
+        const res = typeof reader.result === 'string' ? reader.result : '';
+        const comma = res.indexOf(',');
+        resolve(comma >= 0 ? res.slice(comma + 1) : res);
+      };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function finalizeVoiceNoteBlob(blob, mimeType, durationSec) {
+    if (!blob || blob.size < 64) {
+      clawyVoiceState = 'idle';
+      clawyVoiceIsError = true;
+      clawyVoiceStatus = 'Recording was too short — click Talk, speak for at least 1 second, then click Stop.';
+      render();
+      return;
+    }
+    clawyVoiceState = 'saving';
+    clawyVoiceIsError = false;
+    clawyVoiceStatus = 'Saving voice note and handing it to Gemini in Antigravity Chat...';
+    render();
+    try {
+      const audioBase64 = await blobToBase64(blob);
+      const saved = await apiPost('/api/clawy/voice-note', {
+        audioBase64,
+        mimeType: mimeType || blob.type || 'audio/webm',
+      });
+      const prompt =
+        'Listen to my voice request saved at `' +
+        saved.path +
+        '` using read_file. First summarize what I asked in one short sentence, then handle it directly (or match and run the best installed Antigravity skill if one applies).';
+      const kb = Math.max(1, Math.round((saved.bytes || blob.size) / 1024));
+      clawyVoiceState = 'idle';
+      clawyVoiceElapsedSec = 0;
+      clawyVoiceIsError = false;
+      clawyVoiceStatus = 'Sent ' + formatVoiceTimer(durationSec) + ' voice note (' + kb + ' KB) to Antigravity Chat — auto-deletes after 24h.';
+      clawyResponse = {
+        mode: 'voice_note',
+        query: 'Voice note (' + formatVoiceTimer(durationSec) + ', ' + kb + ' KB)',
+        message: 'Saved voice note (' + kb + ' KB) locally and sent to Gemini via your Antigravity subscription (zero API key or Vertex AI setup):',
+        voicePath: saved.path,
+        promptToSend: prompt,
+        matches: [],
+      };
+      render();
+      await dispatchPrompt(prompt, 'Clawy Voice Note');
+    } catch (err) {
+      clawyVoiceState = 'idle';
+      clawyVoiceElapsedSec = 0;
+      clawyVoiceIsError = true;
+      clawyVoiceStatus = 'Could not save voice note: ' + (err && err.message ? err.message : String(err));
+      render();
+    }
+  }
+
+  async function startVoiceNoteRecording() {
+    if (!hasMediaRecorderApi()) {
+      clawyVoiceState = 'idle';
+      clawyVoiceIsError = true;
+      clawyVoiceStatus = 'Microphone recording is unavailable in this window. Type your question above instead.';
+      render();
+      return;
+    }
+    clawyRecordCancel = false;
+    clawyMediaChunks = [];
+    clawyVoiceElapsedSec = 0;
+    clawyVoiceIsError = false;
+    clawyVoiceStatus = 'Requesting microphone access...';
+    clawyVoiceState = 'recording';
+    render();
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (clawyRecordCancel) {
+        stream.getTracks().forEach((t) => t.stop());
+        clawyVoiceState = 'idle';
+        render();
+        return;
+      }
+      clawyMediaStream = stream;
+      const chosenMime = pickRecorderMimeType();
+      clawyRecordMime = chosenMime || 'audio/webm';
+      const recOpts = chosenMime ? { mimeType: chosenMime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 };
+      let recorder;
+      try {
+        recorder = new window.MediaRecorder(stream, recOpts);
+      } catch {
+        recorder = chosenMime ? new window.MediaRecorder(stream, { mimeType: chosenMime }) : new window.MediaRecorder(stream);
+      }
+      clawyMediaRecorder = recorder;
+      recorder.ondataavailable = (ev) => {
+        if (ev && ev.data && ev.data.size > 0) clawyMediaChunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const wasCancelled = clawyRecordCancel;
+        const duration = clawyVoiceElapsedSec || 1;
+        const mime = (recorder && recorder.mimeType) || clawyRecordMime || 'audio/webm';
+        const chunks = clawyMediaChunks.slice();
+        clawyMediaChunks = [];
+        clawyMediaRecorder = null;
+        teardownMicMeter();
+        if (wasCancelled) {
+          clawyVoiceState = 'idle';
+          clawyVoiceElapsedSec = 0;
+          render();
+          return;
+        }
+        const blob = new Blob(chunks, { type: mime });
+        finalizeVoiceNoteBlob(blob, mime, duration);
+      };
+      recorder.onerror = (ev) => {
+        teardownMicMeter();
+        clawyMediaRecorder = null;
+        clawyVoiceState = 'idle';
+        clawyVoiceIsError = true;
+        clawyVoiceStatus = 'Microphone recording error: ' + (ev && ev.error && ev.error.message ? ev.error.message : 'unknown error');
+        render();
+      };
+      clawyVoiceStatus = 'Recording voice note (max 60s) — click Stop to send directly to Gemini in Antigravity Chat.';
+      recorder.start(250);
+      startMicMeter(stream);
+      clawyRecordTimer = setInterval(() => {
+        clawyVoiceElapsedSec += 1;
+        updateClawyVoiceTimerDom();
+        if (clawyVoiceElapsedSec >= MAX_VOICE_SECONDS) {
+          stopClawyVoiceSession(false);
+        }
+      }, 1000);
+      render();
+    } catch (err) {
+      teardownMicMeter();
+      clawyVoiceState = 'idle';
+      clawyVoiceIsError = true;
+      const name = err && err.name ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        clawyVoiceStatus = 'Microphone permission was blocked. Allow microphone access in your OS/browser settings and retry.';
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        clawyVoiceStatus = 'No microphone detected on this device.';
+      } else {
+        clawyVoiceStatus = 'Could not open microphone: ' + (err && err.message ? err.message : String(err));
+      }
+      render();
+    }
+  }
+
+  function toggleClawyVoice() {
+    if (clawyVoiceState === 'saving') return;
+    if (clawyVoiceState === 'recording') {
+      stopClawyVoiceSession(false);
+      return;
+    }
+    startVoiceNoteRecording();
+  }
+
+  window.addEventListener('beforeunload', () => stopClawyVoiceSession(true));
+
   function buildClawyAssistantDrawer() {
     if (!showClawyDrawer) return null;
 
@@ -540,6 +863,17 @@
             }),
           ])
         );
+      } else if (r.mode === 'voice_note') {
+        children.push(
+          el('div', { className: 'topbar-actions' }, [
+            el('button', {
+              type: 'button',
+              className: 'ai-sky-pill',
+              text: 'Re-send Voice Note to Chat \u2192',
+              onClick: () => dispatchPrompt(r.promptToSend, 'Clawy Voice Note'),
+            }),
+          ])
+        );
       } else {
         children.push(
           el('div', { className: 'topbar-actions' }, [
@@ -556,6 +890,73 @@
       replyNode = el('div', { className: 'clawy-reply-box' }, children);
     }
 
+    const canRecord = hasMediaRecorderApi();
+    const isRecording = clawyVoiceState === 'recording';
+    const isSaving = clawyVoiceState === 'saving';
+    const voiceBtnChildren = isRecording
+      ? [makeStopSvg(), el('span', { id: 'clawy-voice-timer', text: 'Stop · ' + formatVoiceTimer(clawyVoiceElapsedSec) })]
+      : isSaving
+        ? [makeMicSvg(), el('span', { text: 'Sending...' })]
+        : [makeMicSvg(), el('span', { text: 'Talk' })];
+    const voiceBtn = el(
+      'button',
+      {
+        type: 'button',
+        className: 'clawy-voice-btn' + (isRecording ? ' recording' : isSaving ? ' saving' : ''),
+        id: 'btn-clawy-voice',
+        title: isRecording
+          ? 'Stop recording and send voice note to Gemini in Antigravity Chat'
+          : canRecord
+            ? 'Record a voice note (max 60s) and send directly to Gemini using your Antigravity subscription — no API key required'
+            : 'Microphone recording is unavailable in this window',
+        onClick: () => toggleClawyVoice(),
+      },
+      voiceBtnChildren
+    );
+    voiceBtn.setAttribute('aria-pressed', isRecording ? 'true' : 'false');
+    if (isSaving || !canRecord) voiceBtn.disabled = true;
+
+    let voiceBarNode = null;
+    if (isRecording || isSaving || clawyVoiceStatus) {
+      const leftNodes = [];
+      if (isRecording) {
+        leftNodes.push(
+          el('div', { className: 'clawy-voice-meter', id: 'clawy-voice-meter' }, [
+            el('span', { className: 'clawy-voice-meter-bar' }),
+            el('span', { className: 'clawy-voice-meter-bar' }),
+            el('span', { className: 'clawy-voice-meter-bar' }),
+            el('span', { className: 'clawy-voice-meter-bar' }),
+            el('span', { className: 'clawy-voice-meter-bar' }),
+          ])
+        );
+      }
+      leftNodes.push(
+        el('span', {
+          id: 'clawy-voice-status',
+          className: 'clawy-voice-status' + (clawyVoiceIsError ? ' is-error' : isRecording || isSaving ? ' is-active' : ''),
+          text: clawyVoiceStatus,
+        })
+      );
+      const rightNodes = [];
+      if (isRecording) {
+        rightNodes.push(
+          el('button', {
+            type: 'button',
+            className: 'clawy-voice-cancel-btn',
+            text: 'Cancel',
+            onClick: () => {
+              stopClawyVoiceSession(true);
+              render();
+            },
+          })
+        );
+      }
+      voiceBarNode = el('div', { className: 'clawy-voice-bar' }, [
+        el('div', { className: 'clawy-voice-bar-left' }, leftNodes),
+        ...rightNodes,
+      ]);
+    }
+
     return el('div', { className: 'clawy-drawer', id: 'clawy-assistant-drawer' }, [
       el('div', { className: 'clawy-drawer-head' }, [
         el('div', { className: 'clawy-drawer-brand' }, [
@@ -565,7 +966,7 @@
             el('div', {
               className: 'muted',
               style: { fontSize: '11.5px' },
-              text: 'Describe what you need in plain English — I will match the best skill or launch a chat.',
+              text: 'Type or click Talk to send a voice note straight to Gemini (uses your Antigravity subscription — no API key).',
             }),
           ]),
         ]),
@@ -574,6 +975,7 @@
           className: 'btn btn-ghost btn-sm',
           text: 'Close \u00D7',
           onClick: () => {
+            stopClawyVoiceSession(true);
             showClawyDrawer = false;
             render();
           },
@@ -588,7 +990,9 @@
           text: 'Ask Clawy \u2192',
           onClick: () => runClawySkillAssistant(inputEl.value),
         }),
+        voiceBtn,
       ]),
+      voiceBarNode,
       el(
         'div',
         { className: 'clawy-chip-row' },
@@ -1254,6 +1658,7 @@
         title: 'Ask Clawy to match a skill or launch a chat',
         onClick: () => {
           showClawyDrawer = !showClawyDrawer;
+          if (!showClawyDrawer) stopClawyVoiceSession(true);
           if (showClawyDrawer) showCreateSkillDrawer = false;
           render();
           if (showClawyDrawer) {
