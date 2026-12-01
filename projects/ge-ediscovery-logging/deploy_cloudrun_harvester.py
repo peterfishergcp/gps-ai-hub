@@ -90,6 +90,12 @@ def main() -> None:
         default=os.environ.get("MS_CLIENT_SECRET_SECRET_NAME", ""),
         help="Optional Secret Manager secret name holding MS_CLIENT_SECRET for Purview eDiscovery forwarding",
     )
+    parser.add_argument(
+        "--dwd-sa-email",
+        dest="dwd_sa_email",
+        default=os.environ.get("DWD_SA_EMAIL", ""),
+        help="Optional Service Account email authorized for Google Workspace Domain-Wide Delegation (1P GSUITE locations)",
+    )
     args = parser.parse_args()
     PROJECT_ID = (args.project_id or "").strip()
     WORKFORCE_POOL_ID = (args.workforce_pool_id or "").strip()
@@ -104,7 +110,7 @@ def main() -> None:
     sa_email = f"{SA_NAME}@{PROJECT_ID}.iam.gserviceaccount.com"
     gcs_bucket_name = os.environ.get("GCS_BUCKET_NAME") or f"{PROJECT_ID}-ge-ediscovery"
 
-    print(f"=== [1/6] Enabling Cloud Run, Pub/Sub, Cloud Build & KMS APIs in {PROJECT_ID} ===")
+    print(f"=== [1/6] Enabling Cloud Run, Pub/Sub, Cloud Build, KMS & IAM Credentials APIs in {PROJECT_ID} ===")
     run_cmd([
         "gcloud", "services", "enable",
         "run.googleapis.com",
@@ -112,6 +118,7 @@ def main() -> None:
         "cloudbuild.googleapis.com",
         "artifactregistry.googleapis.com",
         "cloudkms.googleapis.com",
+        "iamcredentials.googleapis.com",
         f"--project={PROJECT_ID}",
     ])
 
@@ -192,6 +199,16 @@ def main() -> None:
             f"--project={PROJECT_ID}",
         ])
 
+    dwd_sa_email = (args.dwd_sa_email or "").strip()
+    if dwd_sa_email:
+        # Allow harvester SA to invoke IAM Credentials :signJwt for keyless Workspace Domain-Wide Delegation
+        run_cmd([
+            "gcloud", "iam", "service-accounts", "add-iam-policy-binding", dwd_sa_email,
+            f"--member=serviceAccount:{sa_email}",
+            "--role=roles/iam.serviceAccountTokenCreator",
+            f"--project={PROJECT_ID}",
+        ], check=False)
+
     print(f"\n=== [3/6] Deploying Cloud Run Service '{SERVICE_NAME}' ({REGION}) ===")
     env_pairs = [
         f"GCP_PROJECT_ID={PROJECT_ID}",
@@ -206,6 +223,8 @@ def main() -> None:
         f"BQ_TABLE={BQ_TABLE}",
         f"EXPECTED_INVOKER_SA={sa_email}",
     ]
+    if dwd_sa_email:
+        env_pairs.append(f"DWD_SA_EMAIL={dwd_sa_email}")
     for passthrough_var in (
         "MS_TENANT_ID",
         "MS_CLIENT_ID",
@@ -235,8 +254,8 @@ def main() -> None:
         f"--region={REGION}",
         f"--service-account={sa_email}",
         "--no-allow-unauthenticated",
-        "--concurrency=10",
-        "--max-instances=5",
+        "--concurrency=4",
+        "--max-instances=3",
         "--memory=1Gi",
         "--timeout=300",
         f"--set-env-vars={env_vars}",

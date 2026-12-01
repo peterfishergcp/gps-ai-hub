@@ -972,6 +972,161 @@ class TestEdiscoveryAntiSpoliationAndSecurity(unittest.TestCase):
                 with portal_server._CACHE_LOCK:
                     portal_server._RECENT_AUDIT_RING.clear()
 
+    def test_portal_balanced_per_surface_query_prevents_limit_starvation(self) -> None:
+        """Verify portal /api/logs and /api/search partition by product surface so Antigravity cannot evict GE or NotebookLM."""
+        captured_calls: list[tuple[str, list[dict] | None]] = []
+
+        def fake_bq(project_id: str, sql: str, params=None):
+            captured_calls.append((sql, params))
+            return []
+
+        with (
+            mock.patch.dict(os.environ, {"PORTAL_MAX_TURNS_PER_SURFACE": "750"}, clear=False),
+            mock.patch.object(portal_server, "run_bq_query", side_effect=fake_bq),
+        ):
+            portal_server.build_compliance_dataset("active-proj", force_refresh=True)
+
+        self.assertEqual(len(captured_calls), 1)
+        sql, params = captured_calls[0]
+        self.assertIn("QUALIFY ROW_NUMBER() OVER (", sql)
+        self.assertIn("notebooklm-enterprise", sql)
+        self.assertIn("antigravity-devtools", sql)
+        self.assertIn("@per_surface_limit", sql)
+        self.assertNotIn("LIMIT 2000", sql)
+        self.assertIsNotNone(params)
+        self.assertEqual(params[0]["name"], "per_surface_limit")
+        self.assertEqual(params[0]["parameterValue"]["value"], "750")
+
+        portal_src = (PORTAL_DIR / "server.py").read_text(encoding="utf-8")
+        self.assertNotIn("LIMIT 2000", portal_src)
+
+    def test_dual_mode_dwd_and_wif_routing_fallback_and_ed1_policy(self) -> None:
+        """Verify GSUITE prefers DWD, THIRD_PARTY tries WIF then falls back to DWD on 403, and DWD enforces ED-1 policy."""
+        import io
+        import urllib.error
+
+        # 1. ED-1 subject denylist enforced on mint_dwd_token
+        with mock.patch.dict(
+            os.environ,
+            {
+                "ARCHIVER_DENIED_SUBJECTS": "vip@agency.gov",
+                "ARCHIVER_ALLOWED_SUBJECT_DOMAINS": "agency.gov",
+            },
+            clear=False,
+        ):
+            with self.assertRaises(PermissionError):
+                ge_harvest.mint_dwd_token("vip@agency.gov", "harvester@proj.iam.gserviceaccount.com", "proj")
+            with self.assertRaises(ValueError):
+                ge_harvest.mint_dwd_token("sa@proj.iam.gserviceaccount.com", "harvester@proj.iam.gserviceaccount.com", "proj")
+
+        # 2. GSUITE location routes DWD first; THIRD_PARTY tries WIF first and falls back to DWD on HTTP 403
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"DWD_SA_EMAIL": "ge-ediscovery-harvester-sa@proj.iam.gserviceaccount.com"},
+                clear=False,
+            ),
+            mock.patch.object(ge_harvest, "mint_sts_token", return_value="wif-tok") as m_wif,
+            mock.patch.object(ge_harvest, "mint_dwd_token", return_value="dwd-tok") as m_dwd,
+            mock.patch.object(ge_harvest, "get_location_idp_type", side_effect=lambda _p, loc: "GSUITE" if loc == "global" else "THIRD_PARTY"),
+        ):
+            global_modes = list(
+                ge_harvest.iter_auth_tokens_for_principal("demo@agency.gov", "proj", "pool-1", location="global")
+            )
+            self.assertEqual(global_modes, [("dwd", "dwd-tok"), ("wif", "wif-tok")])
+
+            us_modes = list(
+                ge_harvest.iter_auth_tokens_for_principal("demo@agency.gov", "proj", "pool-1", location="us")
+            )
+            self.assertEqual(us_modes, [("wif", "wif-tok"), ("dwd", "dwd-tok")])
+
+            # harvest_session retries with DWD when WIF returns 403
+            def fake_fetch(_sname, tok, _proj):
+                if tok == "wif-tok":
+                    raise urllib.error.HTTPError("https://example", 403, "Forbidden", {}, io.BytesIO(b"denied"))
+                return {"displayName": "Test", "startTime": "2026-12-01T15:00:00Z", "turns": []}
+
+            with (
+                mock.patch.object(ge_harvest, "fetch_session_details", side_effect=fake_fetch),
+                mock.patch.object(ge_harvest, "upload_bytes_to_gcs", return_value=("gs://b/o", "https://console")),
+                mock.patch.object(ge_harvest, "PROJECT_ID", "proj"),
+            ):
+                rows = ge_harvest.harvest_session(
+                    {
+                        "session_name": "projects/proj/locations/us/collections/default_collection/engines/eng1/sessions/s1",
+                        "user_iam_principal": "demo@agency.gov",
+                        "uploaded_file_ids": set(),
+                        "logged_file_names": {},
+                        "turn_models": {},
+                        "turn_timestamps": {},
+                    },
+                    project_id="proj",
+                    workforce_pool_id="pool-1",
+                    bucket_name="proj-ge-ediscovery",
+                )
+                self.assertEqual(rows, [])  # 0 turns in stub session, but GetSession succeeded via DWD fallback!
+            self.assertTrue(m_wif.called and m_dwd.called)
+
+        deploy_src = (REPO_DIR / "deploy_cloudrun_harvester.py").read_text(encoding="utf-8")
+        self.assertIn("DWD_SA_EMAIL", deploy_src)
+        self.assertIn("iamcredentials.googleapis.com", deploy_src)
+
+    def test_bq_merge_retries_on_concurrent_serialization_400(self) -> None:
+        """Verify BigQuery MERGE retries with backoff on concurrent-update 400 errors and succeeds."""
+        import io
+        import urllib.error
+
+        merge_calls = {"count": 0}
+
+        def fake_urlopen(req, context=None, timeout=None):
+            url = req.full_url
+            resp = mock.MagicMock()
+            resp.__enter__.return_value = resp
+            if "/upload/bigquery/" in url:
+                resp.read.return_value = json.dumps({"status": {"state": "DONE"}}).encode("utf-8")
+                return resp
+            if url.endswith("/queries"):
+                merge_calls["count"] += 1
+                if merge_calls["count"] < 3:
+                    err_json = json.dumps(
+                        {"error": {"code": 400, "message": "Could not serialize access to table due to concurrent update"}}
+                    ).encode("utf-8")
+                    raise urllib.error.HTTPError(url, 400, "Bad Request", {}, io.BytesIO(err_json))
+                resp.read.return_value = json.dumps({"jobComplete": True}).encode("utf-8")
+                return resp
+            resp.read.return_value = b"{}"
+            return resp
+
+        sample_rows = [
+            {
+                "session_id": "s1",
+                "turn_index": 1,
+                "query_id": "q1",
+                "assist_answer_id": "a1",
+                "engine_id": "antigravity-devtools-global",
+                "location": "global",
+                "user_iam_principal": "demo@agency.gov",
+                "session_display_name": "AGY Test",
+                "prompt_text": "hi",
+                "response_text": "hello",
+                "thought_text": "",
+                "model_name": "antigravity:cli:gemini",
+                "session_transcript_gcs_uri": "gs://b/t.json",
+                "session_transcript_console_url": "",
+                "files": [],
+                "event_timestamp": "2026-12-01T15:00:00Z",
+                "harvested_at": "2026-12-01T15:00:01Z",
+            }
+        ]
+        with (
+            mock.patch.object(ge_harvest, "get_gcp_access_token", return_value="tok"),
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("time.sleep", return_value=None),
+            mock.patch.dict(os.environ, {"MS_TENANT_ID": "", "MS_CLIENT_ID": "", "MS_CLIENT_SECRET": ""}, clear=False),
+        ):
+            ge_harvest.load_rows_to_bigquery(sample_rows, "proj")
+        self.assertEqual(merge_calls["count"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()

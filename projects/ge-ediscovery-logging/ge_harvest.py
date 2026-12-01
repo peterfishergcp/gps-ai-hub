@@ -24,6 +24,7 @@ import hashlib
 import html
 import json
 import os
+import random
 import re
 import ssl
 import struct
@@ -88,6 +89,8 @@ SSL_CTX = (
 
 _STS_TOKEN_CACHE: dict[str, tuple[str, float]] = {}
 _GCP_TOKEN_CACHE: dict[str, tuple[str, float]] = {}
+_ACL_IDP_TYPE_CACHE: dict[tuple[str, str], tuple[str, float]] = {}
+_ACL_CACHE_LOCK = threading.Lock()
 
 
 def get_bucket_name(project_id: str) -> str:
@@ -806,30 +809,52 @@ def harvest_session(
     session_data = None
     token = ""
     resolved_principal = user_principal
-    last_err = None
+    resolved_auth_mode = ""
+    last_err: Exception | None = None
 
     for idx, candidate in enumerate(candidates):
-        try:
-            if candidate:
-                try:
-                    cand_token = get_token_for_principal(candidate, project_id, workforce_pool_id)
-                except Exception:
-                    if idx == 0 and user_principal:
+        if candidate:
+            try:
+                token_iter = iter_auth_tokens_for_principal(
+                    candidate, project_id, workforce_pool_id, location=loc
+                )
+                for auth_mode, cand_token in token_iter:
+                    try:
+                        session_data = fetch_session_details(session_name, cand_token, project_id)
+                        token = cand_token
+                        resolved_principal = candidate
+                        resolved_auth_mode = auth_mode
+                        break
+                    except urllib.error.HTTPError as e:
+                        last_err = e
+                        if e.code in (401, 403, 404):
+                            continue
                         raise
-                    cand_token = get_gcp_access_token()
-            else:
+            except Exception as exc:
+                last_err = exc
+                if idx == 0 and user_principal and not FALLBACK_PRINCIPALS:
+                    # Preserve fail-closed surfacing for unexpected infrastructure errors while still allowing
+                    # 403/404 or DWD unauthorized_client skips to be logged clearly below.
+                    if not isinstance(exc, (urllib.error.HTTPError, RuntimeError)):
+                        raise
+        else:
+            try:
                 cand_token = get_gcp_access_token()
-            session_data = fetch_session_details(session_name, cand_token, project_id)
-            token = cand_token
-            resolved_principal = candidate
+                session_data = fetch_session_details(session_name, cand_token, project_id)
+                token = cand_token
+                resolved_principal = candidate
+                resolved_auth_mode = "gcp"
+            except urllib.error.HTTPError as e:
+                last_err = e
+                if e.code not in (401, 403, 404):
+                    raise
+
+        if session_data is not None:
             if candidate != user_principal:
-                print(f"  [*] Resolved elided/unowned session {session_id} owner -> {resolved_principal}")
+                print(f"  [*] Resolved elided/unowned session {session_id} owner -> {resolved_principal} (via {resolved_auth_mode.upper()})")
+            elif resolved_auth_mode:
+                print(f"  [*] Authenticated session {session_id} ({loc}) via {resolved_auth_mode.upper()}")
             break
-        except urllib.error.HTTPError as e:
-            last_err = e
-            if e.code in (403, 404):
-                continue
-            raise
 
     if session_data is None:
         print(f"  [!] Skipping session {session_id}: could not resolve owner ({last_err})")
@@ -1209,36 +1234,72 @@ def load_rows_to_bigquery(rows: list[dict], project_id: str) -> None:
               S.session_transcript_console_url, S.files, S.event_timestamp, S.harvested_at
             )
         """
-        with _BQ_MERGE_LOCK:
-            merge_req = urllib.request.Request(
-                merge_url,
-                data=json.dumps({"query": merge_sql, "useLegacySql": False}).encode("utf-8"),
-                headers={
-                    "Authorization": f"Bearer {gcp_token}",
-                    "Content-Type": "application/json",
-                    "X-Goog-User-Project": project_id,
-                },
-                method="POST",
+        def _is_retryable_bq_merge_error(status_code: int | None, detail: str) -> bool:
+            low = (detail or "").lower()
+            if status_code in (409, 429, 500, 503):
+                return True
+            return (
+                "serialize access" in low
+                or "concurrent update" in low
+                or "too many dml" in low
+                or "ratelimitexceeded" in low
             )
-            try:
-                with urllib.request.urlopen(merge_req, context=SSL_CTX) as resp:
-                    merge_resp = json.loads(resp.read().decode("utf-8"))
-            except urllib.error.HTTPError as e:
-                err_detail = e.read().decode("utf-8", errors="replace")[:1000]
-                raise RuntimeError(f"BigQuery MERGE HTTP {e.code}: {err_detail}") from e
-            m_job_id = merge_resp.get("jobReference", {}).get("jobId")
-            m_job_loc = merge_resp.get("jobReference", {}).get("location", "US")
-            while not merge_resp.get("jobComplete", False) and m_job_id:
-                time.sleep(0.5)
-                poll_req = urllib.request.Request(
-                    f"https://bigquery.googleapis.com/bigquery/v2/projects/{project_id}/queries/{m_job_id}?location={m_job_loc}",
-                    headers={"Authorization": f"Bearer {gcp_token}", "X-Goog-User-Project": project_id},
+
+        try:
+            max_merge_attempts = max(1, min(10, int(os.environ.get("BQ_MERGE_MAX_ATTEMPTS", "6").strip())))
+        except ValueError:
+            max_merge_attempts = 6
+
+        for attempt in range(1, max_merge_attempts + 1):
+            retry_err_msg = ""
+            with _BQ_MERGE_LOCK:
+                merge_req = urllib.request.Request(
+                    merge_url,
+                    data=json.dumps({"query": merge_sql, "useLegacySql": False}).encode("utf-8"),
+                    headers={
+                        "Authorization": f"Bearer {gcp_token}",
+                        "Content-Type": "application/json",
+                        "X-Goog-User-Project": project_id,
+                    },
+                    method="POST",
                 )
-                with urllib.request.urlopen(poll_req, context=SSL_CTX) as p_resp:
-                    merge_resp = json.loads(p_resp.read().decode("utf-8"))
-            merge_errors = merge_resp.get("errors")
-            if merge_errors:
-                raise RuntimeError(f"BigQuery MERGE query failed: {merge_errors}")
+                try:
+                    with urllib.request.urlopen(merge_req, context=SSL_CTX) as resp:
+                        merge_resp = json.loads(resp.read().decode("utf-8"))
+                except urllib.error.HTTPError as e:
+                    err_detail = e.read().decode("utf-8", errors="replace")[:1000]
+                    if attempt < max_merge_attempts and _is_retryable_bq_merge_error(e.code, err_detail):
+                        retry_err_msg = f"HTTP {e.code}: {err_detail[:220]}"
+                    else:
+                        raise RuntimeError(f"BigQuery MERGE HTTP {e.code}: {err_detail}") from e
+                else:
+                    m_job_id = merge_resp.get("jobReference", {}).get("jobId")
+                    m_job_loc = merge_resp.get("jobReference", {}).get("location", "US")
+                    while not merge_resp.get("jobComplete", False) and m_job_id:
+                        time.sleep(0.5)
+                        poll_req = urllib.request.Request(
+                            f"https://bigquery.googleapis.com/bigquery/v2/projects/{project_id}/queries/{m_job_id}?location={m_job_loc}",
+                            headers={"Authorization": f"Bearer {gcp_token}", "X-Goog-User-Project": project_id},
+                        )
+                        with urllib.request.urlopen(poll_req, context=SSL_CTX) as p_resp:
+                            merge_resp = json.loads(p_resp.read().decode("utf-8"))
+                    merge_errors = merge_resp.get("errors")
+                    if merge_errors:
+                        err_str = str(merge_errors)
+                        if attempt < max_merge_attempts and _is_retryable_bq_merge_error(None, err_str):
+                            retry_err_msg = err_str[:220]
+                        else:
+                            raise RuntimeError(f"BigQuery MERGE query failed: {merge_errors}")
+                    else:
+                        break
+
+            if retry_err_msg:
+                backoff_sec = min(15.0, float(2 ** (attempt - 1))) + random.uniform(0.25, 1.0)
+                print(
+                    f"  [*] BigQuery MERGE concurrency retry {attempt}/{max_merge_attempts - 1} "
+                    f"in {backoff_sec:.2f}s ({retry_err_msg})"
+                )
+                time.sleep(backoff_sec)
     finally:
         # 3. Clean up per-invocation staging table via BigQuery tables.delete REST API
         try:
@@ -1283,22 +1344,74 @@ def clean_notebooklm_streamed_reply(text: str) -> str:
     return text.strip()
 
 
+def get_location_idp_type(project_id: str, location: str) -> str:
+    """
+    Queries Discovery Engine `aclConfig` for `(project_id, location)` and returns
+    the normalized `idpConfig.idpType` (`'GSUITE'`, `'THIRD_PARTY'`, or `''`).
+    Cached for 10 minutes; fails open to `''` (unknown) so auth routing falls back cleanly.
+    """
+    loc = (location or "").strip().lower()
+    if not project_id or loc not in DISCOVERY_ENGINE_HOSTS:
+        return ""
+    now = time.time()
+    cache_key = (project_id, loc)
+    with _ACL_CACHE_LOCK:
+        cached = _ACL_IDP_TYPE_CACHE.get(cache_key)
+        if cached and cached[1] > now:
+            return cached[0]
+
+    idp_type = ""
+    try:
+        gcp_token = get_gcp_access_token()
+        host = get_discovery_engine_host(loc)
+        acl_url = f"https://{host}/v1alpha/projects/{project_id}/locations/{loc}/aclConfig"
+        req = urllib.request.Request(
+            acl_url,
+            headers={
+                "Authorization": f"Bearer {gcp_token}",
+                "X-Goog-User-Project": project_id,
+            },
+        )
+        with urllib.request.urlopen(req, context=SSL_CTX, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            idp_type = str(data.get("idpConfig", {}).get("idpType") or "").strip().upper()
+    except Exception:
+        idp_type = ""
+
+    with _ACL_CACHE_LOCK:
+        _ACL_IDP_TYPE_CACHE[cache_key] = (idp_type, now + 600.0)
+    return idp_type
+
+
 def mint_dwd_token(user_email: str, dwd_sa_email: str, project_id: str) -> str:
     """
-    Optional keyless Google Workspace Domain-Wide Delegation (DWD) token minting
-    via IAM Credentials signJwt -> oauth2.googleapis.com/token when DWD_SA_EMAIL is set.
+    Keyless Google Workspace Domain-Wide Delegation (DWD) token minting via
+    IAM Credentials `:signJwt` -> `oauth2.googleapis.com/token` when `DWD_SA_EMAIL` is set.
+    Enforces the same ED-1 subject denylist / domain allowlist policy as WIF STS.
     """
-    cache_key = f"dwd:{user_email}"
+    clean_email = (user_email or "").strip()
+    if (
+        not clean_email
+        or len(clean_email) > 256
+        or "@" not in clean_email
+        or "/workforcePools/" in clean_email
+        or clean_email.lower().endswith(".gserviceaccount.com")
+    ):
+        raise ValueError("Invalid Workspace email subject for DWD token exchange")
+    _validate_sts_subject_policy(clean_email)
+
+    cache_key = f"dwd:{dwd_sa_email}:{clean_email.lower()}"
     now = int(time.time())
     cached = _STS_TOKEN_CACHE.get(cache_key)
     if cached and cached[1] > now + 60:
         return cached[0]
 
     gcp_token = get_gcp_access_token()
-    sign_url = f"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{dwd_sa_email}:signJwt"
+    quoted_sa = urllib.parse.quote(dwd_sa_email.strip(), safe="")
+    sign_url = f"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{quoted_sa}:signJwt"
     jwt_claims = {
-        "iss": dwd_sa_email,
-        "sub": user_email,
+        "iss": dwd_sa_email.strip(),
+        "sub": clean_email,
         "scope": "https://www.googleapis.com/auth/discoveryengine.readwrite",
         "aud": "https://oauth2.googleapis.com/token",
         "iat": now - 60,
@@ -1314,8 +1427,12 @@ def mint_dwd_token(user_email: str, dwd_sa_email: str, project_id: str) -> str:
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, context=SSL_CTX) as resp:
-        signed_jwt = json.loads(resp.read().decode("utf-8"))["signedJwt"]
+    try:
+        with urllib.request.urlopen(req, context=SSL_CTX, timeout=15) as resp:
+            signed_jwt = json.loads(resp.read().decode("utf-8"))["signedJwt"]
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"DWD signJwt HTTP {e.code} for {dwd_sa_email}: {err_body}") from e
 
     token_body = urllib.parse.urlencode({
         "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -1327,34 +1444,90 @@ def mint_dwd_token(user_email: str, dwd_sa_email: str, project_id: str) -> str:
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    with urllib.request.urlopen(t_req, context=SSL_CTX) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-        token = data["access_token"]
-        expires_in = float(data.get("expires_in", 3600))
-        _STS_TOKEN_CACHE[cache_key] = (token, now + expires_in)
-        return token
+    try:
+        with urllib.request.urlopen(t_req, context=SSL_CTX, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            token = data["access_token"]
+            expires_in = min(float(data.get("expires_in", 3600)), 3600.0)
+            _STS_TOKEN_CACHE[cache_key] = (token, now + expires_in)
+            return token
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"DWD OAuth2 token exchange HTTP {e.code} for {clean_email}: {err_body}") from e
 
 
-def get_token_for_principal(principal: str, project_id: str, workforce_pool_id: str) -> str:
+def iter_auth_tokens_for_principal(
+    principal: str,
+    project_id: str,
+    workforce_pool_id: str,
+    location: str = "",
+):
     """
-    Returns an impersonated user token:
-      1. WIF STS token via Cloud KMS asymmetricSign (primary path for Workforce Identity Federation).
-      2. Optional Google Workspace DWD token if DWD_SA_EMAIL is configured and principal is a Workspace email.
-      3. Harvester GCP access token fallback (only when neither WIF nor DWD applies).
+    Lazily yields `(auth_mode, access_token)` pairs for dual-mode 1P Workspace DWD + WIF STS:
+      - Explicit WIF principals (`principal://.../workforcePools/...`) use WIF STS only (fail-closed).
+      - Plain email principals in dual-mode (`DWD_SA_EMAIL` + `WORKFORCE_POOL_ID`):
+          * `locations/<loc>` with `aclConfig.idpConfig.idpType == "GSUITE"` -> tries DWD first, WIF fallback.
+          * `THIRD_PARTY` or unknown location -> tries WIF first, DWD fallback on 401/403/404 or mint error.
+      - Never silently falls back to the Harvester SA token when a principal is provided and minting fails.
     """
     if not principal:
-        return get_gcp_access_token()
+        yield ("gcp", get_gcp_access_token())
+        return
+
     dwd_sa = os.environ.get("DWD_SA_EMAIL", "").strip()
-    if workforce_pool_id:
+    is_explicit_wif = "/workforcePools/" in principal
+    can_dwd = bool(dwd_sa and "@" in principal and not is_explicit_wif)
+    can_wif = bool(workforce_pool_id)
+
+    modes: list[str] = []
+    if is_explicit_wif:
+        if can_wif:
+            modes = ["wif"]
+    elif can_wif and can_dwd:
+        idp_type = get_location_idp_type(project_id, location) if location else ""
+        modes = ["dwd", "wif"] if idp_type == "GSUITE" else ["wif", "dwd"]
+    elif can_wif:
+        modes = ["wif"]
+    elif can_dwd:
+        modes = ["dwd"]
+    else:
+        modes = ["gcp"]
+
+    yielded_any = False
+    last_mint_err: Exception | None = None
+    for idx, mode in enumerate(modes):
         try:
-            return mint_sts_token(principal, project_id, workforce_pool_id)
-        except Exception:
-            if not (dwd_sa and "@" in principal and "/workforcePools/" not in principal):
+            if mode == "wif":
+                tok = mint_sts_token(principal, project_id, workforce_pool_id)
+            elif mode == "dwd":
+                email = principal.split("/")[-1]
+                tok = mint_dwd_token(email, dwd_sa, project_id)
+            else:
+                tok = get_gcp_access_token()
+            yielded_any = True
+            yield (mode, tok)
+        except Exception as exc:
+            last_mint_err = exc
+            if idx < len(modes) - 1:
+                print(f"  [*] Auth mode {mode.upper()} unavailable for {principal} ({exc}); trying fallback {modes[idx + 1].upper()}...")
+                continue
+            if not yielded_any:
                 raise
-    if dwd_sa and "@" in principal:
-        email = principal.split("/")[-1]
-        return mint_dwd_token(email, dwd_sa, project_id)
-    return get_gcp_access_token()
+
+
+def get_token_for_principal(
+    principal: str,
+    project_id: str,
+    workforce_pool_id: str,
+    location: str = "",
+) -> str:
+    """
+    Returns the primary impersonated user token for `principal` (routing by location
+    `aclConfig` when both `WORKFORCE_POOL_ID` and `DWD_SA_EMAIL` are configured).
+    """
+    for _mode, tok in iter_auth_tokens_for_principal(principal, project_id, workforce_pool_id, location=location):
+        return tok
+    raise RuntimeError(f"Could not mint an access token for principal '{principal}'")
 
 
 def download_notebook_scotty_media(
@@ -1732,50 +1905,59 @@ def harvest_notebooklm_enterprise(
     for principal in sorted(principals_to_probe):
         if target_notebook_id:
             break
-        tok = get_token_for_principal(principal, project_id, workforce_pool_id)
         for loc in ["global", "us", "eu"]:
             host = get_discovery_engine_host(loc)
-            nb_page_token = ""
-            for _ in range(25):
-                url = (
-                    f"https://{host}/v1alpha/"
-                    f"projects/{project_id}/locations/{loc}/notebooks:listRecentlyViewed?pageSize=100"
-                )
-                if nb_page_token:
-                    url += f"&pageToken={urllib.parse.quote(nb_page_token, safe='')}"
-                req = urllib.request.Request(
-                    url,
-                    headers={"Authorization": f"Bearer {tok}", "X-Goog-User-Project": project_id},
-                )
-                try:
-                    resp = json.loads(urllib.request.urlopen(req, context=SSL_CTX).read().decode("utf-8"))
-                    for nb in resp.get("notebooks", []):
-                        nb_id = nb.get("notebookId") or nb.get("name", "").split("/")[-1]
-                        if not nb_id or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", nb_id):
-                            continue
-                        candidate_nb_name = nb.get("name", f"projects/{project_id}/locations/{loc}/notebooks/{nb_id}")
+            try:
+                for _auth_mode, tok in iter_auth_tokens_for_principal(
+                    principal, project_id, workforce_pool_id, location=loc
+                ):
+                    nb_page_token = ""
+                    loc_auth_ok = False
+                    for _ in range(25):
+                        url = (
+                            f"https://{host}/v1alpha/"
+                            f"projects/{project_id}/locations/{loc}/notebooks:listRecentlyViewed?pageSize=100"
+                        )
+                        if nb_page_token:
+                            url += f"&pageToken={urllib.parse.quote(nb_page_token, safe='')}"
+                        req = urllib.request.Request(
+                            url,
+                            headers={"Authorization": f"Bearer {tok}", "X-Goog-User-Project": project_id},
+                        )
                         try:
-                            parse_notebook_resource(candidate_nb_name)
-                        except ValueError:
-                            continue
-                        nb_info = notebooks.setdefault(nb_id, {
-                            "notebook_id": nb_id,
-                            "notebook_name": candidate_nb_name,
-                            "location": loc,
-                            "user_iam_principal": principal,
-                            "title": nb.get("title", ""),
-                            "chat_turns": [],
-                            "logged_sources": {},
-                            "logged_note_ids": set(),
-                            "latest_timestamp": nb.get("metadata", {}).get("lastViewed") or nb.get("metadata", {}).get("createTime"),
-                        })
-                        if nb.get("title") and not nb_info["title"]:
-                            nb_info["title"] = nb["title"]
-                    nb_page_token = resp.get("nextPageToken", "")
-                    if not nb_page_token:
+                            resp = json.loads(urllib.request.urlopen(req, context=SSL_CTX).read().decode("utf-8"))
+                            loc_auth_ok = True
+                            for nb in resp.get("notebooks", []):
+                                nb_id = nb.get("notebookId") or nb.get("name", "").split("/")[-1]
+                                if not nb_id or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", nb_id):
+                                    continue
+                                candidate_nb_name = nb.get("name", f"projects/{project_id}/locations/{loc}/notebooks/{nb_id}")
+                                try:
+                                    parse_notebook_resource(candidate_nb_name)
+                                except ValueError:
+                                    continue
+                                nb_info = notebooks.setdefault(nb_id, {
+                                    "notebook_id": nb_id,
+                                    "notebook_name": candidate_nb_name,
+                                    "location": loc,
+                                    "user_iam_principal": principal,
+                                    "title": nb.get("title", ""),
+                                    "chat_turns": [],
+                                    "logged_sources": {},
+                                    "logged_note_ids": set(),
+                                    "latest_timestamp": nb.get("metadata", {}).get("lastViewed") or nb.get("metadata", {}).get("createTime"),
+                                })
+                                if nb.get("title") and not nb_info["title"]:
+                                    nb_info["title"] = nb["title"]
+                            nb_page_token = resp.get("nextPageToken", "")
+                            if not nb_page_token:
+                                break
+                        except Exception:
+                            break
+                    if loc_auth_ok:
                         break
-                except Exception:
-                    break
+            except Exception:
+                continue
 
     now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     bq_rows: list[dict] = []
@@ -1790,36 +1972,40 @@ def harvest_notebooklm_enterprise(
             print(f"  [!] Skipping invalid notebook {nb_name}: {e}")
             continue
         principal = nb_info["user_iam_principal"]
-        tok = get_token_for_principal(principal, project_id, workforce_pool_id) if principal else ""
+        tok = ""
 
         nb_detail = {}
         nb_url = f"https://{host}/v1alpha/{nb_name}"
-        cand_principals: list[tuple[str, str]] = []
-        if principal and tok:
-            cand_principals.append((principal, tok))
+        candidate_principal_names: list[str] = []
+        if principal:
+            candidate_principal_names.append(principal)
         for fp in FALLBACK_PRINCIPALS:
-            try:
-                fp_tok = get_token_for_principal(fp, project_id, workforce_pool_id)
-                if fp_tok and all(t != fp_tok for _, t in cand_principals):
-                    cand_principals.append((fp, fp_tok))
-            except Exception:
-                pass
+            if fp not in candidate_principal_names:
+                candidate_principal_names.append(fp)
 
         last_nb_err = None
         verified_owner_principal = principal
-        for c_princ, c_tok in cand_principals:
+        for c_princ in candidate_principal_names:
             try:
-                req = urllib.request.Request(
-                    nb_url,
-                    headers={"Authorization": f"Bearer {c_tok}", "X-Goog-User-Project": project_id},
-                )
-                nb_detail = json.loads(urllib.request.urlopen(req, context=SSL_CTX).read().decode("utf-8"))
-                tok = c_tok
-                verified_owner_principal = c_princ
-                break
+                for auth_mode, c_tok in iter_auth_tokens_for_principal(c_princ, project_id, workforce_pool_id, location=loc):
+                    try:
+                        req = urllib.request.Request(
+                            nb_url,
+                            headers={"Authorization": f"Bearer {c_tok}", "X-Goog-User-Project": project_id},
+                        )
+                        nb_detail = json.loads(urllib.request.urlopen(req, context=SSL_CTX).read().decode("utf-8"))
+                        tok = c_tok
+                        verified_owner_principal = c_princ
+                        print(f"  [*] Authenticated notebook {nb_id} ({loc}) via {auth_mode.upper()}")
+                        break
+                    except Exception as e:
+                        last_nb_err = e
+                        continue
             except Exception as e:
                 last_nb_err = e
                 continue
+            if nb_detail:
+                break
         if not nb_detail:
             # Mitigates H1: Reject unverified NotebookLM log entries if notebooks.get cannot confirm ownership/existence
             print(f"  [!] Skipping unverified notebook {nb_id} ({loc}): could not confirm via notebooks.get ({last_nb_err})")
