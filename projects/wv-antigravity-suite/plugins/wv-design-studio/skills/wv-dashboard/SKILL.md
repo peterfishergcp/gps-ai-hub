@@ -51,3 +51,6 @@ Instead, always complete these 2 serverless steps before replying:
 
 ## Step 4: Standing Preservation Rule
 Always read `dashboard.config.json` from disk immediately before making follow-up edits so visual layout changes saved by the user are preserved.
+
+## Step 5: Seamless Handoff to Live Internal Sharing (`/deploy-cloudrun`)
+If the user asks to **share the dashboard as a live link**, **put it online**, or **publish it for their team/agency**, hand off directly to `/deploy-cloudrun` (which reads the user's `Antigravity Templates` config from Google Drive, enforces internal-only SSO/IAP access, and publishes the dashboard with zero technical jargon).
