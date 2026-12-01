@@ -1,6 +1,6 @@
 ---
 name: deploy-cloudrun
-description: Builds, hardens, publishes, updates, and takes down internal web apps, websites, team trackers, forms, dashboards, APIs, and MCP services on Google Cloud Run directly from source (zero local Docker required) for non-technical business staff and engineers alike. Automatically reads IT deployment settings from Google Drive's "Antigravity Templates" folder, abstracts away cloud/database/IAM choices behind plain-English outcome questions, enforces internal-only SSO/IAP access, and handles clean teardown. Trigger on /deploy-cloudrun, "share this", "put this online", "publish this", "build a website", "create a web app", "make a form for my team", "create a team tracker", "take this down", "unpublish this", "remove my website", "deploy to Cloud Run", "containerize this service", "create a Cloud Run deployment", or "tear down the Cloud Run service".
+description: Builds, hardens, publishes, updates, and takes down internal web apps, websites, team trackers, forms, dashboards, APIs, and MCP services on Google Cloud Run directly from source (zero local Docker required) for non-technical business staff and engineers alike. Reads IT deployment settings from Google Drive's "Antigravity Templates" folder, abstracts away cloud/database/IAM choices behind plain-English outcome questions, enforces internal-only SSO/IAP access, and handles clean teardown. Trigger ONLY when the user explicitly names the cloud or Cloud Run - /deploy-cloudrun, "deploy to Cloud Run", "deploy this to the cloud", "publish my website to the cloud", "publish this to Cloud Run", "create a Cloud Run deployment", "containerize this service", "take down my cloud website", "unpublish my cloud website", or "tear down the Cloud Run service". Don't use for generic "share this", "put this online", "build a website", "make a form", or "create a team tracker" requests that do not name the cloud or Cloud Run (keep those local in WV Preview or in Google Drive).
 ---
 
 # Business-Friendly Internal Web Publishing & Cloud Run Deployment (`/deploy-cloudrun`)
@@ -9,12 +9,15 @@ Turn dashboards, websites, forms, team trackers, APIs, and MCP services into **l
 
 > **Core UX Principle — Plain English Throughout:**
 > Hide `gcloud` commands, Project IDs, regions, service accounts, container builds, IAM bindings, and database terminology from the user unless they explicitly ask for technical details or specify overrides.
+>
+> **Activation Scope — Explicit Cloud Requests Only:**
+> Run this skill only when the user explicitly asks to deploy to Cloud Run or publish to the cloud (or invokes `/deploy-cloudrun`). For generic requests such as `"share this"`, `"put this online"`, `"build a website"`, or `"make a tracker for my team"` that do not name the cloud, **stay local**: keep the deliverable as a rendered preview in **WV Preview** or share the file through Google Drive (via the built-in Google Drive connector), and mention once, in one sentence, that a live internal link is available by saying `"publish my website to the cloud"`. Never start a Cloud Run deployment from a generic share request.
 
 ---
 
 ## Step 1: Plain-English Outcome Intake (Ask at Most 2 Questions—Only If Unclear)
 
-If the user is starting from scratch (e.g., `"I want to build a website"`, `"make a tracker for my team"`) or publishing an existing local deliverable (e.g., `"share this"`, `"put this online"`), ask **only** the questions below that are not already answered in their request:
+Once the user has explicitly asked to publish to the cloud (e.g., `"deploy this to Cloud Run"`, `"publish my website to the cloud"`)—whether they are starting from scratch or publishing an existing local deliverable—ask **only** the questions below that are not already answered in their request:
 
 1. **Who inside the organization should have access?**
    - Default to everyone in the agency/domain configured in `Antigravity Templates`, or specific internal colleagues/groups if they name them.
@@ -29,7 +32,7 @@ If the user is starting from scratch (e.g., `"I want to build a website"`, `"mak
 Resolve all technical choices silently—**never voluntarily present cloud, IAM, or database choices to the user**:
 
 1. **Read IT Deployment Config from Google Drive (`Antigravity Templates`):**
-   - Check the user's **`Antigravity Templates`** folder in Google Drive (via `gdrive`) for a deployment configuration document (matching the bundled template at `./references/cloud_run_deployment_template.md`) containing:
+   - Check the user's **`Antigravity Templates`** folder in Google Drive (via the built-in Google Drive connector) for a deployment configuration document (matching the bundled template at `./references/cloud_run_deployment_template.md`) containing:
      - `Project ID` (`${PROJECT_ID}`)
      - `Region` (`${REGION}`, default `us-east4` Northern Virginia for West Virginia proximity)
      - `Access Mode` (enforce `iap` for internal web apps)
@@ -48,6 +51,7 @@ Resolve all technical choices silently—**never voluntarily present cloud, IAM,
    - **Read-heavy analytics, large datasets, or existing agency reporting tables:** **BigQuery** (parameterized read-only SQL with `maximumBytesBilled` cost caps).
 4. **First-Time User Friction Handling (Plain English Only):**
    - **Missing `Antigravity Templates` config doc:** Tell the user in plain English that their publishing setup document wasn't found in their `Antigravity Templates` Google Drive folder, and offer to create a blank copy from `./references/cloud_run_deployment_template.md` (or ask them to add the filled-out template shared by IT).
+   - **`gcloud` not installed:** Tell the user in one plain-English sentence that publishing to the cloud needs Google's command-line tool (Google Cloud CLI), and with their OK install it from Google's official installer only (`https://cloud.google.com/sdk/docs/install`—never a third-party mirror or package). If the install is blocked by device policy or needs admin rights the user does not have, stop, keep the deliverable local (WV Preview or Google Drive), and tell them to ask IT to install the Google Cloud CLI—never work around the restriction.
    - **Not signed in to `gcloud`:** Give a simple 1-step instruction to sign in with their work account (`gcloud auth login`), then tell you to continue.
    - **`UREQ_TOS_NOT_ACCEPTED` error:** Tell the user to open `https://console.cloud.google.com/` once, sign in with their work account to accept the one-time terms of service, and let you know when done.
 
@@ -132,11 +136,11 @@ Once verified live (`HTTP/2 302` with `x-goog-iap-generated-response: true`), re
 
 - **Live Link:** clickable `https://...` URL
 - **Who Can Access It:** plain-English description (e.g., *"Anyone at `@agency.gov` after signing in with their work account"*)
-- **What's Next:** remind them they can ask anytime to make updates and republish, or say **"take this down"** to remove it cleanly.
+- **What's Next:** remind them they can ask anytime to make updates and republish, or say **"take down my cloud website"** to remove it cleanly.
 
 ---
 
-## Step 6: Clean Teardown Procedure (`"take this down"`, `"unpublish"`, `"remove my website"`)
+## Step 6: Clean Teardown Procedure (`"take down my cloud website"`, `"unpublish my cloud website"`, `"tear down the Cloud Run service"`)
 
 When asked to unpublish or tear down a site/app, confirm in **one plain-English sentence**, then remove the Cloud Run service and its Artifact Registry container package. **Only delete the runtime service account if it was created specifically for this service**—never delete an IT-managed shared runtime SA (such as `wvapp-runtime`):
 
@@ -168,3 +172,5 @@ For IT Admins onboarding a Cloud Identity security group (`${GROUP_EMAIL}`) onto
 - **Core Deployer Group Roles:** `roles/run.admin`, `roles/cloudbuild.builds.editor`, `roles/artifactregistry.admin`, `roles/storage.admin`, `roles/iam.serviceAccountAdmin`, `roles/iam.serviceAccountUser`, `roles/iap.admin`, `roles/serviceusage.serviceUsageConsumer`, `roles/logging.viewer`
 - **Optional Data Platform Group Roles:** `roles/datastore.owner`, `roles/firebase.admin`, `roles/cloudsql.admin`, `roles/secretmanager.admin`, `roles/bigquery.dataOwner`, `roles/bigquery.jobUser`
 - **Shared Runtime SA (`wvapp-runtime`) Roles:** `roles/datastore.user`, `roles/cloudsql.client`, `roles/cloudsql.instanceUser`, `roles/bigquery.jobUser`, `roles/bigquery.dataViewer`
+
+> **Scope Note for IT Admins:** Grant these roles in a **dedicated self-service publishing project**, not a shared production project. `roles/iam.serviceAccountAdmin` is only needed when `Create Service Account if Missing?: yes`—omit it when using the shared runtime SA, and prefer granting `roles/iam.serviceAccountUser` on the `wvapp-runtime` service account itself rather than project-wide. Every app that runs as `wvapp-runtime` shares one data identity, so keep data of different sensitivity in separate projects.
