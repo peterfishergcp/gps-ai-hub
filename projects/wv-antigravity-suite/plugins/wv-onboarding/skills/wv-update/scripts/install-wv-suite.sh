@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Fast (<2 second) Zero-Footprint installer & updater for the State of West Virginia Antigravity Suite (v2.3.6).
+# Fast (<2 second) Zero-Footprint installer & updater for the State of West Virginia Antigravity Suite (v2.3.7).
 # Stages strictly inside ~/.gemini/config/.install_stage_$$ — zero /tmp or /private/tmp writes,
 # zero home-directory clutter, zero local MCP subprocesses, and zero external runtime dependencies.
 # Verifies SHA-256 integrity of downloaded bundles (fail-closed) and removes deprecated legacy
 # plugins and credential directories (wv-connectors, wv-coordinator) on upgrade.
 set -euo pipefail
 
-SUITE_VERSION="2.3.6"
-REPO_REF="wv-v2.3.6"
+SUITE_VERSION="2.3.7"
+REPO_REF="wv-v2.3.7"
 ZIP_URL=""
 EXPECTED_SHA256=""
 TARGET_CONFIG_DIR="${HOME}/.gemini/config"
@@ -115,10 +115,16 @@ validate_and_extract_zip() {
   fi
 }
 
-if [[ -z "${ZIP_URL}" ]]; then
-  if [[ -z "${SUITE_ROOT}" ]] || [[ ! -d "${SUITE_ROOT}/plugins" && ! -f "${SUITE_ROOT}/dist/wv-antigravity-suite.zip" ]]; then
-    ZIP_URL="${DEFAULT_ZIP_URL}"
-  fi
+# Treat SUITE_ROOT as a local checkout only when it is a real suite folder. When this installer is staged one
+# level inside TARGET_CONFIG_DIR (e.g. ~/.gemini/config/.install_stage_dl/), SUITE_ROOT resolves to
+# ~/.gemini/config, whose plugins/ folder is the existing install and not a source to copy from.
+RESOLVED_TARGET_DIR="$(cd "${TARGET_CONFIG_DIR}" 2>/dev/null && pwd || printf '%s' "${TARGET_CONFIG_DIR}")"
+IS_LOCAL_CHECKOUT=0
+if [[ -n "${SUITE_ROOT}" && "${SUITE_ROOT}" != "${RESOLVED_TARGET_DIR}" && -f "${SUITE_ROOT}/version-manifest.json" && ( -d "${SUITE_ROOT}/plugins/wv-onboarding" || -f "${SUITE_ROOT}/dist/wv-antigravity-suite.zip" ) ]]; then
+  IS_LOCAL_CHECKOUT=1
+fi
+if [[ -z "${ZIP_URL}" && "${IS_LOCAL_CHECKOUT}" -eq 0 ]]; then
+  ZIP_URL="${DEFAULT_ZIP_URL}"
 fi
 
 SOURCE_PLUGINS_DIR=""
@@ -143,9 +149,9 @@ if [[ -n "${ZIP_URL}" ]]; then
     FIRST_SUB="$(find "${STAGE_DIR}/extracted" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
     SOURCE_PLUGINS_DIR="${FIRST_SUB}/plugins"
   fi
-elif [[ -n "${SUITE_ROOT}" && -d "${SUITE_ROOT}/plugins" ]]; then
+elif [[ "${IS_LOCAL_CHECKOUT}" -eq 1 && -d "${SUITE_ROOT}/plugins" ]]; then
   SOURCE_PLUGINS_DIR="${SUITE_ROOT}/plugins"
-elif [[ -n "${SUITE_ROOT}" && -f "${SUITE_ROOT}/dist/wv-antigravity-suite.zip" ]]; then
+elif [[ "${IS_LOCAL_CHECKOUT}" -eq 1 && -f "${SUITE_ROOT}/dist/wv-antigravity-suite.zip" ]]; then
   init_stage_dir
   if [[ -z "${EXPECTED_SHA256}" && -f "${SUITE_ROOT}/dist/wv-antigravity-suite.zip.sha256" ]]; then
     EXPECTED_SHA256="$(awk '{print $1}' "${SUITE_ROOT}/dist/wv-antigravity-suite.zip.sha256")"

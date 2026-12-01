@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Fast (<2 second) Zero-Footprint installer & updater for the State of West Virginia Antigravity Suite (v2.3.6).
+  Fast (<2 second) Zero-Footprint installer & updater for the State of West Virginia Antigravity Suite (v2.3.7).
 .DESCRIPTION
   Adheres strictly to WV corporate laptop standards (Windows 11 / PowerShell 5.1, zero admin rights,
   zero standalone Node/Python/Git/Docker required, zero files created outside $HOME\.gemini\config\,
@@ -16,7 +16,7 @@ param(
   [string]$ZipUrl = "",
 
   [Parameter(Mandatory = $false)]
-  [string]$Ref = "wv-v2.3.6",
+  [string]$Ref = "wv-v2.3.7",
 
   [Parameter(Mandatory = $false)]
   [string]$ExpectedSha256 = "",
@@ -35,7 +35,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$SuiteVersion = "2.3.6"
+$SuiteVersion = "2.3.7"
 if ($Ref -notmatch '^[A-Za-z0-9._/-]+$' -or $Ref.Contains('..')) {
   throw "Refusing invalid -Ref value: $Ref"
 }
@@ -91,12 +91,24 @@ if (-not [string]::IsNullOrWhiteSpace($MyInvocation.MyCommand.Path)) {
   $SuiteRoot = Split-Path -Parent $ScriptRoot
 }
 
-if ([string]::IsNullOrWhiteSpace($ZipUrl)) {
-  $HasLocalPlugins = (-not [string]::IsNullOrWhiteSpace($SuiteRoot)) -and (Test-Path (Join-Path $SuiteRoot "plugins"))
-  $HasLocalZip = (-not [string]::IsNullOrWhiteSpace($SuiteRoot)) -and (Test-Path (Join-Path $SuiteRoot "dist\wv-antigravity-suite.zip"))
-  if ((-not $HasLocalPlugins) -and (-not $HasLocalZip)) {
-    $ZipUrl = $DefaultZipUrl
+# Treat $SuiteRoot as a local checkout only when it is a real suite folder. When this installer is staged one
+# level inside $TargetConfigDir (e.g. .gemini\config\.install_stage_dl\), $SuiteRoot resolves to .gemini\config,
+# whose plugins\ folder is the existing install and not a source to copy from.
+$IsLocalCheckout = $false
+if (-not [string]::IsNullOrWhiteSpace($SuiteRoot)) {
+  $NormSuite = [System.IO.Path]::GetFullPath($SuiteRoot).TrimEnd('\', '/')
+  $NormTarget = [System.IO.Path]::GetFullPath($TargetConfigDir).TrimEnd('\', '/')
+  $SameAsTarget = [string]::Equals($NormSuite, $NormTarget, [System.StringComparison]::OrdinalIgnoreCase)
+  $HasManifest = Test-Path (Join-Path $SuiteRoot "version-manifest.json")
+  $HasLocalPlugins = Test-Path (Join-Path $SuiteRoot "plugins\wv-onboarding")
+  $HasLocalZip = Test-Path (Join-Path $SuiteRoot "dist\wv-antigravity-suite.zip")
+  if ((-not $SameAsTarget) -and $HasManifest -and ($HasLocalPlugins -or $HasLocalZip)) {
+    $IsLocalCheckout = $true
   }
+}
+
+if ([string]::IsNullOrWhiteSpace($ZipUrl) -and (-not $IsLocalCheckout)) {
+  $ZipUrl = $DefaultZipUrl
 }
 
 $StageDir = $null
@@ -130,9 +142,9 @@ try {
         $SourcePluginsDir = Join-Path $sub.FullName "plugins"
       }
     }
-  } elseif ((-not [string]::IsNullOrWhiteSpace($SuiteRoot)) -and (Test-Path (Join-Path $SuiteRoot "plugins"))) {
+  } elseif ($IsLocalCheckout -and (Test-Path (Join-Path $SuiteRoot "plugins"))) {
     $SourcePluginsDir = Join-Path $SuiteRoot "plugins"
-  } elseif ((-not [string]::IsNullOrWhiteSpace($SuiteRoot)) -and (Test-Path (Join-Path $SuiteRoot "dist\wv-antigravity-suite.zip"))) {
+  } elseif ($IsLocalCheckout -and (Test-Path (Join-Path $SuiteRoot "dist\wv-antigravity-suite.zip"))) {
     $StageDir = Join-Path $TargetConfigDir (".install_stage_" + [System.Guid]::NewGuid().ToString("N"))
     $ExtractDir = Join-Path $StageDir "extracted"
     New-Item -ItemType Directory -Force -Path $ExtractDir | Out-Null
