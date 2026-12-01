@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast (<2 second) Zero-Footprint installer & updater for the Public Sector Antigravity Suite (v2.0.4).
+# Fast (<2 second) Zero-Footprint installer & updater for the Public Sector Antigravity Suite (v2.0.6).
 # Stages strictly inside ~/.gemini/config/.install_stage_$$ — zero /tmp or /private/tmp writes,
 # zero home-directory clutter, zero local MCP subprocesses, and zero external runtime dependencies.
 # Verifies SHA-256 integrity of downloaded bundles (fail-closed) and removes deprecated pre-v2.0.0
@@ -7,8 +7,8 @@
 
 set -euo pipefail
 
-SUITE_VERSION="2.0.4"
-REPO_REF="agy-v2.0.4"
+SUITE_VERSION="2.0.6"
+REPO_REF="agy-v2.0.6"
 ZIP_URL=""
 EXPECTED_SHA256=""
 GIT_REPO_URL=""
@@ -147,11 +147,16 @@ validate_and_extract_zip() {
   fi
 }
 
-# Default to pinned HTTPS pre-built ZIP (verified fail-closed via .zip.sha256) when run outside a local checkout
-if [[ -z "${ZIP_URL}" && -z "${GIT_REPO_URL}" ]]; then
-  if [[ -z "${SUITE_ROOT}" ]] || [[ ! -d "${SUITE_ROOT}/plugins" && ! -f "${SUITE_ROOT}/dist/generic-agy-plugin.zip" ]]; then
-    ZIP_URL="${DEFAULT_ZIP_URL}"
-  fi
+# Default to pinned HTTPS pre-built ZIP (verified fail-closed via .zip.sha256) when run outside a real local checkout.
+# Guard against staging one level inside TARGET_CONFIG_DIR (e.g. ~/.gemini/config/.install_stage_dl/), where
+# SUITE_ROOT would otherwise resolve to ~/.gemini/config and falsely match the already-installed plugins/ folder.
+RESOLVED_TARGET_DIR="$(cd "${TARGET_CONFIG_DIR}" 2>/dev/null && pwd || printf '%s' "${TARGET_CONFIG_DIR}")"
+IS_LOCAL_CHECKOUT=0
+if [[ -n "${SUITE_ROOT}" && "${SUITE_ROOT}" != "${RESOLVED_TARGET_DIR}" && -f "${SUITE_ROOT}/version-manifest.json" && ( -d "${SUITE_ROOT}/plugins/agy-onboarding" || -f "${SUITE_ROOT}/dist/generic-agy-plugin.zip" ) ]]; then
+  IS_LOCAL_CHECKOUT=1
+fi
+if [[ -z "${ZIP_URL}" && -z "${GIT_REPO_URL}" && "${IS_LOCAL_CHECKOUT}" -eq 0 ]]; then
+  ZIP_URL="${DEFAULT_ZIP_URL}"
 fi
 
 SOURCE_SUITE_DIR=""
@@ -190,9 +195,9 @@ elif [[ -n "${GIT_REPO_URL}" ]]; then
   git clone --depth 1 --filter=blob:none --sparse "${GIT_REPO_URL}" "${REPO_DIR}" >/dev/null
   git -C "${REPO_DIR}" sparse-checkout set projects/generic-agy-plugin >/dev/null
   SOURCE_SUITE_DIR="${REPO_DIR}/projects/generic-agy-plugin"
-elif [[ -n "${SUITE_ROOT}" && -d "${SUITE_ROOT}/plugins" ]]; then
+elif [[ "${IS_LOCAL_CHECKOUT}" -eq 1 && -d "${SUITE_ROOT}/plugins" ]]; then
   SOURCE_SUITE_DIR="${SUITE_ROOT}"
-elif [[ -n "${SUITE_ROOT}" && -f "${SUITE_ROOT}/dist/generic-agy-plugin.zip" ]]; then
+elif [[ "${IS_LOCAL_CHECKOUT}" -eq 1 && -f "${SUITE_ROOT}/dist/generic-agy-plugin.zip" ]]; then
   init_stage_dir
   EXTRACT_DIR="${STAGE_DIR}/extracted"
   mkdir -p -m 700 "${EXTRACT_DIR}"
