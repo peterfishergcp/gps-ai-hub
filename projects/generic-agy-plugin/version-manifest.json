@@ -1,18 +1,18 @@
 {
-  "suiteVersion": "2.0.6",
-  "updatedAt": "2026-12-01T20:22:00Z",
+  "suiteVersion": "2.0.7",
+  "updatedAt": "2026-12-02T03:32:00Z",
   "skillCount": 38,
   "skillManifest": {
     "agy-dashboard": {
       "plugin": "agy-design-studio",
       "skill": "agy-dashboard",
-      "treeSha256": "8810bdc293a3ce24",
+      "treeSha256": "889617e3c91b8e8f",
       "files": {
         "SKILL.md": "7b0269d20813b6f8310ab7c07ae88148f5fcfb495522c0ed711eb5ff68ba4f49",
-        "assets/runtime/app.js": "2a269ce48e5437d3d8bf01c60fb5a78a9bc8ecec8059e7172fe8e0ed161d821b",
+        "assets/runtime/app.js": "a28138dd90de6ecf75a7f4667b7151d82492c34c2322ea31af7ee7dfb253cf0b",
         "assets/runtime/index.html": "b6e947c8e4e774bc1bc27353e4f2ceb9013487bc06a7951b05d7b4eff2f69d15",
         "assets/runtime/server.mjs": "c58dead4ef8051a66a7d718e8cbc44d5925a651adb99f7bcbd5d470118b21895",
-        "assets/runtime/styles.css": "8e222c8af794c3aff874ad7fed9320d02861a98faac0554d520e4a47ea41fcf2",
+        "assets/runtime/styles.css": "1ad80389fc85b652a884e13a8a7d161177fbfc3a41d7745a853405329d7d4390",
         "assets/templates/civic-readiness-command-center.json": "9616d2a99565c13ca2c3c67a4ea22e27d1afaf457406d9ece3d50833e0b7be33",
         "assets/templates/executive-kpi.json": "371644fb9f63f899d62f5a6500ae900ebc6e0d1d55b57d8bae4db92382b289cc",
         "assets/templates/public-incident-triage.json": "ad604c1305f6016e19b95ef6b699a6155d0f45800732b8373fa39a3710aa198f",
@@ -93,12 +93,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "90c7d86ccdf4b210",
+      "treeSha256": "a0a40c218b768184",
       "files": {
-        "SKILL.md": "56c857dd128362bf6d7d22b3172a5f3fca19bfcccac907963a0ae57946b6acdd",
+        "SKILL.md": "750828cba0918d7524023b9c4f1c17e9c49a0ef5810235a268cf1efa98fda721",
         "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
-        "scripts/install-agy-suite.ps1": "22d1202e534d835919999a75da0dd6522524999578bf2ba911e8e6e709b008db",
-        "scripts/install-agy-suite.sh": "d1d7b3be9e4d7dddd69d294867e55ee10c665a2aa263d8f18f10d76ef2471eb8"
+        "scripts/install-agy-suite.ps1": "ffa82c7c7d040b2fad876ce772b39c1cd4dedf616ed757bdc6182145b0b8aa6d",
+        "scripts/install-agy-suite.sh": "bf92b1c72cc6ea6a8fceff6f7aced1b0538d510ae6a7dd5b2b781717ee41754a"
       }
     },
     "daily-brief": {
@@ -350,9 +350,9 @@
       "plugin": "agy-design-studio",
       "sidecar": "agy-design-preview",
       "files": {
-        "app.js": "28a07ea690ea63437184ae6b4841d276a08f4063462f4c5e3fcaaf32035b3062",
+        "app.js": "515c42361cd4aa63c02473308760ef639e2f3bd07ae941f2d74137f1bf91f50a",
         "index.html": "32d93a33209741de8e25099f793728b705f6d1576bdadd28a0cfbc09648d35b2",
-        "main.mjs": "ea3ae01db523af3b39daea899e4b41400e69d12141bdbb977e41ed61adc17fdd",
+        "main.mjs": "79ed4e4b9ea61f4f26d9767e4cf026abe743e4d30b4b6580dec5b7254ff3016d",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "c1491f66243361d6bc89d9c6d7ed094db41ab13b5b256e396f40683bbb02006f",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
@@ -372,7 +372,7 @@
         "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
         "sidecar.json": "bdff356fa26cfc5d9f4d9fa3edb831d67e64403f7087886703c12432d15b7238",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "8d81b43c38c4349a20207289204c2a47b98fe25cb4a39e100943e1bac696bee0",
+        "styles.css": "1d9037545fa5899447b85a34264ed1f72d84b03f902b8b913c6fd9cfa3150c91",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
         "vertex_live_bridge.mjs": "c84ef609d410cd5cb14b36aa09f3250f013583395bfcd02f09f45d4591da16c8",
@@ -398,7 +398,7 @@
         "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
         "sidecar.json": "b7b2ae2acaa7cd2cdea56dc5373dd36965fbbe5312b00b04e5d55e741a9a7bf5",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "6e296c9d4871aeb8bead7459c8a344f93cb9c181a9c66f1824e94ad33a0b9edf",
+        "styles.css": "f3ad32484a6a6fa345adf6ad9d500539d2992d03b5fbc2fb22582069043956f1",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
         "tokeneconomics_and_updates_ui.js": "113e5e0165a524c447571f53ee08d838841e8997ca3d6399c05ef73988ae6a9e",

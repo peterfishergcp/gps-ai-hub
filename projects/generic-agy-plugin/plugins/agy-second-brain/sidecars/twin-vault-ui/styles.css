@@ -1252,6 +1252,20 @@ th {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Keep the action pill inside narrow cards: it drops under the badge and may wrap its label. */
+.ai-topic-top .ai-sky-pill {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.ai-topic-card {
+  min-width: 0;
 }
 
 .ai-topic-icon {
