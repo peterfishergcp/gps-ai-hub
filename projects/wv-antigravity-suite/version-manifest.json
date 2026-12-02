@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.3.6",
-  "updatedAt": "2026-11-28T22:10:00Z",
+  "suiteVersion": "2.3.7",
+  "updatedAt": "2026-12-01T23:56:00Z",
   "skillCount": 38,
   "skillManifest": {
     "automations": {
@@ -40,9 +40,9 @@
     "wv-dashboard": {
       "plugin": "wv-design-studio",
       "skill": "wv-dashboard",
-      "treeSha256": "93c7a80891c61096",
+      "treeSha256": "74a4acc7446f045f",
       "files": {
-        "SKILL.md": "d5104313bacd67d40d47398d11ece765b2be286451ae0093fa2e9281bf9bd732",
+        "SKILL.md": "880eae0b21b580b8bc4e08dea6c7bd89951d121740b13b17c316377238606c84",
         "assets/runtime/app.js": "62042925753a3c5fa603284a14ed5024b76138ef2522c8cb53bde2f775f4c7e4",
         "assets/runtime/index.html": "e3c981daf7f131decb42ee40f4eefad2d808c66293749cff5ea4cb6435b5a9c2",
         "assets/runtime/server.mjs": "c58dead4ef8051a66a7d718e8cbc44d5925a651adb99f7bcbd5d470118b21895",
@@ -67,9 +67,10 @@
     "deploy-cloudrun": {
       "plugin": "wv-engineering-cloud",
       "skill": "deploy-cloudrun",
-      "treeSha256": "1a5da34233d02843",
+      "treeSha256": "6585fcd6897d3e53",
       "files": {
-        "SKILL.md": "c8e9be467c04f666c7df4d775548974a7f936579608176b6757872dfd32a63ba"
+        "SKILL.md": "eeee0ac7079694d201e7f7f96a750129d505066a86806b6096dd219c2e4605aa",
+        "references/cloud_run_deployment_template.md": "25b564f94410712c7c4edfc6462f49d6ceb09816d583671d0e7dc57bcaeef08f"
       }
     },
     "find-cloud-skill": {
@@ -155,12 +156,12 @@
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "0b82fcd2d0201b71",
+      "treeSha256": "ff190d2d2521349b",
       "files": {
-        "SKILL.md": "f7cb81b8158245bd0b557acec2b05c91c7568d453a5c41a876f6d0ddd7fc84c8",
+        "SKILL.md": "4c3d68c4c2d56e604ef38a29bf52bd491e924bdf114e4ce7d2cfc3a60dcd6e53",
         "scripts/incremental-sync.mjs": "6201de27484e8e682a6ea90695d9d161630ae3a86dc3be11e3c5eaa02ae6a95e",
-        "scripts/install-wv-suite.ps1": "5ad77465285e16dd62340b4b7808886ba5b6760070ac4bce87a161843ff5072e",
-        "scripts/install-wv-suite.sh": "f56501bcc5f37dff38c040f2865c004caa002383cfc619962a110ccfce78e85f"
+        "scripts/install-wv-suite.ps1": "8be90aa200bc1472206011d2dd1cc4934de2e25c319debaaf32f8cdb629d6b73",
+        "scripts/install-wv-suite.sh": "c876fa5e7581a322f2b58c8d24723d6de080442e2fe798ca5ffbcacc15b63b84"
       }
     },
     "deep-research": {
@@ -365,16 +366,17 @@
       "plugin": "wv-onboarding",
       "sidecar": "wv-skill-manager",
       "files": {
-        "app.js": "3650a25b66d9edbc66ba13c2ac26ed11f3bf1984536a7d8eca0c7ab7b984a7e6",
+        "app.js": "d25f03992ee38055af3b17e27f2a1a84ed6de44fb74fb8ac61e863b2f1337eb6",
         "index.html": "546f304ecd0fc2b28e781f0c943c9d1cce953cf18949c241893199744dbb3935",
-        "main.mjs": "f7d50a0df3931d126a023fce46e0e6408581cb9c9a9c41eacc523ae27acbc86c",
+        "main.mjs": "d9a124caeeae823a50a3a39a56beb8f857ccac80f6e5aa0fb4fd60dafb57bffb",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "b763a3924d4b6beba423110e30e4d4697ad45bdca9ca168440f5af2d981d43f3",
         "sidecar.json": "d82ba5bc1d2b2a90c7aad31845d9305048be9ee9ff9ae4f6bc6a2d9c850b4f5c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "6e296c9d4871aeb8bead7459c8a344f93cb9c181a9c66f1824e94ad33a0b9edf",
+        "styles.css": "a644013dc1b5ddbd6e28de980d12079bf18d82bc45662f2791180ff407a953b1",
         "token_meter.mjs": "2501074e7715e7b2c9d52fa481eb7435a6eb594e5121facd5814eca681ef478b",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
+        "vertex_live_bridge.mjs": "c84ef609d410cd5cb14b36aa09f3250f013583395bfcd02f09f45d4591da16c8",
         "assets/clawy_mascot.png": "5e7c18d4a1fa045d580d2366e713dcf099f3c15963c33fb3ab98490d2f448b63",
         "assets/emoji/1f30a.png": "2208a96a3aff677dbd44c036ee9eca6b5722476896e04bb26ce0ae25577382a9",
         "assets/emoji/1f36a.png": "805abcbda345abaad5fbb8ef825a7dcc3cf6a0d0431a76a166a825225e939214",
