@@ -1675,6 +1675,19 @@
       actions.push(
         el('button', {
           type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          text: 'Connect Google Cloud',
+          title: 'Open the step-by-step Google Cloud sign-in guide in chat',
+          onClick: () =>
+            dispatchPrompt(
+              '/connect-google-cloud Check if I am signed in to Google Cloud and walk me through signing in step by step so I can use Clawy Live voice, Cloud Run, and BigQuery.',
+              'Connect Google Cloud'
+            ),
+        })
+      );
+      actions.push(
+        el('button', {
+          type: 'button',
           className: 'btn btn-ghost btn-sm',
           text: 'Dismiss',
           onClick: () => {

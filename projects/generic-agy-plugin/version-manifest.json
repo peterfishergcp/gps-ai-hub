@@ -1,7 +1,7 @@
 {
-  "suiteVersion": "2.0.7",
-  "updatedAt": "2026-12-02T03:32:00Z",
-  "skillCount": 38,
+  "suiteVersion": "2.0.8",
+  "updatedAt": "2026-12-02T15:20:00Z",
+  "skillCount": 39,
   "skillManifest": {
     "agy-dashboard": {
       "plugin": "agy-design-studio",
@@ -51,17 +51,25 @@
     "bigquery-architect": {
       "plugin": "agy-engineering-cloud",
       "skill": "bigquery-architect",
-      "treeSha256": "baf1df2bd97e86f0",
+      "treeSha256": "a714d676c0c8537b",
       "files": {
-        "SKILL.md": "3ac17dcadcbb31f822b05dc3ce05301be74e9ec15c540ff000e011d16f1f7223"
+        "SKILL.md": "52213b24e28a95a454811892c2f3705b8ed199e5094e2be4371d279931c47724"
+      }
+    },
+    "connect-google-cloud": {
+      "plugin": "agy-engineering-cloud",
+      "skill": "connect-google-cloud",
+      "treeSha256": "7a4f9fcb2fc136e6",
+      "files": {
+        "SKILL.md": "18d05c995a95f9d6499958cb057515eea4e60e5c254d8f2422508c5c9d1534a6"
       }
     },
     "deploy-cloudrun": {
       "plugin": "agy-engineering-cloud",
       "skill": "deploy-cloudrun",
-      "treeSha256": "76988496c767c179",
+      "treeSha256": "7beaa8c623d12f78",
       "files": {
-        "SKILL.md": "69b46b194d8b419430140277ec922a14ceca15eee6babc5d1db3748617912b2d"
+        "SKILL.md": "72d778f72992dc7c89bc098d75c316f2ab6ab613d8d93cf4580e7e596419b985"
       }
     },
     "find-cloud-skill": {
@@ -93,12 +101,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "a0a40c218b768184",
+      "treeSha256": "5000c6410b448d20",
       "files": {
-        "SKILL.md": "750828cba0918d7524023b9c4f1c17e9c49a0ef5810235a268cf1efa98fda721",
+        "SKILL.md": "c703c5cfa297cda66d64ddf6512e42aa4d51b0790c2f46364882b43bb6ffcfde",
         "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
-        "scripts/install-agy-suite.ps1": "ffa82c7c7d040b2fad876ce772b39c1cd4dedf616ed757bdc6182145b0b8aa6d",
-        "scripts/install-agy-suite.sh": "bf92b1c72cc6ea6a8fceff6f7aced1b0538d510ae6a7dd5b2b781717ee41754a"
+        "scripts/install-agy-suite.ps1": "afce02df18506875563a7b2f7fe6751e8bab0d945f5b516334425001ee0492bc",
+        "scripts/install-agy-suite.sh": "7d4081cd2cc75074d1dc6cc1bc77f42522a5a1f9787ad63f05017042ea62d10d"
       }
     },
     "daily-brief": {
@@ -365,11 +373,11 @@
       "plugin": "agy-onboarding",
       "sidecar": "agy-skill-manager",
       "files": {
-        "app.js": "7893c5cbb53cf7a4f323a8a09761bf12b385c7936724ee360ad2dd312056609b",
+        "app.js": "28b708b0c4a22f523672989675f814aa845f57febcfc78aa9c390c04538d1cbf",
         "index.html": "75a2dcb5f9a5c1d2a31e8f563a4e19177004a349bc4c71aa1aad5f29b6298659",
         "main.mjs": "2015777a3ab5a49b9404d1f993eacd6c4ce4c623558a1da7e4ccbf9d12f749b6",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
+        "seed_prompts_catalog.mjs": "e503bd0af6dfd1f0657e920d6c18200778c2127a272d7e095ad27d38edca9082",
         "sidecar.json": "bdff356fa26cfc5d9f4d9fa3edb831d67e64403f7087886703c12432d15b7238",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "1d9037545fa5899447b85a34264ed1f72d84b03f902b8b913c6fd9cfa3150c91",
@@ -395,7 +403,7 @@
         "index.html": "656c27610258dcf24aacf3b1524c60244e166ece033dff4c3e1d2280041f7191",
         "main.mjs": "b68b920edb16195e034c36143cda7fe840f4ad92d144b4896bf41a6741def451",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "285a8aac8394bfee086bc15cc0e36a6d8c3ace7d699b7cfefec66259d490fe3a",
+        "seed_prompts_catalog.mjs": "e503bd0af6dfd1f0657e920d6c18200778c2127a272d7e095ad27d38edca9082",
         "sidecar.json": "b7b2ae2acaa7cd2cdea56dc5373dd36965fbbe5312b00b04e5d55e741a9a7bf5",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "f3ad32484a6a6fa345adf6ad9d500539d2992d03b5fbc2fb22582069043956f1",

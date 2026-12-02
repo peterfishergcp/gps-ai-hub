@@ -21,7 +21,7 @@ Deploy services to **Google Cloud Run** cleanly from corporate laptops where **l
    - Default internal agency tools and APIs to **IAM-authenticated (`--no-allow-unauthenticated`)** or **Identity-Aware Proxy (IAP)** integrated with your organization's Entra-synced Google Identity groups. Only pass `--allow-unauthenticated` when deploying an intentionally public citizen web portal after security sign-off.
 
 ## Canonical Deployment Command Template
-Always confirm target `PROJECT_ID`, `REGION` (default `us-east4` Northern Virginia for Public Sector proximity!), and auth mode with the user before running:
+If `gcloud` is missing or not signed in, follow **`/connect-google-cloud`** first to guide the user through the browser sign-in in plain English (with an OS-specific terminal cheat sheet if needed). Always confirm target `PROJECT_ID`, `REGION` (default `us-east4` Northern Virginia for Public Sector proximity!), and auth mode with the user before running:
 
 ```bash
 gcloud run deploy SERVICE_NAME \

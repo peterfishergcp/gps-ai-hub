@@ -21,3 +21,6 @@ Help Public Sector data engineers and analysts design, migrate, and optimize **G
    - `OUTER APPLY` / correlated subqueries -> `LEFT JOIN UNNEST(...)` or `QUALIFY ROW_NUMBER() OVER (...) = 1` (use `QUALIFY` cleanly instead of nested CTEs for deduplication!).
 4. **Parameterized Queries & Row-Level / Policy Tag Hygiene:**
    - Always write `@parameter` placeholders (`@county_name`, `@fiscal_year`)—never string interpolation. Recommend Dataplex / BigQuery **Policy Tags** and `SESSION_USER()` row-level access policies (backed by Entra-synced Google Identity groups!) when tables contain PII, HIPAA, or CJIS attributes.
+
+## Sign-In Prerequisite
+If a live dry-run or BigQuery command fails because `gcloud` is missing or the user's session has expired, follow **`/connect-google-cloud`** to walk them through signing in with their work account in plain English.
