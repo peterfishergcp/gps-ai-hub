@@ -1,7 +1,7 @@
 {
   "suiteVersion": "2.0.8",
   "updatedAt": "2026-12-02T15:20:00Z",
-  "skillCount": 38,
+  "skillCount": 39,
   "skillManifest": {
     "agy-dashboard": {
       "plugin": "agy-design-studio",
