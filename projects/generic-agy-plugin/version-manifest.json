@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.0.9",
-  "updatedAt": "2026-12-02T16:01:00Z",
+  "suiteVersion": "2.0.10",
+  "updatedAt": "2026-12-02T17:26:00Z",
   "skillCount": 39,
   "skillManifest": {
     "agy-dashboard": {
@@ -59,9 +59,9 @@
     "connect-google-cloud": {
       "plugin": "agy-engineering-cloud",
       "skill": "connect-google-cloud",
-      "treeSha256": "e3862dff007ac2f0",
+      "treeSha256": "97dd6a91de955d80",
       "files": {
-        "SKILL.md": "a102562b77acc2b587f40bab89aa3306e860a675f91bfc850c7cbdefc37f4416"
+        "SKILL.md": "13dfd6607bb77ef197c7ac712f66ccdc85f31c1d9fd8c20ebb6e868db645334a"
       }
     },
     "deploy-cloudrun": {
@@ -101,12 +101,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "024f3f082fbe94e4",
+      "treeSha256": "4342a791c8164ca2",
       "files": {
-        "SKILL.md": "a5fa18a3da16bbc9aaa043134fc81026637755428f4d29905425227bb20eed44",
+        "SKILL.md": "efc8109ef7c461fc34968de1af057e269532395849c9e70812f40765a67429a2",
         "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
-        "scripts/install-agy-suite.ps1": "536a23622e78d34a55bc1eaafcd80d6d81a9883bcdd3cc53c90bcadad59b63d6",
-        "scripts/install-agy-suite.sh": "24085253d0c949ad2eaf592b2a489c26f99cdcb3356c77ee49f84e8ea666b859"
+        "scripts/install-agy-suite.ps1": "0b95a2cf7aacdf8258327f0f67d5294699b6f88ae60ed0e47ca038f5a2932401",
+        "scripts/install-agy-suite.sh": "1ed75d82d7862dc29307bcadce57eb49ccbfe3176513a097f534b68eadeba42a"
       }
     },
     "daily-brief": {
