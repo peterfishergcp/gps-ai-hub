@@ -368,6 +368,13 @@ export const CURATED_SKILL_SEEDS = {
     seedPrompt:
       '/modernize-refactor Generate a Stage 1 6-section modernization blueprint for migrating a legacy monolithic forms service to a stateless, least-privilege Cloud Run API with A/B parity tests.',
   },
+  'connect-google-cloud': {
+    title: 'Connect Google Cloud (Guided Sign-In)',
+    subtitle: 'Plain-English browser login for Cloud Run, BigQuery & Clawy Live',
+    badge: 'Cloud Sign-In',
+    seedPrompt:
+      '/connect-google-cloud Check if I am signed in to Google Cloud and walk me through signing in step by step so I can use Cloud Run, BigQuery, and Clawy Live voice.',
+  },
   'deploy-cloudrun': {
     title: 'Zero-Docker Cloud Run Source Deployment',
     subtitle: 'Remote Cloud Build deploy with dedicated SA, IAP & Secret Manager',

@@ -38,13 +38,13 @@ Run the bundled `incremental-sync.mjs` script using Antigravity's built-in Node 
 
 ## Step 2: Optional Full Suite Re-Install (Only When a New Sidecar or MCP Binary Is Added)
 
-If a major suite upgrade adds a brand-new plugin or UI sidecar (such as `WV Preview`), download the pinned release installer (`wv-v2.3.9`), inspect it if desired, and execute it (verifies `wv-antigravity-suite.zip.sha256` fail-closed before extracting; zero `/tmp` writes):
+If a major suite upgrade adds a brand-new plugin or UI sidecar (such as `WV Preview`), download the pinned release installer (`wv-v2.3.10`), inspect it if desired, and execute it (verifies `wv-antigravity-suite.zip.sha256` fail-closed before extracting; zero `/tmp` writes):
 ```powershell
-$Tag = "wv-v2.3.9"
+$Tag = "wv-v2.3.10"
 $s = Join-Path $env:USERPROFILE ".gemini\config\.install_stage_dl"
 New-Item -ItemType Directory -Force -Path $s | Out-Null
 Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile (Join-Path $s "install-wv-suite.ps1")
 powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $s "install-wv-suite.ps1") -Ref $Tag
 Remove-Item -Recurse -Force $s
 ```
-*(Or run the bundled copy directly: `bash ~/.gemini/config/plugins/wv-onboarding/skills/wv-update/scripts/install-wv-suite.sh --ref wv-v2.3.9` on macOS/Linux or `install-wv-suite.ps1 -Ref wv-v2.3.9` on Windows PowerShell. All downloads verify `.zip.sha256` fail-closed and stage strictly inside `~/.gemini/config/`.)*
+*(Or run the bundled copy directly: `bash ~/.gemini/config/plugins/wv-onboarding/skills/wv-update/scripts/install-wv-suite.sh --ref wv-v2.3.10` on macOS/Linux or `install-wv-suite.ps1 -Ref wv-v2.3.10` on Windows PowerShell. All downloads verify `.zip.sha256` fail-closed and stage strictly inside `~/.gemini/config/`.)*

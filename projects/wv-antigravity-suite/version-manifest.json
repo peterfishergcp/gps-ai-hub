@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.3.9",
-  "updatedAt": "2026-12-02T03:31:00Z",
+  "suiteVersion": "2.3.10",
+  "updatedAt": "2026-12-02T15:19:00Z",
   "skillCount": 38,
   "skillManifest": {
     "automations": {
@@ -59,17 +59,25 @@
     "bigquery-architect": {
       "plugin": "wv-engineering-cloud",
       "skill": "bigquery-architect",
-      "treeSha256": "e2e2c565608629b3",
+      "treeSha256": "3adc49ccbe4a9fb4",
       "files": {
-        "SKILL.md": "8c98266c8fa22fa55b453c93d8382fcb77436b9658824fe0c12a7ae1a7557219"
+        "SKILL.md": "2091f323d914a755e487bc4d469604c68eb86f5517fc9399228d2219553f3d0e"
+      }
+    },
+    "connect-google-cloud": {
+      "plugin": "wv-engineering-cloud",
+      "skill": "connect-google-cloud",
+      "treeSha256": "7af305540c302ec2",
+      "files": {
+        "SKILL.md": "dd2d741f1784a8d8a45c16a5e43ba2ed23ee148c745b7723bd0eb13b770445f6"
       }
     },
     "deploy-cloudrun": {
       "plugin": "wv-engineering-cloud",
       "skill": "deploy-cloudrun",
-      "treeSha256": "6585fcd6897d3e53",
+      "treeSha256": "b499bf94c6fc7e4f",
       "files": {
-        "SKILL.md": "eeee0ac7079694d201e7f7f96a750129d505066a86806b6096dd219c2e4605aa",
+        "SKILL.md": "58f700d1d0d6ead8f09594889727a322e908ceb49224dfae4d28168533aad9e5",
         "references/cloud_run_deployment_template.md": "25b564f94410712c7c4edfc6462f49d6ceb09816d583671d0e7dc57bcaeef08f"
       }
     },
@@ -156,12 +164,12 @@
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "d69df5a2750168e6",
+      "treeSha256": "011350f301b3f1d4",
       "files": {
-        "SKILL.md": "0699a263a0d9640de2aa3e63c0755e5ea658ef874299882221fd70fb58bbf5eb",
+        "SKILL.md": "d1bd0ebb472371a09a800d2b407f12dbd2e36cf92b3f1aeefed44a91638a11c8",
         "scripts/incremental-sync.mjs": "6201de27484e8e682a6ea90695d9d161630ae3a86dc3be11e3c5eaa02ae6a95e",
-        "scripts/install-wv-suite.ps1": "62303dfb8799204a64ccd9b368c59649e95842c24765b924961bb9dd21905dd9",
-        "scripts/install-wv-suite.sh": "30b8e0e8eee327bbf42c6111fcb52bead91c58e74b9dbe12db6047b60d3f6daf"
+        "scripts/install-wv-suite.ps1": "c62a2bf9f46a04b6c2f1cdd6a2dc0afa94ad70c11007bd87d48c99f73ee248c5",
+        "scripts/install-wv-suite.sh": "20f93b2a1f9984e9c8250c3637af6dd20b635b2137fa2f0f9b09d0f2bac9fcd9"
       }
     },
     "deep-research": {
@@ -366,11 +374,11 @@
       "plugin": "wv-onboarding",
       "sidecar": "wv-skill-manager",
       "files": {
-        "app.js": "d25f03992ee38055af3b17e27f2a1a84ed6de44fb74fb8ac61e863b2f1337eb6",
+        "app.js": "0c4be3afece983ee22dfb4200cca70dcc041709768335b459113b08b64a1ec68",
         "index.html": "546f304ecd0fc2b28e781f0c943c9d1cce953cf18949c241893199744dbb3935",
         "main.mjs": "d9a124caeeae823a50a3a39a56beb8f857ccac80f6e5aa0fb4fd60dafb57bffb",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "b763a3924d4b6beba423110e30e4d4697ad45bdca9ca168440f5af2d981d43f3",
+        "seed_prompts_catalog.mjs": "9558a23d23a106093f8f2f4fce37d7a4068663008c892cc474a4460200885fed",
         "sidecar.json": "d82ba5bc1d2b2a90c7aad31845d9305048be9ee9ff9ae4f6bc6a2d9c850b4f5c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "c05a985c1785ec648cdf9d2de287b1960f8333b289a2dcd8a6c110e650619d3f",
@@ -396,7 +404,7 @@
         "index.html": "57e7179fb052e17f8c28d1c9b83ae3999aaf1ba80341d4a0891135ea262670a3",
         "main.mjs": "2e89162dd229e3ce9a4269a1c9fac058297a36d1da2f486473ad8f50b653c910",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "a332680780fafd57383ab2d89905982a83498cfcd9d3269b99826f979c76507a",
+        "seed_prompts_catalog.mjs": "c04f56a3ba9ac3b3c7a3a218ca560615f032c3f51881baac6cff4ae563c5c55e",
         "sidecar.json": "563089364ee82518b71127058cdec98e622195465d5e00331f124cf0c786348c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "73d10c96e2973cb9d5cd91562eb4dc766e5b1d6585b3d00ede7b5b0aa14f9c3d",
