@@ -52,7 +52,7 @@ Resolve all technical choices silently—**never voluntarily present cloud, IAM,
 4. **First-Time User Friction Handling (Plain English Only):**
    - **Missing `Antigravity Templates` config doc:** Tell the user in plain English that their publishing setup document wasn't found in their `Antigravity Templates` Google Drive folder, and offer to create a blank copy from `./references/cloud_run_deployment_template.md` (or ask them to add the filled-out template shared by IT).
    - **`gcloud` not installed:** Tell the user in one plain-English sentence that publishing to the cloud needs Google's command-line tool (Google Cloud CLI), and with their OK install it from Google's official installer only (`https://cloud.google.com/sdk/docs/install`—never a third-party mirror or package). If the install is blocked by device policy or needs admin rights the user does not have, stop, keep the deliverable local (WV Preview or Google Drive), and tell them to ask IT to install the Google Cloud CLI—never work around the restriction.
-   - **Not signed in to `gcloud`:** Give a simple 1-step instruction to sign in with their work account (`gcloud auth login`), then tell you to continue.
+   - **Not signed in to `gcloud`:** Follow the **`/connect-google-cloud`** skill to guide the user through the one-click browser sign-in (with the OS-specific terminal cheat sheet if sandbox mode blocks the browser popup), then tell them to continue.
    - **`UREQ_TOS_NOT_ACCEPTED` error:** Tell the user to open `https://console.cloud.google.com/` once, sign in with their work account to accept the one-time terms of service, and let you know when done.
 
 ---

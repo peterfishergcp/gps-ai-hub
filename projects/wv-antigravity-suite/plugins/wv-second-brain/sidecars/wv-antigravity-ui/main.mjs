@@ -416,6 +416,18 @@ function copySkillBundleRecursive(srcDir, destDir, newSlug) {
 }
 
 const app = new SidecarApp();
+// Default new conversations launched from this sidecar to Gemini 4 Neon (Medium)
+// instead of sidecar_sdk's 'flash' fallback. If unavailable on a user's license,
+// the host automatically falls back to the flash tier.
+const DEFAULT_CONVERSATION_MODEL = 'gemini-4-neon-medium';
+if (typeof app.startConversation === 'function') {
+  const baseStartConversation = app.startConversation.bind(app);
+  app.startConversation = (message, opts = {}) =>
+    baseStartConversation(message, {
+      ...(opts && typeof opts === 'object' ? opts : {}),
+      model: opts && opts.model ? opts.model : DEFAULT_CONVERSATION_MODEL,
+    });
+}
 
 app.page('/', () => buildInlinedSidecarHtml(__dirname, ['token_pill_ui.js', 'tokeneconomics_and_updates_ui.js', 'app.js']));
 

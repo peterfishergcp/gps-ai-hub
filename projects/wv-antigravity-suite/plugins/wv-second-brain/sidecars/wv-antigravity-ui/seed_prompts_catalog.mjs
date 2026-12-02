@@ -368,6 +368,13 @@ export const CURATED_SKILL_SEEDS = {
     seedPrompt:
       '/modernize-refactor Generate a Stage 1 6-section modernization blueprint for migrating a legacy monolithic forms service to a stateless, least-privilege Cloud Run API with A/B parity tests.',
   },
+  'connect-google-cloud': {
+    title: 'Connect Google Cloud (Guided Sign-In)',
+    subtitle: 'Fast plain-English gcloud & ADC browser sign-in (auth only)',
+    badge: 'Cloud Sign-In',
+    seedPrompt:
+      '/connect-google-cloud Quick Google Cloud sign-in (auth and ADC only). Run the single local check and give me the gcloud auth login --update-adc step right away. Do not check MCP servers or downstream cloud services.',
+  },
   'deploy-cloudrun': {
     title: 'Zero-Docker Cloud Run Source Deployment',
     subtitle: 'Remote Cloud Build deploy with dedicated SA, IAP & Secret Manager',

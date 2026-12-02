@@ -1,7 +1,7 @@
 {
-  "suiteVersion": "2.3.9",
-  "updatedAt": "2026-12-02T03:31:00Z",
-  "skillCount": 38,
+  "suiteVersion": "2.3.10",
+  "updatedAt": "2026-12-02T17:47:00Z",
+  "skillCount": 39,
   "skillManifest": {
     "automations": {
       "plugin": "wv-automations",
@@ -59,17 +59,25 @@
     "bigquery-architect": {
       "plugin": "wv-engineering-cloud",
       "skill": "bigquery-architect",
-      "treeSha256": "e2e2c565608629b3",
+      "treeSha256": "3adc49ccbe4a9fb4",
       "files": {
-        "SKILL.md": "8c98266c8fa22fa55b453c93d8382fcb77436b9658824fe0c12a7ae1a7557219"
+        "SKILL.md": "2091f323d914a755e487bc4d469604c68eb86f5517fc9399228d2219553f3d0e"
+      }
+    },
+    "connect-google-cloud": {
+      "plugin": "wv-engineering-cloud",
+      "skill": "connect-google-cloud",
+      "treeSha256": "1da09182eb6b1bd9",
+      "files": {
+        "SKILL.md": "a73f1a3f48af38edbd4f920a320911a22485ea2fb6561cc027b565f0a087abcd"
       }
     },
     "deploy-cloudrun": {
       "plugin": "wv-engineering-cloud",
       "skill": "deploy-cloudrun",
-      "treeSha256": "6585fcd6897d3e53",
+      "treeSha256": "b499bf94c6fc7e4f",
       "files": {
-        "SKILL.md": "eeee0ac7079694d201e7f7f96a750129d505066a86806b6096dd219c2e4605aa",
+        "SKILL.md": "58f700d1d0d6ead8f09594889727a322e908ceb49224dfae4d28168533aad9e5",
         "references/cloud_run_deployment_template.md": "25b564f94410712c7c4edfc6462f49d6ceb09816d583671d0e7dc57bcaeef08f"
       }
     },
@@ -156,12 +164,12 @@
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "d69df5a2750168e6",
+      "treeSha256": "011350f301b3f1d4",
       "files": {
-        "SKILL.md": "0699a263a0d9640de2aa3e63c0755e5ea658ef874299882221fd70fb58bbf5eb",
+        "SKILL.md": "d1bd0ebb472371a09a800d2b407f12dbd2e36cf92b3f1aeefed44a91638a11c8",
         "scripts/incremental-sync.mjs": "6201de27484e8e682a6ea90695d9d161630ae3a86dc3be11e3c5eaa02ae6a95e",
-        "scripts/install-wv-suite.ps1": "62303dfb8799204a64ccd9b368c59649e95842c24765b924961bb9dd21905dd9",
-        "scripts/install-wv-suite.sh": "30b8e0e8eee327bbf42c6111fcb52bead91c58e74b9dbe12db6047b60d3f6daf"
+        "scripts/install-wv-suite.ps1": "c62a2bf9f46a04b6c2f1cdd6a2dc0afa94ad70c11007bd87d48c99f73ee248c5",
+        "scripts/install-wv-suite.sh": "20f93b2a1f9984e9c8250c3637af6dd20b635b2137fa2f0f9b09d0f2bac9fcd9"
       }
     },
     "deep-research": {
@@ -353,7 +361,7 @@
       "files": {
         "app.js": "69dcab5b8817b3dcfb327f1d8879195c81868f86f7f7b0637b0fcd836855d904",
         "index.html": "b070ad517865522e0e9e7108ef48e82f31b1b8a9ad5c8438a3a52bbd00d7dabb",
-        "main.mjs": "6d50d2069854bd4aeb251ec5298ea635b6cd07b6a968534c8392114f069c94e9",
+        "main.mjs": "2005570258178c441372e104fe050c53e6eeb4432a56a3931e4285ad1117d2e6",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "bf600d3d819920bedcf8f7ab983faf69d1300d9d2c6e47c3845bffb1a2f0a148",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
@@ -366,11 +374,11 @@
       "plugin": "wv-onboarding",
       "sidecar": "wv-skill-manager",
       "files": {
-        "app.js": "d25f03992ee38055af3b17e27f2a1a84ed6de44fb74fb8ac61e863b2f1337eb6",
+        "app.js": "8010e313bb82b8efd28ea0da3a24b4e07b488fc9d8275021729b64e449bcf061",
         "index.html": "546f304ecd0fc2b28e781f0c943c9d1cce953cf18949c241893199744dbb3935",
-        "main.mjs": "d9a124caeeae823a50a3a39a56beb8f857ccac80f6e5aa0fb4fd60dafb57bffb",
+        "main.mjs": "9e2fd5139a88170aafd1ccbd2df061fa8040c49eb7069ab81737947ee0d91709",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "b763a3924d4b6beba423110e30e4d4697ad45bdca9ca168440f5af2d981d43f3",
+        "seed_prompts_catalog.mjs": "d860a4cceb9b325c0116563523207ef5b32f49c90814d5f8d15806f757bf231c",
         "sidecar.json": "d82ba5bc1d2b2a90c7aad31845d9305048be9ee9ff9ae4f6bc6a2d9c850b4f5c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "c05a985c1785ec648cdf9d2de287b1960f8333b289a2dcd8a6c110e650619d3f",
@@ -394,9 +402,9 @@
         "antigravity_updates.mjs": "13a568ebab13ff60268ce5c86f74747f5e7836447724058897da3840912a2826",
         "app.js": "b55c7b42626d3df8b448400ba05ecdc084d516e07bd6865ff558a8447e91efb8",
         "index.html": "57e7179fb052e17f8c28d1c9b83ae3999aaf1ba80341d4a0891135ea262670a3",
-        "main.mjs": "2e89162dd229e3ce9a4269a1c9fac058297a36d1da2f486473ad8f50b653c910",
+        "main.mjs": "6946ef162cc3cda2cbe58384ad30757e8c7d782dd9b5b890e6937cc05ec092fd",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "a332680780fafd57383ab2d89905982a83498cfcd9d3269b99826f979c76507a",
+        "seed_prompts_catalog.mjs": "90e6a8c492005e82aa6b524255043752239535106a3b86c474c335a812cc21e1",
         "sidecar.json": "563089364ee82518b71127058cdec98e622195465d5e00331f124cf0c786348c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "73d10c96e2973cb9d5cd91562eb4dc766e5b1d6585b3d00ede7b5b0aa14f9c3d",

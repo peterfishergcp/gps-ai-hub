@@ -1675,6 +1675,19 @@
       actions.push(
         el('button', {
           type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          text: 'Connect Google Cloud',
+          title: 'Open the step-by-step Google Cloud sign-in guide in chat',
+          onClick: () =>
+            dispatchPrompt(
+              '/connect-google-cloud Quick Google Cloud sign-in (auth and ADC only). Run the single local check and give me the gcloud auth login --update-adc step right away. Do not check MCP servers or downstream cloud services.',
+              'Connect Google Cloud'
+            ),
+        })
+      );
+      actions.push(
+        el('button', {
+          type: 'button',
           className: 'btn btn-ghost btn-sm',
           text: 'Dismiss',
           onClick: () => {
