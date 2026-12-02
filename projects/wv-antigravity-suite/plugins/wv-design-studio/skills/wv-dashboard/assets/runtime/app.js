@@ -99,7 +99,8 @@
     searchQuery: '',
     sortKey: '',
     sortAsc: false,
-    dragSourceId: null
+    dragSourceId: null,
+    resolvedActions: {}
   };
 
   var metaCsrf = document.querySelector('meta[name="csrf-token"]');
@@ -938,6 +939,332 @@
     });
   }
 
+
+  // Interactive in-page detail & draft modal for triage and priority agenda action links.
+  // Runs strictly locally (no network sends, no browser storage, DOM nodes built safely via createElement).
+  window.__wvActionDrawer = true;
+  var activeActionModal = null;
+  var lastActionTrigger = null;
+
+  function formatActionFieldLabel(key) {
+    var overrides = {
+      requestedMillions: 'Requested ($M)',
+      fiscalImpactMillions: 'Fiscal Impact ($M)',
+      spendMillions: 'Spend ($M)',
+      projectedJobs: 'Projected Jobs',
+      wagePct: 'Wage Target',
+      officeLead: 'Office Lead',
+      priorityArea: 'Priority Area',
+      priorityTier: 'Priority Tier',
+      measureCount: 'Measures',
+      slaMinutes: 'SLA (min)',
+      gmailLabel: 'Label'
+    };
+    if (overrides[key]) return overrides[key];
+    return String(key || '')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/[_-]+/g, ' ')
+      .replace(/^./, function (c) { return c.toUpperCase(); });
+  }
+
+  function formatActionFieldValue(key, val) {
+    if (val === null || val === undefined || val === '') return '—';
+    if (/Millions$/.test(key) && Number.isFinite(Number(val))) {
+      return '$' + Number(val).toFixed(1) + 'M';
+    }
+    if (key === 'acres' && Number.isFinite(Number(val))) {
+      return Number(val).toLocaleString() + ' ac';
+    }
+    return String(val);
+  }
+
+  function findMatchingSnapshotRecord(haystack) {
+    var all = (state.snapshot && Array.isArray(state.snapshot.records)) ? state.snapshot.records : [];
+    var text = String(haystack || '').toLowerCase();
+    if (!text || !all.length) return { record: null, searchTerm: '' };
+    var keys = ['bill', 'id', 'county', 'programName', 'authority', 'title', 'stream', 'priorityArea'];
+    var best = null;
+    var bestScore = -1;
+    var bestTerm = '';
+    all.forEach(function (rec) {
+      if (!rec || typeof rec !== 'object') return;
+      keys.forEach(function (k, ki) {
+        var raw = rec[k];
+        if (raw === null || raw === undefined) return;
+        var val = String(raw).trim();
+        if (val.length < 3) return;
+        if (text.indexOf(val.toLowerCase()) !== -1) {
+          var score = (keys.length - ki) * 100 + val.length;
+          if (score > bestScore) {
+            bestScore = score;
+            best = rec;
+            bestTerm = val;
+          }
+        }
+      });
+    });
+    return { record: best, searchTerm: bestTerm };
+  }
+
+  function copyModalText(text) {
+    var str = String(text || '');
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(str).then(function () { return true; }).catch(function () {
+        return fallbackCopyModalText(str);
+      });
+    }
+    return Promise.resolve(fallbackCopyModalText(str));
+  }
+
+  function fallbackCopyModalText(str) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand && document.execCommand('copy');
+      ta.remove();
+      return Boolean(ok);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function buildRecordLines(rec) {
+    if (!rec || typeof rec !== 'object') return [];
+    var lines = [];
+    Object.keys(rec).forEach(function (k) {
+      var v = rec[k];
+      if (v === null || v === undefined || v === '' || typeof v === 'object') return;
+      lines.push(formatActionFieldLabel(k) + ': ' + formatActionFieldValue(k, v));
+    });
+    return lines;
+  }
+
+  function closeActionModal() {
+    if (!activeActionModal) return;
+    activeActionModal.remove();
+    activeActionModal = null;
+    if (lastActionTrigger && typeof lastActionTrigger.focus === 'function') {
+      try { lastActionTrigger.focus(); } catch (_) {}
+    }
+    lastActionTrigger = null;
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && activeActionModal) {
+      closeActionModal();
+    }
+  });
+
+  function hasRegisterTab() {
+    var cc = state.config && state.config.commandCenter;
+    if (!cc || !Array.isArray(cc.tabs) || !cc.tabs.length) return true;
+    return cc.tabs.some(function (t) { return t && t.id === 'register'; });
+  }
+
+  function jumpToRegister(searchTerm) {
+    closeActionModal();
+    if (searchTerm) {
+      state.activeFilters = {};
+      state.searchQuery = searchTerm;
+      var gs = document.getElementById('globalSearchInput');
+      if (gs) gs.value = searchTerm;
+    }
+    if (hasRegisterTab()) {
+      state.activeTab = 'register';
+    }
+    renderAll();
+    revealActiveTabContent();
+  }
+
+  function openActionModal(opts, triggerEl) {
+    closeActionModal();
+    lastActionTrigger = triggerEl || null;
+
+    var title = String(opts.title || 'Record Details');
+    var badgeText = String(opts.badge || '');
+    var tone = String(opts.tone || 'info');
+    var summary = String(opts.summary || '');
+    var actionKey = opts.actionKey || '';
+    var isDraft = Boolean(opts.isDraft);
+    var match = findMatchingSnapshotRecord(opts.matchText || (summary + ' ' + title));
+    var extraFields = Array.isArray(opts.extraFields) ? opts.extraFields : [];
+
+    var backdrop = el('div', 'action-modal-backdrop');
+    backdrop.setAttribute('data-action-modal', '1');
+    backdrop.addEventListener('click', function (ev) {
+      if (ev.target === backdrop) closeActionModal();
+    });
+
+    var dialog = el('div', 'action-modal');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'actionModalTitle');
+
+    var head = el('div', 'action-modal-head');
+    var headMeta = el('div', 'action-modal-head-meta');
+    var badgesRow = el('div', 'action-modal-badges');
+    if (badgeText) {
+      badgesRow.appendChild(el('span', 'urg-pill ' + tone, badgeText));
+    }
+    var doneBadge = el('span', 'urg-pill done', 'DONE (SESSION)');
+    doneBadge.hidden = !(actionKey && state.resolvedActions[actionKey]);
+    badgesRow.appendChild(doneBadge);
+    headMeta.appendChild(badgesRow);
+    var h = el('h2', 'action-modal-title', title);
+    h.id = 'actionModalTitle';
+    headMeta.appendChild(h);
+    head.appendChild(headMeta);
+
+    var closeX = el('button', 'action-modal-close', '×');
+    closeX.type = 'button';
+    closeX.setAttribute('aria-label', 'Close dialog');
+    closeX.addEventListener('click', closeActionModal);
+    head.appendChild(closeX);
+    dialog.appendChild(head);
+
+    var body = el('div', 'action-modal-body');
+    if (summary) {
+      body.appendChild(el('p', 'action-modal-summary', summary));
+    }
+
+    var detailEntries = [];
+    extraFields.forEach(function (ef) {
+      if (ef && ef.value) detailEntries.push(ef);
+    });
+    if (match.record) {
+      Object.keys(match.record).forEach(function (k) {
+        var v = match.record[k];
+        if (v === null || v === undefined || v === '' || typeof v === 'object') return;
+        detailEntries.push({ label: formatActionFieldLabel(k), value: formatActionFieldValue(k, v) });
+      });
+    }
+
+    var dashTitle = (state.config && state.config.title) || 'Command Center';
+    var ownerLabel = (state.activeOwner && state.activeOwner !== 'All') ? state.activeOwner : dashTitle;
+    var shortSubject = summary.split(/—| - /)[0].trim().slice(0, 72) || title;
+    var recipient = (match.record && (match.record.officeLead || match.record.authority)) || 'Agency Review Team';
+    var recordLines = buildRecordLines(match.record);
+
+    var draftArea = null;
+    if (isDraft) {
+      var draftSec = el('div');
+      draftSec.appendChild(el('p', 'action-modal-section-label', 'Draft Follow-Up Note (Editable, Not Sent Automatically)'));
+      var draftLines = [
+        '[Draft Only - Review before sending]',
+        'Subject: ' + title + ' - ' + shortSubject,
+        '',
+        'Hello ' + recipient + ',',
+        '',
+        'Following up on this item flagged under ' + (badgeText || 'Live Triage') + ':',
+        '- ' + summary
+      ];
+      if (recordLines.length) {
+        draftLines.push('');
+        draftLines.push('Snapshot reference:');
+        recordLines.slice(0, 6).forEach(function (rl) { draftLines.push('- ' + rl); });
+      }
+      draftLines.push('');
+      draftLines.push('Please share the updated status or documentation at your earliest convenience.');
+      draftLines.push('');
+      draftLines.push('Thank you,');
+      draftLines.push(ownerLabel);
+      draftArea = el('textarea', 'action-draft-box');
+      draftArea.setAttribute('aria-label', 'Draft follow-up message');
+      draftArea.value = draftLines.join('\n');
+      draftSec.appendChild(draftArea);
+      body.appendChild(draftSec);
+    }
+
+    if (detailEntries.length) {
+      var sec = el('div');
+      sec.appendChild(el('p', 'action-modal-section-label', match.record ? 'Matched Snapshot Record' : 'Item Details'));
+      var dl = el('dl', 'action-detail-grid');
+      detailEntries.forEach(function (entry) {
+        var cell = el('div', 'action-detail-cell');
+        cell.appendChild(el('dt', '', entry.label));
+        cell.appendChild(el('dd', '', entry.value));
+        dl.appendChild(cell);
+      });
+      sec.appendChild(dl);
+      body.appendChild(sec);
+    } else {
+      body.appendChild(el('p', 'action-modal-note', 'No separate row in the current snapshot table matched this item. Details above come from the triage queue.'));
+    }
+
+    var summaryCopyText = [
+      title + (badgeText ? ' [' + badgeText + ']' : ''),
+      summary
+    ].concat(detailEntries.map(function (e) { return e.label + ': ' + e.value; })).filter(Boolean).join('\n');
+
+    body.appendChild(el('p', 'action-modal-note', 'Local sandboxed view: nothing is emailed or written back to external systems automatically.'));
+    dialog.appendChild(body);
+
+    var inlineStatus = el('p', 'action-modal-status', '');
+    inlineStatus.style.padding = '0.4rem 1.15rem 0';
+    inlineStatus.style.background = '#F8FAFC';
+    inlineStatus.style.borderTop = '1px solid var(--border, #E2E8F0)';
+    inlineStatus.hidden = true;
+    dialog.appendChild(inlineStatus);
+
+    var foot = el('div', 'action-modal-foot');
+
+    if (actionKey) {
+      var toggleBtn = el('button', 'action-modal-btn' + (state.resolvedActions[actionKey] ? '' : ' done-btn'), state.resolvedActions[actionKey] ? 'Reopen' : 'Mark Done');
+      toggleBtn.type = 'button';
+      toggleBtn.addEventListener('click', function () {
+        var next = !state.resolvedActions[actionKey];
+        if (next) state.resolvedActions[actionKey] = true;
+        else delete state.resolvedActions[actionKey];
+        doneBadge.hidden = !next;
+        toggleBtn.textContent = next ? 'Reopen' : 'Mark Done';
+        toggleBtn.className = 'action-modal-btn' + (next ? '' : ' done-btn');
+        inlineStatus.textContent = next ? 'Marked done for this session.' : 'Reopened item.';
+        inlineStatus.hidden = false;
+        renderOpsAndAgenda(getFilteredRecords());
+      });
+      foot.appendChild(toggleBtn);
+    }
+
+    var totalRecords = (state.snapshot && Array.isArray(state.snapshot.records)) ? state.snapshot.records.length : 0;
+    if (totalRecords > 0 && hasRegisterTab()) {
+      var regBtn = el('button', 'action-modal-btn', match.record ? 'View in Full Register' : 'Open Full Register');
+      regBtn.type = 'button';
+      regBtn.addEventListener('click', function () {
+        jumpToRegister(match.record ? match.searchTerm : '');
+      });
+      foot.appendChild(regBtn);
+    }
+
+    var copyBtn = el('button', 'action-modal-btn primary', isDraft ? 'Copy Draft' : 'Copy Summary');
+    copyBtn.type = 'button';
+    copyBtn.addEventListener('click', function () {
+      var payload = draftArea ? draftArea.value : summaryCopyText;
+      copyModalText(payload).then(function (ok) {
+        inlineStatus.textContent = ok
+          ? (isDraft ? 'Draft copied to clipboard.' : 'Record summary copied to clipboard.')
+          : 'Clipboard blocked here - select the text and press Ctrl+C / Cmd+C.';
+        inlineStatus.hidden = false;
+      });
+    });
+    foot.appendChild(copyBtn);
+
+    var closeBtn = el('button', 'action-modal-btn', 'Close');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', closeActionModal);
+    foot.appendChild(closeBtn);
+
+    dialog.appendChild(foot);
+    backdrop.appendChild(dialog);
+    document.body.appendChild(backdrop);
+    activeActionModal = backdrop;
+    closeX.focus();
+  }
+
   function renderOpsAndAgenda(records) {
     var opsGrid = document.getElementById('opsSplitGrid');
     var agendaSec = document.getElementById('agendaSection');
@@ -981,19 +1308,33 @@
             });
 
         triageItems.forEach(function (tItem) {
-          var tr = el('tr');
+          var actionLabel = tItem.action || 'Open Record';
+          var actionKey = (tItem.urgency || 'URGENT') + '::' + (tItem.item || '');
+          var isDone = Boolean(state.resolvedActions[actionKey]);
+          var tr = el('tr', isDone ? 'triage-row-done' : '');
           var tdUrg = el('td');
           tdUrg.appendChild(el('span', 'urg-pill ' + (tItem.tone || 'critical'), tItem.urgency || 'URGENT'));
+          if (isDone) {
+            tdUrg.appendChild(el('span', 'urg-pill done', 'DONE'));
+          }
           tr.appendChild(tdUrg);
 
           var tdItem = el('td', '', tItem.item || '');
           tr.appendChild(tdItem);
 
           var tdAct = el('td');
-          var actBtn = el('button', 'action-link', tItem.action || 'Open Record');
+          var actBtn = el('button', 'action-link', isDone ? 'View / Reopen' : actionLabel);
           actBtn.type = 'button';
           actBtn.addEventListener('click', function () {
-            showToast('Opened action workflow: ' + (tItem.action || 'Record'));
+            openActionModal({
+              title: actionLabel,
+              badge: tItem.urgency || 'URGENT',
+              tone: tItem.tone || 'critical',
+              summary: tItem.item || '',
+              actionKey: actionKey,
+              isDraft: /request|send|remind|draft|notify|escalat|email|follow/i.test(actionLabel),
+              matchText: (tItem.item || '') + ' ' + actionLabel
+            }, actBtn);
           });
           tdAct.appendChild(actBtn);
           tr.appendChild(tdAct);
@@ -1105,7 +1446,25 @@
           tr.appendChild(el('td', '', ar.goal));
           tr.appendChild(el('td', '', ar.lead));
           var tdMeas = el('td');
-          tdMeas.appendChild(el('strong', 'action-link', ar.measure));
+          var measBtn = el('button', 'action-link', ar.measure);
+          measBtn.type = 'button';
+          measBtn.addEventListener('click', function () {
+            openActionModal({
+              title: ar.measure || ar.area || 'Tracked Measure',
+              badge: 'PRIORITY ' + (ar.rank || ''),
+              tone: 'info',
+              summary: (ar.area ? ar.area + ' - ' : '') + (ar.goal || ar.sub || ''),
+              isDraft: false,
+              matchText: [ar.measure, ar.area, ar.goal, ar.sub].filter(Boolean).join(' '),
+              extraFields: [
+                { label: 'Priority Area', value: ar.area || '' },
+                { label: 'Office Lead', value: ar.lead || '' },
+                { label: 'Tracked Measures', value: ar.measure || '' },
+                { label: 'Exceptions / Holds', value: ar.holds || 'None' }
+              ]
+            }, measBtn);
+          });
+          tdMeas.appendChild(measBtn);
           tr.appendChild(tdMeas);
           tr.appendChild(el('td', '', ar.holds || 'None'));
           agTbody.appendChild(tr);
