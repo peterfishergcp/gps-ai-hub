@@ -356,6 +356,7 @@
         b.addEventListener('click', function () {
           state.activeTab = t.id;
           renderAll();
+          revealActiveTabContent();
         });
         tabsEl.appendChild(b);
       });
@@ -1125,6 +1126,24 @@
     renderKpis(filtered);
     renderOpsAndAgenda(filtered);
     renderWidgets(filtered);
+  }
+
+  // The health banner, filters, and KPI row sit between the tab bar and each tab's own section. In a narrow
+  // side pane they fill the whole viewport, so a tab click looked like it did nothing. Bring the tab's
+  // section into view when it starts below the visible area.
+  window.__wvTabReveal = true;
+  function revealActiveTabContent() {
+    var ids = state.activeTab === 'agenda' ? ['agendaSection'] : state.activeTab === 'today' ? ['opsSplitGrid', 'widgetGrid'] : ['widgetGrid'];
+    for (var i = 0; i < ids.length; i++) {
+      var node = document.getElementById(ids[i]);
+      if (!node || node.hidden) continue;
+      var rect = node.getBoundingClientRect();
+      if (rect.height === 0) continue;
+      if (rect.top > window.innerHeight * 0.6) {
+        window.scrollTo({ top: window.scrollY + rect.top - 12, behavior: 'smooth' });
+      }
+      return;
+    }
   }
 
   function renderAll() {

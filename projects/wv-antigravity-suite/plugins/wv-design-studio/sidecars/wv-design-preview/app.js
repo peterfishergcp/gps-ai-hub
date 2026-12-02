@@ -491,31 +491,20 @@
       .catch(function () {});
   }
 
-  function openInUnsandboxedTab(urlPath, fallbackLabel) {
+  // Returns true only when the host actually handed back a window. window.open(..., 'noopener') always
+  // returns null by spec, so it cannot be used to detect a blocked pop-out; open without it and drop the
+  // opener reference immediately instead. The raw page is served with a CSP sandbox (opaque origin).
+  function openInUnsandboxedTab(urlPath) {
     var fullUrl = new URL(urlPath, window.location.origin).href;
     var opened = null;
     try {
-      opened = window.open(fullUrl, '_blank', 'noopener');
+      opened = window.open(fullUrl, '_blank');
     } catch (_) {
       opened = null;
     }
-    if (opened) {
-      showToast(fallbackLabel || 'Opened in browser tab');
-      return true;
-    }
-    try {
-      var a = document.createElement('a');
-      a.href = fullUrl;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      showToast(fallbackLabel || 'Opened in browser tab');
-      return true;
-    } catch (_) {
-      return false;
-    }
+    if (!opened) return false;
+    try { opened.opener = null; } catch (_) {}
+    return true;
   }
 
   async function saveToUserDownloads(customTip) {
@@ -541,10 +530,11 @@
 
   function handleOpenInBrowser() {
     if (!activeId) return;
-    var ok = openInUnsandboxedTab('/api/raw?id=' + encodeURIComponent(activeId), 'Opened full-screen in browser tab');
-    if (!ok) {
-      saveToUserDownloads('Browser pop-out was blocked — saved directly to Downloads so you can double-click to open in Chrome, Safari, or Edge.');
+    if (openInUnsandboxedTab('/api/raw?id=' + encodeURIComponent(activeId))) {
+      showToast('Opened full-screen in browser tab');
+      return;
     }
+    saveToUserDownloads('This app did not hand back a browser tab, so the file was saved to Downloads. Double-click it there to open it in Chrome, Safari, or Edge.');
   }
 
   function init() {
