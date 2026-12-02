@@ -422,10 +422,10 @@ export const CURATED_SKILL_SEEDS = {
   },
   'connect-google-cloud': {
     title: 'Connect Google Cloud (Guided Sign-In)',
-    subtitle: 'Plain-English browser login for Cloud Run, BigQuery & Clawy Live',
+    subtitle: 'Fast plain-English gcloud & ADC browser sign-in (auth only)',
     badge: 'Cloud Sign-In',
     seedPrompt:
-      '/connect-google-cloud Check if I am signed in to Google Cloud and walk me through signing in step by step so I can use Cloud Run, BigQuery, and Clawy Live voice.',
+      '/connect-google-cloud Quick Google Cloud sign-in (auth and ADC only). Run the single local check and give me the gcloud auth login --update-adc step right away. Do not check MCP servers or downstream cloud services.',
   },
   'deploy-cloudrun': {
     title: 'Zero-Docker Cloud Run Source Deployment',

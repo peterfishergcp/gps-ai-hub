@@ -1680,7 +1680,7 @@
           title: 'Open the step-by-step Google Cloud sign-in guide in chat',
           onClick: () =>
             dispatchPrompt(
-              '/connect-google-cloud Check if I am signed in to Google Cloud and walk me through signing in step by step so I can use Clawy Live voice, Cloud Run, and BigQuery.',
+              '/connect-google-cloud Quick Google Cloud sign-in (auth and ADC only). Run the single local check and give me the gcloud auth login --update-adc step right away. Do not check MCP servers or downstream cloud services.',
               'Connect Google Cloud'
             ),
         })
