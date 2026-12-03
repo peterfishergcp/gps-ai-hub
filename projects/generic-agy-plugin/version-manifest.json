@@ -1,6 +1,6 @@
 {
   "suiteVersion": "2.0.11",
-  "updatedAt": "2026-12-03T01:53:00Z",
+  "updatedAt": "2026-12-03T02:14:21Z",
   "skillCount": 40,
   "skillManifest": {
     "agy-dashboard": {
@@ -92,18 +92,18 @@
     "agy-onboard": {
       "plugin": "agy-onboarding",
       "skill": "agy-onboard",
-      "treeSha256": "fddeeda05f058adc",
+      "treeSha256": "ac901051e612dc77",
       "files": {
-        "SKILL.md": "f93fab7b9fe4988a2ddd3a05c5f62e61904183ea61235b59308c1e2e3a1965ec",
+        "SKILL.md": "51837a0cb37d7103fab7c5baeb9b84fefb795253b0e5666c199678f2b2250f49",
         "references/onboarding_sops_playbook.md": "80d0dc02bbe54da4b013534ce165801b153ade1ab343ae1d74238613f5364734"
       }
     },
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "fbfad2f87726dd75",
+      "treeSha256": "40871fd41afdfb94",
       "files": {
-        "SKILL.md": "9bb320b2408c231959de4fcccbf93160d4abf5c92cd35a762dd5b86e379f4c98",
+        "SKILL.md": "1de08ee111132e5b8a9c58265ab0d41deaa2cc71cc3057cdd539d6f6e5de3479",
         "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
         "scripts/install-agy-suite.ps1": "1f53fbc9e955555bea80da79ed5af10de39b8344d1bea6b8fe076df4ffdece19",
         "scripts/install-agy-suite.sh": "0d73e2879792f213dbe742a9e650730510a8d1fa290a98355e0da5a45516735a"
@@ -112,9 +112,9 @@
     "daily-brief": {
       "plugin": "agy-onboarding",
       "skill": "daily-brief",
-      "treeSha256": "f8b24e6a0b8eb90f",
+      "treeSha256": "5331bf3d61da5749",
       "files": {
-        "SKILL.md": "e34d69c111d9d58dc0c722228e252d2c9bf09bc284f4428be8bf2439e5d79a32",
+        "SKILL.md": "cfab098778a85b063901d58b558179062ed303976ec10fce75b557e7a14f9ad7",
         "references/meetings_project_playbook.md": "6d51098ad9716b726e6668304dd8f2bd2d4d71fd4514c30b14814c40ee112c94"
       }
     },
@@ -138,10 +138,10 @@
     "my-voice": {
       "plugin": "agy-onboarding",
       "skill": "my-voice",
-      "treeSha256": "68a412c89a7e261b",
+      "treeSha256": "d93ee5f0ff32dd3b",
       "files": {
-        "SKILL.md": "b7d31e95415ab91bc9422742bc6be2ce976043aa09496a203ce5286c421f841a",
-        "references/correspondence_playbook.md": "216065b95fb134500e24c596c3a29ee41bdd619166f09e1ae41183a1acc862c1"
+        "SKILL.md": "84ae4275be8837560168ad59f1080a327b81ce281a8947b98606b947e1a784d5",
+        "references/correspondence_playbook.md": "888eebd1fd53404152ed3694ad0211ab18b438dc9625b0181732cc4416e9485f"
       }
     },
     "orchestrator-guide": {
@@ -265,34 +265,34 @@
     "followup-plan": {
       "plugin": "agy-second-brain",
       "skill": "followup-plan",
-      "treeSha256": "5e1396e51d2a8a30",
+      "treeSha256": "e81d66e3fc65a984",
       "files": {
-        "SKILL.md": "cd41cf18afd514d3424143ce9dc33d59dee30bf4f59484c87488fb90a78fe69e"
+        "SKILL.md": "51a08194611463320b8f32ec8bbeec01e72e2ee961556922c39cf242c6181d4a"
       }
     },
     "meeting-notes": {
       "plugin": "agy-second-brain",
       "skill": "meeting-notes",
-      "treeSha256": "84a937e145992cd7",
+      "treeSha256": "7e1e818c2c7e27c9",
       "files": {
-        "SKILL.md": "b095a6107f8f6e68fc397fe964588dea6a4471b1de62ee2f27da371e4da44203",
+        "SKILL.md": "44f2cf2a174605f644fe710fbe7e807157d6e03c16edd24f21e7c8c51c19a20b",
         "references/compaction_rubric.md": "36225910450e56d01fc78990a9c8c0c60a3f1010e51fa88973145b0cba5bf6ca"
       }
     },
     "meeting-prep": {
       "plugin": "agy-second-brain",
       "skill": "meeting-prep",
-      "treeSha256": "5225604382e74149",
+      "treeSha256": "3a8789b817e8f629",
       "files": {
-        "SKILL.md": "69d570f309689fe65053972ec201f276b82e46b12814b00bedbbdb9dd76c2488"
+        "SKILL.md": "f7986ee0a94eee0ce05b13807b192420fe1d12aa26d5dc93daafa4e9e210f949"
       }
     },
     "memory": {
       "plugin": "agy-second-brain",
       "skill": "memory",
-      "treeSha256": "59accd2dc0aec25f",
+      "treeSha256": "2f2754ac198ffcaa",
       "files": {
-        "SKILL.md": "63cf1808830abcd6f2012839749a30800c487406029597c8b9f1028c5a9c8006"
+        "SKILL.md": "297a7728b600a0e4d2aa5674cf6cd42a521ffbfd019fa4c6cb30dd7698cf9915"
       }
     },
     "no-ai-slop": {
@@ -314,25 +314,25 @@
     "replace-demo-data": {
       "plugin": "agy-second-brain",
       "skill": "replace-demo-data",
-      "treeSha256": "7c143c855ae29f6c",
+      "treeSha256": "269fe3a59e40296e",
       "files": {
-        "SKILL.md": "0cc309d92738b4c4b03f882ffc8296124045de6100eeb35dd1313df3f10c37db"
+        "SKILL.md": "5b9b7d6657c61fb23ab6ff8e4d917870f86e350104716cd3513e444d34ebba29"
       }
     },
     "swarm-prep": {
       "plugin": "agy-second-brain",
       "skill": "swarm-prep",
-      "treeSha256": "d39a83f10ff38cb7",
+      "treeSha256": "08c7e010f1119bd6",
       "files": {
-        "SKILL.md": "ba8412326a51485afdb664f6060a7af64c0840254854c5b6f5fb6aac0f611a69"
+        "SKILL.md": "4acb7d24ca17c2bb6f8cb597c925142cef13fc749a83b0adb3b60335985a187a"
       }
     },
     "weekly-impact": {
       "plugin": "agy-second-brain",
       "skill": "weekly-impact",
-      "treeSha256": "3547e12f24650446",
+      "treeSha256": "9e53d8e1ba3134ce",
       "files": {
-        "SKILL.md": "9a7f493e087c6bd7c4b502d39b0c846a71b8a7b0138c5be31176be825b7bf89b"
+        "SKILL.md": "07ffd9b4a896cf66181eb10774df6cbc6b970221492ece90dad81efd7022fa49"
       }
     },
     "iam-secret-hygiene": {
@@ -355,9 +355,9 @@
     "automations": {
       "plugin": "agy-twin-automations",
       "skill": "automations",
-      "treeSha256": "5333945cc4314a94",
+      "treeSha256": "9362641cec21b826",
       "files": {
-        "SKILL.md": "6f1fa34578ae25ed11bb9fe6d72375e281e2e862840184ba4e39324546696f11"
+        "SKILL.md": "f4e402d3af8b6864a58494b80abacd06aa1681525424714efbb256f9858383b6"
       }
     }
   },
@@ -385,7 +385,7 @@
         "index.html": "75a2dcb5f9a5c1d2a31e8f563a4e19177004a349bc4c71aa1aad5f29b6298659",
         "main.mjs": "9b98fafe7c90b8fd56c6b2ac0ca4ab78c1189a429ecd72e94870d2e31a53f559",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "417c9afbc78f96aeca3bd8effff67f96f5f62754278ca4911e047d560b6762d5",
+        "seed_prompts_catalog.mjs": "dc2923ea0fb4b8c314014f5633aa5c257f3d70973bca6febacc03476bb9da435",
         "sidecar.json": "bdff356fa26cfc5d9f4d9fa3edb831d67e64403f7087886703c12432d15b7238",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "1d9037545fa5899447b85a34264ed1f72d84b03f902b8b913c6fd9cfa3150c91",
@@ -407,11 +407,11 @@
       "sidecar": "twin-vault-ui",
       "files": {
         "antigravity_updates.mjs": "f158b548232b9259e294518b3ab19cbd155cdd99c53bbf9ce0aeb405c682a750",
-        "app.js": "d488a4b5d923518b1079066b2ada95394377109abbaa03d53017abe56a7269a7",
+        "app.js": "ed585414d88dbf3d7ea170b7e08c772939701c4b01ef8e3bc9242860895499b0",
         "index.html": "656c27610258dcf24aacf3b1524c60244e166ece033dff4c3e1d2280041f7191",
-        "main.mjs": "c09103c5e21af5f15c7a911bf929308aaa39f06bb8819f99d9c77179f05d7567",
+        "main.mjs": "53d01b21bf43b590934c615965dfe4c7574d09ce367b0cd33b39f4ce0df8c454",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "417c9afbc78f96aeca3bd8effff67f96f5f62754278ca4911e047d560b6762d5",
+        "seed_prompts_catalog.mjs": "dc2923ea0fb4b8c314014f5633aa5c257f3d70973bca6febacc03476bb9da435",
         "sidecar.json": "b7b2ae2acaa7cd2cdea56dc5373dd36965fbbe5312b00b04e5d55e741a9a7bf5",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "f3ad32484a6a6fa345adf6ad9d500539d2992d03b5fbc2fb22582069043956f1",
@@ -447,7 +447,7 @@
     "agy-second-brain/scripts/vault_core.mjs": {
       "plugin": "agy-second-brain",
       "path": "scripts/vault_core.mjs",
-      "sha256": "7db578b9dba8451c8cdacf9362fd317fb9a2007571025a0a3ddc628c625d1f93"
+      "sha256": "e3061f2bb8cd8c67bc91ab354461c0329743902cb102bc3345b367121640647e"
     },
     "agy-twin-automations/scripts/configure_schedules.mjs": {
       "plugin": "agy-twin-automations",

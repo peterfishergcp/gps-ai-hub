@@ -30,7 +30,7 @@ Run the bundled `incremental-sync.mjs` script using Antigravity's built-in Node 
 3. Downloads **only** the specific files whose SHA-256 hash changed (or any newly added skill), removes deprecated legacy `agy-connectors` and `agy-coordinator` folders on upgrade, writes updates atomically in place, and **preserves**:
    - Your per-skill enable/disable toggles (`SKILL.md.disabled` / `skill-toggles.json`),
    - Your personal skills (`~/.gemini/config/skills/`), and
-   - Your Personal Memory (`~/.gemini/config/plugin_data/my-antigravity/memory/` and `agy-profile.md`).
+   - Your Personal Memory (`~/.gemini/antigravity/plugin_data/my-antigravity/memory/` and `agy-profile.md`).
 
 > **Tip for 1-Click UI Updates:** Users can also click **`Sync Updates`** directly inside the **`Skills`** panel in Antigravity's left sidebar (`Plugins -> Skills`) to run this incremental sync without typing a command!
 

@@ -27,36 +27,44 @@
   const headerSub = document.getElementById('header-sub');
   const toastEl = document.getElementById('toast');
 
+  const DEFAULT_MEM_HINT = '~/.gemini/antigravity/plugin_data/my-antigravity/memory/';
+  function activeMemoryDirHint() {
+    if (appState && appState.vaultRoot) {
+      return appState.vaultRoot.replace(/[\\/]+$/, '') + '/';
+    }
+    return DEFAULT_MEM_HINT;
+  }
+
   const QUICK_WORKFLOWS = [
     {
       cmd: '/daily-brief',
       desc: 'Morning kickoff: top action items, calendar & >21d check-ins',
-      prompt: '/daily-brief Give me my workday kickoff brief, top 3 actions, and any stale stakeholder check-ins.',
+      prompt: '/daily-brief Give me my workday kickoff brief using ~/.gemini/antigravity/plugin_data/my-antigravity/memory/, top 3 actions, and any stale stakeholder check-ins.',
     },
     {
       cmd: '/followup-plan',
       desc: 'Sweep open action items and stage [Draft-Only] replies',
-      prompt: '/followup-plan Run a follow-up sweep across my workspace memory and stage [Draft-Only] replies for P0 and P1 items.',
+      prompt: '/followup-plan Run a follow-up sweep across ~/.gemini/antigravity/plugin_data/my-antigravity/memory/ and stage [Draft-Only] replies for P0 and P1 items.',
     },
     {
       cmd: '/meeting-prep',
       desc: '15-minute pre-meeting brief + Adversarial SCQA Critic',
-      prompt: '/meeting-prep Build a 1-page pre-meeting brief and Adversarial SCQA Critic for my top active initiative.',
+      prompt: '/meeting-prep Build a 1-page pre-meeting brief and Adversarial SCQA Critic from ~/.gemini/antigravity/plugin_data/my-antigravity/memory/ for my top active initiative.',
     },
     {
       cmd: '/meeting-notes',
       desc: 'Compact call notes into 4-tier memory & extract to-dos',
-      prompt: '/meeting-notes Help me ingest and compact meeting notes into my initiative folder and update action_items.md.',
+      prompt: '/meeting-notes Help me ingest and compact meeting notes into ~/.gemini/antigravity/plugin_data/my-antigravity/memory/ and update action_items.md.',
     },
     {
       cmd: '/swarm-prep',
       desc: 'Run 4 parallel subagents for 360-degree milestone prep',
-      prompt: '/swarm-prep Run a 4-agent parallel prep pack for my highest-priority initiative.',
+      prompt: '/swarm-prep Run a 4-agent parallel prep pack from ~/.gemini/antigravity/plugin_data/my-antigravity/memory/ for my highest-priority initiative.',
     },
     {
       cmd: '/weekly-impact',
       desc: 'Friday 3-Altitude executive, peer & sprint readout',
-      prompt: '/weekly-impact Generate my Friday 3-Altitude weekly impact summary from my workspace memory.',
+      prompt: '/weekly-impact Generate my Friday 3-Altitude weekly impact summary from ~/.gemini/antigravity/plugin_data/my-antigravity/memory/.',
     },
     {
       cmd: '/orchestrator-guide',
@@ -911,7 +919,7 @@
                 type: 'button',
                 className: 'ai-sky-pill',
                 text: 'Run \u2192',
-                onClick: () => dispatchPrompt(q.prompt, q.cmd),
+                onClick: () => dispatchPrompt(q.prompt.split(DEFAULT_MEM_HINT).join(activeMemoryDirHint()), q.cmd),
               }),
             ]),
             el('h4', { className: 'ai-topic-title', text: q.cmd }),
@@ -1074,11 +1082,13 @@
           className: 'btn btn-secondary btn-sm',
           title: 'Sweep connected inbox/calendar & refresh suggested to-dos',
           text: 'Sync Inbox',
-          onClick: () =>
+          onClick: () => {
+            const memDir = activeMemoryDirHint();
             dispatchPrompt(
-              '/followup-plan Sweep ~/.gemini/config/plugin_data/my-antigravity/memory/ and any connected mail/chat/calendar sources, update ~/.gemini/config/plugin_data/my-antigravity/memory/action_items.md using exact "- [ ] [topic] Task [Owner: Me] (Added: YYYY-MM-DD)" lines under ## P0/P1/P2, and stage [Draft-Only] replies.',
+              `/followup-plan Sweep ${memDir} and any connected mail/chat/calendar sources, update ${memDir}action_items.md using exact "- [ ] [topic] Task [Owner: Me] (Added: YYYY-MM-DD)" lines under ## P0/P1/P2, and stage [Draft-Only] replies.`,
               'Sync Action Items'
-            ),
+            );
+          },
         }),
         el('button', {
           type: 'button',
@@ -2297,7 +2307,7 @@
         el('div', {
           className: 'muted',
           style: { fontSize: '11px', marginBottom: '6px' },
-          text: 'Stored in ~/.gemini/config/plugin_data/my-antigravity/memory/profile/custom_seeds.json — never overwritten by plugin updates.',
+          text: 'Stored in ~/.gemini/antigravity/plugin_data/my-antigravity/memory/profile/custom_seeds.json — never overwritten by plugin updates.',
         }),
         titleInput
           ? el('div', { style: { marginBottom: '6px' } }, [

@@ -194,7 +194,7 @@ export const CATEGORY_DEFINITIONS = SUITE_VARIANT === 'wv' ? WV_CATEGORIES : GEN
 const MEM_PATH_HINT =
   SUITE_VARIANT === 'wv'
     ? '~/.gemini/config/plugin_data/wv-antigravity/memory/'
-    : '~/.gemini/config/plugin_data/my-antigravity/memory/';
+    : '~/.gemini/antigravity/plugin_data/my-antigravity/memory/';
 
 export const CURATED_SKILL_SEEDS = {
   // 1. Onboarding (both generic & wv IDs supported cleanly)

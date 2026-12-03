@@ -85,7 +85,7 @@ bash ./scripts/install-agy-suite.sh
 
 Whenever new skills, FOIA templates, or dashboard improvements are pushed and `version-manifest.json` is bumped:
 1. Click **`Sync Updates`** inside **`Plugins -> Skills`**, OR type **`/agy-update`** (all changed skills) / **`/agy-update agy-dashboard`** (single skill) in chat.
-2. Only changed files are downloaded via SHA-256 diffing over HTTPS 443—preserving skill toggles, `~/.gemini/config/skills/` personal skills, and `~/.gemini/config/plugin_data/my-antigravity/memory/` settings.
+2. Only changed files are downloaded via SHA-256 diffing over HTTPS 443—preserving skill toggles, `~/.gemini/config/skills/` personal skills, and `~/.gemini/antigravity/plugin_data/my-antigravity/memory/` settings.
 
 ---
 
