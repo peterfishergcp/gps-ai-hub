@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast (<2 second) Zero-Footprint installer & updater for the Public Sector Antigravity Suite (v2.0.10).
+# Fast (<2 second) Zero-Footprint installer & updater for the Public Sector Antigravity Suite (v2.0.11).
 # Stages strictly inside ~/.gemini/config/.install_stage_$$ — zero /tmp or /private/tmp writes,
 # zero home-directory clutter, zero local MCP subprocesses, and zero external runtime dependencies.
 # Verifies SHA-256 integrity of downloaded bundles (fail-closed) and removes deprecated pre-v2.0.0
@@ -7,8 +7,8 @@
 
 set -euo pipefail
 
-SUITE_VERSION="2.0.10"
-REPO_REF="agy-v2.0.10"
+SUITE_VERSION="2.0.11"
+REPO_REF="agy-v2.0.11"
 ZIP_URL=""
 EXPECTED_SHA256=""
 GIT_REPO_URL=""
