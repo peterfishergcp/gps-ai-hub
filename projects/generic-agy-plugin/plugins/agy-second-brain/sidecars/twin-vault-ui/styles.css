@@ -1403,7 +1403,7 @@ th {
   border-color: #1d4ed8;
 }
 
-/* 5-Step Antigravity Mastery Onboarding Bar */
+/* 10-Step Antigravity Quick Adoption Checklist */
 .mastery-bar {
   background: var(--tv-card);
   border: 1px solid var(--tv-border);
@@ -1449,6 +1449,29 @@ th {
   background: var(--tv-green-bg);
   color: var(--tv-green-fg);
   border-color: rgba(16, 185, 129, 0.35);
+}
+
+.mastery-pill.mastery-pill-badge {
+  border-color: rgba(213, 162, 69, 0.65);
+  background: rgba(213, 162, 69, 0.12);
+  font-weight: 600;
+}
+
+.mastery-pill.mastery-pill-badge:hover {
+  border-color: #d5a245;
+  background: rgba(213, 162, 69, 0.22);
+}
+
+.mastery-pill.mastery-pill-badge.done {
+  background: var(--tv-green-bg);
+  color: var(--tv-green-fg);
+  border-color: #d5a245;
+}
+
+.badge-gold {
+  background: rgba(213, 162, 69, 0.2);
+  color: #92630c;
+  border: 1px solid rgba(213, 162, 69, 0.55);
 }
 
 /* Overview Spend & Quota Mini-Strip */

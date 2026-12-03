@@ -1,7 +1,7 @@
 {
-  "suiteVersion": "2.0.11",
-  "updatedAt": "2026-12-03T02:14:21Z",
-  "skillCount": 40,
+  "suiteVersion": "2.0.12",
+  "updatedAt": "2026-12-03T02:48:05Z",
+  "skillCount": 42,
   "skillManifest": {
     "agy-dashboard": {
       "plugin": "agy-design-studio",
@@ -89,6 +89,15 @@
         "references/blueprint_and_parity_checklist.md": "6395118bea73237f7ec4ef0a648cec1ae885d703186236389020c09ee23954b5"
       }
     },
+    "agy-badge": {
+      "plugin": "agy-onboarding",
+      "skill": "agy-badge",
+      "treeSha256": "bb13b9d4c88bec3a",
+      "files": {
+        "SKILL.md": "ded800b134bf97a7e4714017394484497389194230eee10a0e25f1d329ec63b7",
+        "assets/badge-template.html": "e003c4eaf9592860dd49a6480729da1c8470c4c148c94f61a0f3e99527e273f7"
+      }
+    },
     "agy-onboard": {
       "plugin": "agy-onboarding",
       "skill": "agy-onboard",
@@ -101,12 +110,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "40871fd41afdfb94",
+      "treeSha256": "6c72e1eb12861fca",
       "files": {
-        "SKILL.md": "1de08ee111132e5b8a9c58265ab0d41deaa2cc71cc3057cdd539d6f6e5de3479",
+        "SKILL.md": "486e24537615db64315b321ddf689aa105f04748d9e978b9eeb89aa0b6963e16",
         "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
-        "scripts/install-agy-suite.ps1": "1f53fbc9e955555bea80da79ed5af10de39b8344d1bea6b8fe076df4ffdece19",
-        "scripts/install-agy-suite.sh": "0d73e2879792f213dbe742a9e650730510a8d1fa290a98355e0da5a45516735a"
+        "scripts/install-agy-suite.ps1": "81b625f76086216b3704533afe80744aa7c228790fdeb26b78251c0638f4bd0f",
+        "scripts/install-agy-suite.sh": "ac85ea5f9ce3f5cc0569ad8d05d4a057dd5b33fd44483188090e93108b77086a"
       }
     },
     "daily-brief": {
@@ -151,6 +160,14 @@
       "files": {
         "SKILL.md": "9d01bfeef6869fe72b8a594bf399fd392ed9543923b0cb28fee2029e8b72b9ac",
         "references/orchestrator_prompt_patterns.md": "7fe0934d39184b6bea218e3cc98acb9ff291aa89e569eaa81e659f176c3ae8bf"
+      }
+    },
+    "refresh-skills-automation": {
+      "plugin": "agy-onboarding",
+      "skill": "refresh-skills-automation",
+      "treeSha256": "ed5521eb12345b1d",
+      "files": {
+        "SKILL.md": "a53d7ad4c3dbad1836f0a7f1e687e8e89a6a640759ca987c71dc6ef84a6e2501"
       }
     },
     "token-usage": {
@@ -385,8 +402,8 @@
         "index.html": "75a2dcb5f9a5c1d2a31e8f563a4e19177004a349bc4c71aa1aad5f29b6298659",
         "main.mjs": "9b98fafe7c90b8fd56c6b2ac0ca4ab78c1189a429ecd72e94870d2e31a53f559",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "dc2923ea0fb4b8c314014f5633aa5c257f3d70973bca6febacc03476bb9da435",
-        "sidecar.json": "bdff356fa26cfc5d9f4d9fa3edb831d67e64403f7087886703c12432d15b7238",
+        "seed_prompts_catalog.mjs": "462215a2824e5607bc5917dd25ab59853b74f1ce595655150e8837ecf201d9a2",
+        "sidecar.json": "5767027e2ace74d91b9312270159d18564082cf4219b7c5278b3a98bdda9e14e",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "1d9037545fa5899447b85a34264ed1f72d84b03f902b8b913c6fd9cfa3150c91",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
@@ -411,13 +428,13 @@
         "index.html": "656c27610258dcf24aacf3b1524c60244e166ece033dff4c3e1d2280041f7191",
         "main.mjs": "53d01b21bf43b590934c615965dfe4c7574d09ce367b0cd33b39f4ce0df8c454",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "dc2923ea0fb4b8c314014f5633aa5c257f3d70973bca6febacc03476bb9da435",
+        "seed_prompts_catalog.mjs": "462215a2824e5607bc5917dd25ab59853b74f1ce595655150e8837ecf201d9a2",
         "sidecar.json": "b7b2ae2acaa7cd2cdea56dc5373dd36965fbbe5312b00b04e5d55e741a9a7bf5",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "f3ad32484a6a6fa345adf6ad9d500539d2992d03b5fbc2fb22582069043956f1",
+        "styles.css": "f522ccd01c4cb139df64d59878b4e89555aa7ae099f49b573c93ce47959a9e55",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
-        "tokeneconomics_and_updates_ui.js": "113e5e0165a524c447571f53ee08d838841e8997ca3d6399c05ef73988ae6a9e",
+        "tokeneconomics_and_updates_ui.js": "e8af8e2b4a1af59267b346fb96aca14b1e99d14728d41cccf2541370c588ae07",
         "assets/emoji/1f30a.png": "2208a96a3aff677dbd44c036ee9eca6b5722476896e04bb26ce0ae25577382a9",
         "assets/emoji/1f36a.png": "805abcbda345abaad5fbb8ef825a7dcc3cf6a0d0431a76a166a825225e939214",
         "assets/emoji/1f48e.png": "b4ccf3e216b2e34b9bac35eebde66480f35f1d68a05f4d79096d4517e63167e9",

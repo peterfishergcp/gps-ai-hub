@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Antigravity Certified — Workshop Completion Badge</title>
+<style>
+  :root {
+    --navy: #053254;
+    --navy-deep: #021a2e;
+    --gold: #d5a245;
+    --gold-light: #f6d365;
+    --accent: #2563EB;
+    --surface: #0b1622;
+    --panel: #102133;
+    --border: rgba(213, 162, 69, 0.3);
+    --fg: #f8fafc;
+    --muted: #b6c6d6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #0d3a5c 0%, var(--surface) 58%, #070f18 100%);
+    color: var(--fg);
+    padding: 20px 18px 40px;
+    overflow-x: hidden;
+  }
+  .confetti-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 50;
+  }
+  .confetti-piece {
+    position: absolute;
+    top: -16px;
+    width: 10px;
+    height: 16px;
+    border-radius: 2px;
+    opacity: 0;
+    animation: confettiFall var(--dur, 3.2s) cubic-bezier(0.2, 0.65, 0.35, 1) var(--delay, 0s) forwards;
+  }
+  @keyframes confettiFall {
+    0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+    82% { opacity: 0.95; }
+    100% { transform: translate3d(var(--drift, 40px), 102vh, 0) rotate(var(--rot, 540deg)); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .confetti-layer { display: none !important; }
+  }
+  .shell {
+    max-width: 980px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(16, 33, 51, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+  }
+  .toolbar-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .pill-tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(213, 162, 69, 0.2);
+    border: 1px solid rgba(246, 211, 101, 0.55);
+    color: var(--gold-light);
+  }
+  .toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 7px 14px;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--fg);
+    transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+  }
+  button:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(246, 211, 101, 0.65);
+  }
+  button:active { transform: translateY(1px); }
+  .btn-gold {
+    background: linear-gradient(135deg, #f6d365 0%, #d5a245 100%);
+    color: #081a2b;
+    border-color: #f6d365;
+    font-weight: 700;
+  }
+  .btn-gold:hover {
+    background: linear-gradient(135deg, #fde087 0%, #e0b052 100%);
+  }
+  .btn-accent {
+    background: rgba(37, 99, 235, 0.24);
+    border-color: rgba(96, 165, 250, 0.65);
+    color: #ffffff;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    justify-content: center;
+  }
+  .tab-btn.active {
+    background: #ffffff;
+    color: #053254;
+    border-color: #ffffff;
+    font-weight: 700;
+  }
+  .stage {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+    background: rgba(5, 21, 36, 0.6);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    margin-bottom: 18px;
+  }
+  .stage svg {
+    display: block;
+    height: auto;
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  }
+  #badge-square { width: min(560px, 100%); }
+  #badge-wide { width: min(920px, 100%); }
+  .hidden { display: none !important; }
+  .editor-card {
+    background: rgba(16, 33, 51, 0.84);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px 14px;
+    margin-bottom: 12px;
+  }
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .field input {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(2, 20, 36, 0.8);
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .field input:focus {
+    outline: none;
+    border-color: var(--gold-light);
+  }
+  .status-line {
+    text-align: center;
+    font-size: 12px;
+    color: var(--gold-light);
+    min-height: 18px;
+  }
+  @media print {
+    body { background: #ffffff; padding: 0; }
+    .toolbar, .tabs, .editor-card, .status-line, .confetti-layer { display: none !important; }
+    .stage { border: none; background: transparent; padding: 0; }
+    .stage svg { box-shadow: none; width: 100% !important; max-width: 720px; }
+  }
+</style>
+</head>
+<body>
+<div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
+<div class="shell">
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span>Antigravity Certified Badge</span>
+      <span class="pill-tag">10/10 Unlocked</span>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" class="btn-gold" id="btn-dl-square">Download Badge PNG (1800x1800)</button>
+      <button type="button" class="btn-accent" id="btn-dl-wide">Download LinkedIn PNG (1600x900)</button>
+      <button type="button" id="btn-copy-post">Copy Share Post</button>
+      <button type="button" id="btn-confetti">Celebrate</button>
+      <button type="button" id="btn-print">Print / PDF</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Badge format">
+    <button type="button" class="tab-btn active" id="tab-square" role="tab" aria-selected="true">Square Emblem Badge</button>
+    <button type="button" class="tab-btn" id="tab-wide" role="tab" aria-selected="false">Wide LinkedIn / Teams Card</button>
+  </div>
+
+  <div class="stage">
+    <!-- SQUARE COMPLETION BADGE (1200x1200 viewBox -> exported 1800x1800 PNG) -->
+    <svg id="badge-square" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" role="img" aria-label="Antigravity Certified Workshop Completion Badge">
+      <defs>
+        <radialGradient id="sqBg" cx="50%" cy="38%" r="68%">
+          <stop offset="0%" stop-color="#0d4a78"/>
+          <stop offset="55%" stop-color="#053254"/>
+          <stop offset="100%" stop-color="#021728"/>
+        </radialGradient>
+        <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fff0b3"/>
+          <stop offset="30%" stop-color="#f6d365"/>
+          <stop offset="68%" stop-color="#d5a245"/>
+          <stop offset="100%" stop-color="#9c6b16"/>
+        </linearGradient>
+        <linearGradient id="goldRev" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fff2bd"/>
+          <stop offset="50%" stop-color="#d5a245"/>
+          <stop offset="100%" stop-color="#8b5e10"/>
+        </linearGradient>
+        <linearGradient id="prismA" x1="15%" y1="90%" x2="85%" y2="10%">
+          <stop offset="0%" stop-color="#34A853"/>
+          <stop offset="34%" stop-color="#4285F4"/>
+          <stop offset="68%" stop-color="#FBBC05"/>
+          <stop offset="100%" stop-color="#EA4335"/>
+        </linearGradient>
+        <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#065f46"/>
+          <stop offset="50%" stop-color="#059669"/>
+          <stop offset="100%" stop-color="#065f46"/>
+        </linearGradient>
+        <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#f6d365" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#f6d365" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- Card Backdrop -->
+      <rect width="1200" height="1200" rx="72" fill="#031322"/>
+      <rect x="26" y="26" width="1148" height="1148" rx="58" fill="url(#sqBg)" stroke="url(#goldGrad)" stroke-width="5"/>
+      <rect x="46" y="46" width="1108" height="1108" rx="46" fill="none" stroke="rgba(246,211,101,0.28)" stroke-width="2" stroke-dasharray="10 8"/>
+
+      <!-- Subtle radial glow -->
+      <circle cx="600" cy="430" r="390" fill="url(#centerGlow)"/>
+
+      <!-- Decorative corner stars -->
+      <g fill="#f6d365" opacity="0.72">
+        <path d="M120 120 l6 16 l16 6 l-16 6 l-6 16 l-6 -16 l-16 -6 l16 -6 z"/>
+        <path d="M1080 120 l6 16 l16 6 l-16 6 l-6 16 l-6 -16 l-16 -6 l16 -6 z"/>
+        <path d="M120 1048 l6 16 l16 6 l-16 6 l-6 16 l-6 -16 l-16 -6 l16 -6 z"/>
+        <path d="M1080 1048 l6 16 l16 6 l-16 6 l-6 16 l-6 -16 l-16 -6 l16 -6 z"/>
+      </g>
+
+      <!-- Outer Octagonal Gold Crest Ring -->
+      <circle cx="600" cy="600" r="505" fill="none" stroke="url(#goldGrad)" stroke-width="10"/>
+      <circle cx="600" cy="600" r="486" fill="none" stroke="rgba(255,240,179,0.35)" stroke-width="2.5"/>
+      <circle cx="600" cy="600" r="468" fill="none" stroke="url(#goldRev)" stroke-width="3" stroke-dasharray="4 10"/>
+
+      <!-- Top Header Band -->
+      <rect x="355" y="162" width="490" height="48" rx="24" fill="rgba(2,23,40,0.72)" stroke="url(#goldGrad)" stroke-width="2"/>
+      <text x="600" y="194" text-anchor="middle" fill="#f6d365" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="6">GOOGLE ANTIGRAVITY</text>
+
+      <!-- Center Prism Emblem -->
+      <g transform="translate(600, 318)">
+        <circle cx="0" cy="0" r="76" fill="#041e34" stroke="url(#goldGrad)" stroke-width="4.5"/>
+        <circle cx="0" cy="0" r="64" fill="none" stroke="rgba(246,211,101,0.3)" stroke-width="1.5"/>
+        <!-- Antigravity stylized arch prism -->
+        <path d="M-38 34 C-22 -14 -10 -42 0 -42 C10 -42 22 -14 38 34 C25 22 14 14 0 14 C-14 14 -25 22 -38 34 Z" fill="url(#prismA)"/>
+        <path d="M-13 6 C-7 -12 -3 -22 0 -22 C3 -22 7 -12 13 6 C7 2 3 0 0 0 C-3 0 -7 2 -13 6 Z" fill="#041e34"/>
+      </g>
+
+      <!-- Stars flanking emblem -->
+      <g fill="#f6d365">
+        <polygon points="462,306 466,317 478,317 468,324 472,336 462,329 452,336 456,324 446,317 458,317"/>
+        <polygon points="416,312 419,320 427,320 421,325 423,333 416,328 409,333 411,325 405,320 413,320" opacity="0.75"/>
+        <polygon points="738,306 742,317 754,317 744,324 748,336 738,329 728,336 732,324 722,317 734,317"/>
+        <polygon points="784,312 787,320 795,320 789,325 791,333 784,328 777,333 779,325 773,320 781,320" opacity="0.75"/>
+      </g>
+
+      <!-- Main Title -->
+      <text x="600" y="468" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="60" font-weight="800" letter-spacing="4">ANTIGRAVITY</text>
+      <text x="600" y="528" text-anchor="middle" fill="url(#goldGrad)" font-family="Segoe UI, Arial, sans-serif" font-size="44" font-weight="800" letter-spacing="10">CERTIFIED</text>
+
+      <!-- Edition Ribbon -->
+      <rect x="240" y="558" width="720" height="44" rx="22" fill="#2563EB" stroke="rgba(255,240,179,0.55)" stroke-width="1.5"/>
+      <text x="600" y="587" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="3">PUBLIC SECTOR · WORKSHOP GRADUATE</text>
+
+      <!-- Gold Divider + Label -->
+      <line x1="250" y1="646" x2="480" y2="646" stroke="url(#goldGrad)" stroke-width="2" opacity="0.75"/>
+      <text x="600" y="653" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="600" letter-spacing="4">AWARDED TO</text>
+      <line x1="720" y1="646" x2="950" y2="646" stroke="url(#goldGrad)" stroke-width="2" opacity="0.75"/>
+
+      <!-- Recipient Name (auto-sized by script) -->
+      <text id="sq-name" x="600" y="732" text-anchor="middle" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="64" font-weight="700">{{USER_NAME}}</text>
+      <text id="sq-title" x="600" y="782" text-anchor="middle" fill="#f6d365" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="600">{{USER_TITLE}}</text>
+      <text id="sq-org" x="600" y="820" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="500">{{USER_ORG}}</text>
+
+      <!-- Completion Pill -->
+      <rect x="305" y="866" width="590" height="54" rx="27" fill="url(#ribbonGrad)" stroke="#6ee7b7" stroke-width="2"/>
+      <text x="600" y="901" text-anchor="middle" fill="#ecfdf5" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">&#x2713; 10/10 QUICK ADOPTION CHECKLIST</text>
+
+      <!-- Date & Footer -->
+      <text id="sq-date" x="600" y="970" text-anchor="middle" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" letter-spacing="2">COMPLETED {{COMPLETION_DATE}}</text>
+      <text x="600" y="1024" text-anchor="middle" fill="#d5a245" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="4">OFFICIAL COMPLETION BADGE · GOOGLE ANTIGRAVITY SUITE</text>
+    </svg>
+
+    <!-- WIDE LINKEDIN / TEAMS CARD (1600x900 viewBox -> exported 1600x900 PNG) -->
+    <svg id="badge-wide" class="hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Antigravity Certified LinkedIn Share Card">
+      <defs>
+        <linearGradient id="wdBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#0a3f68"/>
+          <stop offset="52%" stop-color="#053254"/>
+          <stop offset="100%" stop-color="#021526"/>
+        </linearGradient>
+        <linearGradient id="wdGold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fff0b3"/>
+          <stop offset="40%" stop-color="#f6d365"/>
+          <stop offset="100%" stop-color="#a8741a"/>
+        </linearGradient>
+        <linearGradient id="wdPrism" x1="15%" y1="90%" x2="85%" y2="10%">
+          <stop offset="0%" stop-color="#34A853"/>
+          <stop offset="34%" stop-color="#4285F4"/>
+          <stop offset="68%" stop-color="#FBBC05"/>
+          <stop offset="100%" stop-color="#EA4335"/>
+        </linearGradient>
+      </defs>
+
+      <rect width="1600" height="900" rx="44" fill="#031322"/>
+      <rect x="24" y="24" width="1552" height="852" rx="34" fill="url(#wdBg)" stroke="url(#wdGold)" stroke-width="5"/>
+      <rect x="44" y="44" width="1512" height="812" rx="24" fill="none" stroke="rgba(246,211,101,0.28)" stroke-width="2" stroke-dasharray="10 8"/>
+
+      <!-- Left Medallion -->
+      <g transform="translate(345, 450)">
+        <circle cx="0" cy="0" r="245" fill="#041e34" stroke="url(#wdGold)" stroke-width="10"/>
+        <circle cx="0" cy="0" r="224" fill="none" stroke="rgba(255,240,179,0.4)" stroke-width="2"/>
+        <circle cx="0" cy="0" r="208" fill="none" stroke="url(#wdGold)" stroke-width="3" stroke-dasharray="4 9"/>
+        <path d="M-76 30 C-44 -66 -20 -122 0 -122 C20 -122 44 -66 76 30 C50 6 28 -10 0 -10 C-28 -10 -50 6 -76 30 Z" fill="url(#wdPrism)"/>
+        <path d="M-26 -26 C-14 -62 -6 -82 0 -82 C6 -82 14 -62 26 -26 C14 -34 6 -38 0 -38 C-6 -38 -14 -34 -26 -26 Z" fill="#041e34"/>
+        <text x="0" y="96" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="800" letter-spacing="3">ANTIGRAVITY</text>
+        <text x="0" y="134" text-anchor="middle" fill="url(#wdGold)" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="800" letter-spacing="6">CERTIFIED</text>
+        <rect x="-112" y="156" width="224" height="34" rx="17" fill="#059669" stroke="#6ee7b7" stroke-width="1.5"/>
+        <text x="0" y="179" text-anchor="middle" fill="#ecfdf5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="1.5">&#x2713; 10/10 COMPLETE</text>
+      </g>
+
+      <!-- Vertical Gold Divider -->
+      <line x1="650" y1="145" x2="650" y2="755" stroke="url(#wdGold)" stroke-width="2.5" opacity="0.55"/>
+
+      <!-- Right Certificate Details -->
+      <rect x="708" y="148" width="560" height="44" rx="22" fill="#2563EB" stroke="rgba(255,240,179,0.55)" stroke-width="1.5"/>
+      <text x="988" y="177" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="2.5">PUBLIC SECTOR · WORKSHOP GRADUATE</text>
+
+      <text x="708" y="264" fill="#f6d365" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="5">CERTIFICATE OF COMPLETION</text>
+      <text x="708" y="344" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="1">Antigravity Certified</text>
+
+      <text x="708" y="422" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" letter-spacing="3">PROUDLY AWARDED TO</text>
+      <text id="wd-name" x="708" y="502" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="66" font-weight="700">{{USER_NAME}}</text>
+      <text id="wd-title" x="708" y="552" fill="#f6d365" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="600">{{USER_TITLE}}</text>
+      <text id="wd-org" x="708" y="590" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="500">{{USER_ORG}}</text>
+
+      <!-- Milestone Pills -->
+      <g transform="translate(708, 636)">
+        <rect x="0" y="0" width="248" height="44" rx="22" fill="rgba(255,255,255,0.09)" stroke="rgba(246,211,101,0.45)" stroke-width="1.5"/>
+        <text x="124" y="28" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600">&#x2713; Workspace Connected</text>
+
+        <rect x="266" y="0" width="222" height="44" rx="22" fill="rgba(255,255,255,0.09)" stroke="rgba(246,211,101,0.45)" stroke-width="1.5"/>
+        <text x="377" y="28" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600">&#x2713; Skills Automated</text>
+
+        <rect x="506" y="0" width="218" height="44" rx="22" fill="rgba(255,255,255,0.09)" stroke="rgba(246,211,101,0.45)" stroke-width="1.5"/>
+        <text x="615" y="28" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600">&#x2713; Real Hub Synced</text>
+      </g>
+
+      <text id="wd-date" x="708" y="746" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" letter-spacing="1.5">Awarded {{COMPLETION_DATE}} · Google Antigravity · Google Antigravity Suite</text>
+    </svg>
+  </div>
+
+  <div class="editor-card" aria-label="Customize badge details">
+    <div class="field">
+      <label for="inp-name">Recipient Name</label>
+      <input id="inp-name" type="text" maxlength="60" value="{{USER_NAME}}">
+    </div>
+    <div class="field">
+      <label for="inp-title">Role / Title</label>
+      <input id="inp-title" type="text" maxlength="70" value="{{USER_TITLE}}">
+    </div>
+    <div class="field">
+      <label for="inp-org">Agency / Organization</label>
+      <input id="inp-org" type="text" maxlength="70" value="{{USER_ORG}}">
+    </div>
+    <div class="field">
+      <label for="inp-date">Completion Date</label>
+      <input id="inp-date" type="text" maxlength="40" value="{{COMPLETION_DATE}}">
+    </div>
+  </div>
+  <div class="status-line" id="status-line" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  var inpName = document.getElementById('inp-name');
+  var inpTitle = document.getElementById('inp-title');
+  var inpOrg = document.getElementById('inp-org');
+  var inpDate = document.getElementById('inp-date');
+  var sqName = document.getElementById('sq-name');
+  var sqTitle = document.getElementById('sq-title');
+  var sqOrg = document.getElementById('sq-org');
+  var sqDate = document.getElementById('sq-date');
+  var wdName = document.getElementById('wd-name');
+  var wdTitle = document.getElementById('wd-title');
+  var wdOrg = document.getElementById('wd-org');
+  var wdDate = document.getElementById('wd-date');
+  var statusLine = document.getElementById('status-line');
+  var svgSquare = document.getElementById('badge-square');
+  var svgWide = document.getElementById('badge-wide');
+  var tabSquare = document.getElementById('tab-square');
+  var tabWide = document.getElementById('tab-wide');
+  var confettiLayer = document.getElementById('confetti-layer');
+  var suiteFooter = "Google Antigravity Suite";
+  var shareTag = "#GoogleAntigravity #PublicSectorAI #AIAdoption";
+
+  function setStatus(msg) {
+    statusLine.textContent = msg;
+  }
+
+  function slugify(s) {
+    return String(s || 'graduate')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'graduate';
+  }
+
+  function fitFont(el, text, baseSize, maxChars, minSize) {
+    var len = String(text || '').length;
+    var size = baseSize;
+    if (len > maxChars) {
+      size = Math.max(minSize, Math.floor((baseSize * maxChars) / len));
+    }
+    el.setAttribute('font-size', String(size));
+  }
+
+  function syncText() {
+    var name = (inpName.value || '').trim() || 'Workshop Graduate';
+    var title = (inpTitle.value || '').trim();
+    var org = (inpOrg.value || '').trim() || "Public Sector Operations";
+    var dt = (inpDate.value || '').trim() || new Date().toISOString().slice(0, 10);
+
+    sqName.textContent = name;
+    fitFont(sqName, name, 64, 18, 30);
+    sqTitle.textContent = title;
+    fitFont(sqTitle, title, 26, 38, 17);
+    sqOrg.textContent = org;
+    fitFont(sqOrg, org, 23, 42, 16);
+    sqDate.textContent = 'COMPLETED ' + dt.toUpperCase();
+
+    wdName.textContent = name;
+    fitFont(wdName, name, 66, 18, 32);
+    wdTitle.textContent = title;
+    fitFont(wdTitle, title, 26, 40, 17);
+    wdOrg.textContent = org;
+    fitFont(wdOrg, org, 23, 44, 16);
+    wdDate.textContent = 'Awarded ' + dt + ' \u00B7 Google Antigravity \u00B7 ' + suiteFooter;
+  }
+
+  function setActiveTab(which) {
+    var showSq = which === 'square';
+    svgSquare.classList.toggle('hidden', !showSq);
+    svgWide.classList.toggle('hidden', showSq);
+    tabSquare.classList.toggle('active', showSq);
+    tabWide.classList.toggle('active', !showSq);
+    tabSquare.setAttribute('aria-selected', showSq ? 'true' : 'false');
+    tabWide.setAttribute('aria-selected', !showSq ? 'true' : 'false');
+  }
+
+  function triggerDownload(href, filename) {
+    var a = document.createElement('a');
+    a.setAttribute('href', href);
+    a.setAttribute('download', filename);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function exportSvgToPng(svgEl, width, height, filename) {
+    syncText();
+    setStatus('Rendering crisp ' + width + 'x' + height + ' PNG...');
+    var clone = svgEl.cloneNode(true);
+    clone.classList.remove('hidden');
+    clone.setAttribute('width', String(width));
+    clone.setAttribute('height', String(height));
+    var xml = new XMLSerializer().serializeToString(clone);
+    var img = new Image();
+    var blobUrl = '';
+    var usedDataUrl = false;
+
+    function renderToCanvas() {
+      try {
+        var canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        if (canvas.toBlob) {
+          canvas.toBlob(function (pngBlob) {
+            if (!pngBlob) {
+              setStatus('PNG export unavailable in this viewer. Use Print / PDF or open the downloaded HTML in Chrome/Edge.');
+              return;
+            }
+            var outUrl = URL.createObjectURL(pngBlob);
+            triggerDownload(outUrl, filename);
+            setTimeout(function () { URL.revokeObjectURL(outUrl); }, 4000);
+            setStatus('Saved ' + filename + ' (' + width + 'x' + height + ' PNG).');
+          }, 'image/png');
+        } else {
+          var dataUrl = canvas.toDataURL('image/png');
+          triggerDownload(dataUrl, filename);
+          setStatus('Saved ' + filename + ' (' + width + 'x' + height + ' PNG).');
+        }
+      } catch (err) {
+        setStatus('Could not export PNG directly inside sandboxed frame — open this HTML in Chrome/Edge and click Download PNG.');
+      }
+    }
+
+    img.onload = renderToCanvas;
+    img.onerror = function () {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      if (!usedDataUrl) {
+        usedDataUrl = true;
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+      } else {
+        setStatus('SVG rasterization blocked — try Print / PDF or open this file in Chrome/Edge.');
+      }
+    };
+
+    try {
+      var svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+      blobUrl = URL.createObjectURL(svgBlob);
+      img.src = blobUrl;
+    } catch (e) {
+      usedDataUrl = true;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+    }
+  }
+
+  function launchConfetti() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    while (confettiLayer.firstChild) {
+      confettiLayer.removeChild(confettiLayer.firstChild);
+    }
+    var colors = ['#f6d365', '#d5a245', '#34A853', '#4285F4', '#FBBC05', '#EA4335', '#ffffff'];
+    for (var i = 0; i < 48; i++) {
+      var piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.left = Math.round((i * 2.1 + (i % 5) * 3.7) % 100) + '%';
+      piece.style.backgroundColor = colors[i % colors.length];
+      piece.style.setProperty('--dur', (2.3 + (i % 7) * 0.28).toFixed(2) + 's');
+      piece.style.setProperty('--delay', ((i % 9) * 0.09).toFixed(2) + 's');
+      piece.style.setProperty('--drift', (((i % 2 === 0 ? 1 : -1) * (25 + (i % 6) * 22))) + 'px');
+      piece.style.setProperty('--rot', (360 + (i % 5) * 140) + 'deg');
+      confettiLayer.appendChild(piece);
+    }
+  }
+
+  tabSquare.addEventListener('click', function () { setActiveTab('square'); });
+  tabWide.addEventListener('click', function () { setActiveTab('wide'); });
+  inpName.addEventListener('input', syncText);
+  inpTitle.addEventListener('input', syncText);
+  inpOrg.addEventListener('input', syncText);
+  inpDate.addEventListener('input', syncText);
+
+  document.getElementById('btn-dl-square').addEventListener('click', function () {
+    exportSvgToPng(svgSquare, 1800, 1800, 'antigravity-certified-' + slugify(inpName.value) + '-badge.png');
+  });
+  document.getElementById('btn-dl-wide').addEventListener('click', function () {
+    exportSvgToPng(svgWide, 1600, 900, 'antigravity-certified-' + slugify(inpName.value) + '-linkedin.png');
+  });
+  document.getElementById('btn-print').addEventListener('click', function () {
+    window.print();
+  });
+  document.getElementById('btn-confetti').addEventListener('click', function () {
+    launchConfetti();
+    setStatus('Congratulations on completing the 10/10 Quick Adoption Checklist!');
+  });
+  document.getElementById('btn-copy-post').addEventListener('click', function () {
+    var name = (inpName.value || '').trim() || 'I';
+    var org = (inpOrg.value || '').trim();
+    var post =
+      'Excited to share that I completed the ' +
+      suiteFooter +
+      ' hands-on workshop and earned my Antigravity Certified badge (10/10 Quick Adoption Checklist)' +
+      (org ? ' with ' + org : '') +
+      '! ' +
+      shareTag;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(post).then(
+        function () { setStatus('Copied shareable Teams/LinkedIn post to clipboard for ' + name + '.'); },
+        function () { setStatus(post); }
+      );
+    } else {
+      setStatus(post);
+    }
+  });
+
+  syncText();
+  launchConfetti();
+})();
+</script>
+</body>
+</html>
