@@ -1,7 +1,7 @@
 {
-  "suiteVersion": "2.3.11",
-  "updatedAt": "2026-12-03T02:13:13Z",
-  "skillCount": 40,
+  "suiteVersion": "2.3.12",
+  "updatedAt": "2026-12-03T02:47:04Z",
+  "skillCount": 42,
   "skillManifest": {
     "automations": {
       "plugin": "wv-automations",
@@ -98,6 +98,15 @@
         "references/blueprint_and_parity_checklist.md": "afffe40ddb81c4d27fefad51f8f65c207dc9662807ae9cf21e582d06365259fb"
       }
     },
+    "agy-badge": {
+      "plugin": "wv-onboarding",
+      "skill": "agy-badge",
+      "treeSha256": "7cf587c716fefece",
+      "files": {
+        "SKILL.md": "e97f700a0b038d60889797b8dc23297f757d867cc72809babc34b04f35513520",
+        "assets/badge-template.html": "0217500a495cbcf3fb9e0e4c0ae54c6b3d55ec0862dea660d91e938bcf04afad"
+      }
+    },
     "daily-brief": {
       "plugin": "wv-onboarding",
       "skill": "daily-brief",
@@ -142,6 +151,14 @@
         "references/orchestrator_prompt_patterns.md": "daaf89b5b186c93a986448051965e38383b4feb6700461cbf54e29856c9f2596"
       }
     },
+    "refresh-skills-automation": {
+      "plugin": "wv-onboarding",
+      "skill": "refresh-skills-automation",
+      "treeSha256": "3d637998681b8b4f",
+      "files": {
+        "SKILL.md": "67125c8079387f830107c80f82c3054ab19d078253a40e5373fbb8b26e55c8c2"
+      }
+    },
     "token-usage": {
       "plugin": "wv-onboarding",
       "skill": "token-usage",
@@ -164,12 +181,12 @@
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "5b8eeb7a76db1bb7",
+      "treeSha256": "0bb127d325abcc74",
       "files": {
-        "SKILL.md": "3b25f8bbecb011e4be827b98d6181f371ac52333b6ffb7c7c874eac84a2933bf",
+        "SKILL.md": "708d2527fba67ecd46fc49c417581f72a7e2cb05290b1e9535d3453f8acb4e51",
         "scripts/incremental-sync.mjs": "6201de27484e8e682a6ea90695d9d161630ae3a86dc3be11e3c5eaa02ae6a95e",
-        "scripts/install-wv-suite.ps1": "e0852dec3cebb9634fec576c36caa86e4cda416905c036406472da9511cb855a",
-        "scripts/install-wv-suite.sh": "6b9eb58b627910edfbe3ea7a2685c84bec2351beff5cb8d1755bb53ede9535aa"
+        "scripts/install-wv-suite.ps1": "6c0c03e99152b212cc059011344fd798a5f87a42d1a59d631aac53dd60ffa488",
+        "scripts/install-wv-suite.sh": "2ab69cdd9a7df064ac9ac67d83b6e75aeecd791ac0336ff11a310f79b273fac2"
       }
     },
     "deep-research": {
@@ -386,8 +403,8 @@
         "index.html": "546f304ecd0fc2b28e781f0c943c9d1cce953cf18949c241893199744dbb3935",
         "main.mjs": "9e2fd5139a88170aafd1ccbd2df061fa8040c49eb7069ab81737947ee0d91709",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "89a91a25a60d0e35a8b975dcd22d32dce9ea78f2237c251a755ed683daa02b32",
-        "sidecar.json": "d82ba5bc1d2b2a90c7aad31845d9305048be9ee9ff9ae4f6bc6a2d9c850b4f5c",
+        "seed_prompts_catalog.mjs": "9e4d8b1375bed78c9ad78253edfb6908aec0fb781f361ac8847f0f3a64ce1144",
+        "sidecar.json": "33832e3ee0ebac6b0cd49cef1153d8316c12907a65b9b10f575e7c4849e89e99",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "c05a985c1785ec648cdf9d2de287b1960f8333b289a2dcd8a6c110e650619d3f",
         "token_meter.mjs": "2501074e7715e7b2c9d52fa481eb7435a6eb594e5121facd5814eca681ef478b",
@@ -412,13 +429,13 @@
         "index.html": "57e7179fb052e17f8c28d1c9b83ae3999aaf1ba80341d4a0891135ea262670a3",
         "main.mjs": "bd80192cb47c228e872221d641f75807b8ff19d30bc6f1b16e193c982e6998e7",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "89ac3664618dfa03391a045c7d2a04df39abb8e315d498b96501f0c2754c7222",
+        "seed_prompts_catalog.mjs": "fcdde7f846e82781d222b33ca4b68f1aa863a27ba4240b1755f2e892dd4eb682",
         "sidecar.json": "563089364ee82518b71127058cdec98e622195465d5e00331f124cf0c786348c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "73d10c96e2973cb9d5cd91562eb4dc766e5b1d6585b3d00ede7b5b0aa14f9c3d",
+        "styles.css": "abf5f3c0bbce3cd307a29fdc5ed1010e6b06f25c5dffece0ead8df7889ef67ba",
         "token_meter.mjs": "2501074e7715e7b2c9d52fa481eb7435a6eb594e5121facd5814eca681ef478b",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
-        "tokeneconomics_and_updates_ui.js": "113e5e0165a524c447571f53ee08d838841e8997ca3d6399c05ef73988ae6a9e",
+        "tokeneconomics_and_updates_ui.js": "e8af8e2b4a1af59267b346fb96aca14b1e99d14728d41cccf2541370c588ae07",
         "assets/emoji/1f30a.png": "2208a96a3aff677dbd44c036ee9eca6b5722476896e04bb26ce0ae25577382a9",
         "assets/emoji/1f36a.png": "805abcbda345abaad5fbb8ef825a7dcc3cf6a0d0431a76a166a825225e939214",
         "assets/emoji/1f48e.png": "b4ccf3e216b2e34b9bac35eebde66480f35f1d68a05f4d79096d4517e63167e9",

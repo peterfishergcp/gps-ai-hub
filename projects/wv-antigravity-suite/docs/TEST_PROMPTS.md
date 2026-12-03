@@ -8,7 +8,7 @@ Welcome to **Version 2.3.6** of the **State of West Virginia Antigravity Suite**
 >
 > • **3 Streamlined Sidebar Panels & Inline 🐻 Ask Clawy:** **WV My Hub** (renamed from WV Antigravity), **WV Skills** (now featuring inline **🐻 Ask Clawy** plain-English skill matching right beside the search bar), and **WV Preview** (searchable, newest-first deliverable viewer with **Save to Downloads ↓** and **Open in Browser ↗**). Legacy `wv-connectors` and `wv-coordinator` plugins are retired and automatically pruned on upgrade.
 >
-> • **Built-In Google Workspace Connectors & Security Hardening:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under **Customizations → Marketplace → Google Workspace** (replacing the retired local connector plugin). Includes pinned-tag `wv-v2.3.11` fail-closed SHA-256 verification, CSP-sandboxed previews, and 5 rebuilt West Virginia how-to videos inside **WV My Hub → Overview**.
+> • **Built-In Google Workspace Connectors & Security Hardening:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under **Customizations → Marketplace → Google Workspace** (replacing the retired local connector plugin). Includes pinned-tag `wv-v2.3.12` fail-closed SHA-256 verification, CSP-sandboxed previews, and 5 rebuilt West Virginia how-to videos inside **WV My Hub → Overview**.
 
 ## Before You Begin
 
@@ -32,7 +32,7 @@ Install the West Virginia Antigravity Suite by following the README at https://g
 ![Paste 1-Line Install Prompt Into a New Conversation](./img/wv-install-paste-v236.png)
 *Paste the 1-line install prompt directly into a new Antigravity conversation (optional Turbo mode during setup).*
 
-> **Note:** **Pinned Release Terminal / PowerShell Option (Zero Git, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** To run the pinned `wv-v2.3.11` installer directly from Windows PowerShell 5.1, run `$Tag="wv-v2.3.11"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. On macOS/Linux, run `TAG="wv-v2.3.11"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`. Upgrading from `v2.2.x` automatically removes deprecated `wv-connectors` and `wv-coordinator` folders—reload or restart Antigravity once the upgrade finishes so the left sidebar refreshes to the 3 panels.
+> **Note:** **Pinned Release Terminal / PowerShell Option (Zero Git, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** To run the pinned `wv-v2.3.12` installer directly from Windows PowerShell 5.1, run `$Tag="wv-v2.3.12"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. On macOS/Linux, run `TAG="wv-v2.3.12"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`. Upgrading from `v2.2.x` automatically removes deprecated `wv-connectors` and `wv-coordinator` folders—reload or restart Antigravity once the upgrade finishes so the left sidebar refreshes to the 3 panels.
 
 **Step 3 — Open the 3 West Virginia Panels:** Look under **Plugins** on the left sidebar of Antigravity Desktop. You will see three streamlined West Virginia panels (**WV My Hub**, **WV Skills**, and **WV Preview**)—each with its own custom icon and a live hoverable token meter pill in the header.
 
@@ -45,12 +45,12 @@ The table below summarizes the three active panels in v2.3.6 and the fastest 1-c
 
 | Left-Sidebar Panel | Sidebar Icon | What It Does | Fastest 1-Click Action (No Copy-Paste) |
 | :--- | :--- | :--- | :--- |
-| **WV My Hub** | Antigravity Rainbow **A** | Daily command center with **Overview** (⚡ Orchestrator, 6-step Quick Adoption Checklist with Show Checklist restore toggle, and 5 WV video guides), AI Inbox **Action Items**, **Initiatives**, **Stakeholders**, and **TokenEconomics** (monthly pooled cap and spend playbooks). | Toggle **⚡ Orchestrator** on **Overview**, click **Reply** on an Action Item, or open **TokenEconomics**. |
+| **WV My Hub** | Antigravity Rainbow **A** | Daily command center with **Overview** (⚡ Orchestrator, 10-step Quick Adoption Checklist with Show Checklist restore toggle, and 5 WV video guides), AI Inbox **Action Items**, **Initiatives**, **Stakeholders**, and **TokenEconomics** (monthly pooled cap and spend playbooks). | Toggle **⚡ Orchestrator** on **Overview**, click **Reply** on an Action Item, or open **TokenEconomics**. |
 | **WV Skills** | Sparkles | Dedicated AI-Inbox Card Grid for all **38 suite skills** (including **WV State Skills**, `/gemini-frontend-design`, and `/deep-research`) plus auto-discovered **★ My Personal Skills** (`~/.gemini/config/skills/` and workspace `.gemini/skills/`), inline **🐻 Ask Clawy** plain-English skill finder, `+ New Skill`, Safe Export secret scanner, and &lt;1s **Sync Updates**. | Click **Run →** on any skill card, or click **🐻 Ask Clawy** beside the search bar. |
 | **WV Preview** | Magnifying Glass | Searchable, newest-first serverless visual viewer for WV Executive Dashboards, Frontend Web Portals, 16:9 Slide Decks, and Branded Flyers (0 local ports, CSP-sandboxed). | Filter artifacts by type or search, then click **Save to Downloads ↓** (shows exact Downloads path + Copy Path) or **Open in Browser ↗**. |
 
 ![WV My Hub Overview, 6-Step Adoption Checklist and Updates Hub](./img/wv-my-hub-overview-v236.png)
-*WV My Hub Overview with ⚡ Orchestrator prompt bar, 6-step Quick Adoption Checklist (including Connect Google Workspace), and live quota tracker.*
+*WV My Hub Overview with ⚡ Orchestrator prompt bar, 10-step Quick Adoption Checklist (including Connect Google Workspace), and live quota tracker.*
 
 ### 5 Rebuilt West Virginia How-To Video Guides (2.5–3 Min Each)
 
@@ -280,7 +280,7 @@ Run `/token-usage` and `/orchestrator-guide` for our West Virginia cohort:
 ### Option A — 1-Click Setup (No Copy-Paste Needed)
 
 1. Click **Customizations** in Antigravity's left sidebar, open **Marketplace → Google Workspace**, and click **`+`** next to **Google Docs**, **Google Sheets**, **Google Slides**, **Google Drive**, **Google Calendar**, and **Gmail** (authenticating with your `@wv.gov` account).
-2. Return to **WV My Hub → Overview** and verify step **2. Connect Google Workspace** turns green on your Quick Adoption Checklist.
+2. Return to **WV My Hub → Overview** and verify step **1. Connect Google Workspace** turns green on your Quick Adoption Checklist.
 
 ### Option B — Read-Only Workspace Verification Prompt (Optional Copy-Paste)
 
