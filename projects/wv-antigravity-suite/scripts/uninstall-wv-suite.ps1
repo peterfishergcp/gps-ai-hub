@@ -42,6 +42,15 @@ if (Test-Path $RulePath) {
   Remove-Item -Force -Path $RulePath
 }
 
+$RefreshSidecar = Join-Path $TargetConfigDir "sidecars\wv-weekly-skills-refresh"
+if (Test-Path $RefreshSidecar) {
+  Remove-Item -Recurse -Force -Path $RefreshSidecar
+}
+$SidecarsRoot = Join-Path $TargetConfigDir "sidecars"
+if ((Test-Path $SidecarsRoot) -and ((Get-ChildItem -Force -Path $SidecarsRoot | Measure-Object).Count -eq 0)) {
+  Remove-Item -Force -Path $SidecarsRoot
+}
+
 if ($PurgeMemoryData) {
   foreach ($d in @("wv-onboarding", "wv-coordinator", "wv-connectors", "wv-design-studio", "wv-antigravity")) {
     $dp = Join-Path $TargetConfigDir ("plugin_data\" + $d)

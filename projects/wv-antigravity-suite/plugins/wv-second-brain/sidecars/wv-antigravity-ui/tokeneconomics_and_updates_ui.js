@@ -111,32 +111,28 @@
     var sub = updatesState.subscription || {};
 
     var doneSet = new Set(Array.isArray(sub.completedMasterySteps) ? sub.completedMasterySteps : []);
-    // Auto-credit personal skill step if user already has >=1 personal skill
-    var myCat = ((ctx.appState && ctx.appState.skillsCatalog) || []).find(function (c) {
-      return c.categoryId === 'my-skills';
-    });
-    if (myCat && Array.isArray(myCat.skills) && myCat.skills.length > 0) {
-      doneSet.add('personal-skill');
-    }
     if (ctx.appState && ctx.appState.hasPreviewDeliverables) {
       doneSet.add('preview-dash');
     }
 
+    var defaultMemDir = ctx.isWv
+      ? '~/.gemini/antigravity/plugin_data/wv-antigravity/memory/'
+      : '~/.gemini/antigravity/plugin_data/my-antigravity/memory/';
+    var memDir =
+      ctx.appState && ctx.appState.vaultRoot
+        ? String(ctx.appState.vaultRoot).replace(/[\\/]+$/, '') + '/'
+        : defaultMemDir;
+    var suiteLabel = ctx.isWv ? 'West Virginia Antigravity Suite' : 'Generic Antigravity Suite';
+    var hubName = ctx.isWv ? 'WV My Hub' : 'My Hub';
+    var updateCmd = ctx.isWv ? '/wv-update' : '/agy-update';
+
     var steps = [
       {
-        id: 'run-skill',
-        label: '1. Run a 1-Click Skill',
-        onSelect: function () {
-          ctx.markMasteryStep('run-skill');
-          ctx.dispatchPrompt('/daily-brief Run my quick morning kickoff brief with my top 3 priorities.', '/daily-brief');
-        },
-      },
-      {
         id: 'connect-workspace',
-        label: '2. Connect Google Workspace',
+        label: '1. Connect Google Workspace',
         onSelect: function () {
           ctx.markMasteryStep('connect-workspace');
-          ctx.showToast('Open Customizations → Marketplace → Google Workspace in the left rail to enable Docs, Sheets, Slides, Drive, Calendar & Gmail!');
+          ctx.showToast('Open Customizations \u2192 Marketplace \u2192 Google Workspace in the left rail to enable Docs, Sheets, Slides, Drive, Calendar & Gmail!');
           ctx.dispatchPrompt(
             'Walk me through connecting Antigravity\'s built-in Google Workspace connectors (Google Docs, Sheets, Slides, Drive, Calendar, and Gmail) under Customizations -> Marketplace -> Google Workspace.',
             'Connect Google Workspace'
@@ -145,7 +141,7 @@
       },
       {
         id: 'preview-dash',
-        label: '3. Preview a Dashboard',
+        label: '2. Preview a Dashboard',
         onSelect: function () {
           ctx.markMasteryStep('preview-dash');
           var dashCmd = ctx.isWv ? '/wv-dashboard' : '/agy-dashboard';
@@ -156,24 +152,85 @@
         },
       },
       {
-        id: 'personal-skill',
-        label: '4. Explore Personal Skills',
+        id: 'refresh-skills-auto',
+        label: '3. Refresh Skills Automation',
         onSelect: function () {
-          ctx.markMasteryStep('personal-skill');
-          ctx.openSkillsExtension();
+          ctx.markMasteryStep('refresh-skills-auto');
+          ctx.dispatchPrompt(
+            '/refresh-skills-automation Refresh my installed ' +
+              suiteLabel +
+              ' skills right now using ' +
+              updateCmd +
+              ' and set up a weekly scheduled automation (default Mondays at 8:00 AM in my local IANA timezone) to refresh skills automatically.',
+            'Refresh Skills Automation'
+          );
+        },
+      },
+      {
+        id: 'remove-demo-data',
+        label: '4. Remove Demo Data',
+        onSelect: function () {
+          ctx.markMasteryStep('remove-demo-data');
+          ctx.dispatchPrompt(
+            'Remove ONLY the starter demo data inside ' +
+              memDir +
+              ' (do NOT sweep Gmail or Calendar yet, and do NOT modify profile/identity.md, profile/voice.md, or any real entries I added). ' +
+              'Delete only these seeded sample folders under initiatives/ if present: broadband-grant-round-3, records-modernization-pilot, portal-modernization, vendor-sla-renewal, claims-ingest-pipeline, auth-service-refactor, fy27-operating-plan. ' +
+              'Remove only starter sample lines in action_items.md (leaving clean empty ## P0, ## P1, ## P2, and ## Completed Archive headings if no real items remain) and starter sample rows in contacts.md (@example.org, @agency.example.gov, @county.example.gov, or Hannah Kim, Carla Jennings, Robert Vance, Dana Morales, Marcus Chen, Priya Nair, Elena Rostova, Devon Brooks, Samir Patel, Jordan Alvarez, Claire Bennett). ' +
+              'Confirm the exact directory cleaned and remind me to click Refresh in ' +
+              hubName +
+              '.',
+            'Remove Demo Data'
+          );
+        },
+      },
+      {
+        id: 'sync-real-data',
+        label: '5. Sync Hub with Real Data',
+        onSelect: function () {
+          ctx.markMasteryStep('sync-real-data');
+          ctx.dispatchPrompt(
+            '/replace-demo-data Clear any remaining starter demo items inside ' +
+              memDir +
+              ', sweep my connected Gmail and Calendar (sent-audit first), write my real open follow-ups, contacts, and initiatives into ' +
+              memDir +
+              ' in exact parser format, print action_items.md, and confirm the exact directory updated so I can click Refresh in ' +
+              hubName +
+              '.',
+            'Sync Hub with Real Data'
+          );
         },
       },
       {
         id: 'check-tokens',
-        label: '5. Check TokenEconomics Cap',
+        label: '6. TokenEconomics',
         onSelect: function () {
           ctx.markMasteryStep('check-tokens');
           ctx.switchTab('tokens');
         },
       },
       {
+        id: 'personal-skill',
+        label: '7. Explore Skills',
+        onSelect: function () {
+          ctx.markMasteryStep('personal-skill');
+          ctx.openSkillsExtension();
+        },
+      },
+      {
+        id: 'run-skill',
+        label: '8. Run a 1-Click Skill',
+        onSelect: function () {
+          ctx.markMasteryStep('run-skill');
+          ctx.dispatchPrompt(
+            '/daily-brief Run my quick morning kickoff brief using ' + memDir + ' with my top 3 priorities.',
+            '/daily-brief'
+          );
+        },
+      },
+      {
         id: 'watch-guide',
-        label: '6. Watch a 3-Min Walkthrough',
+        label: '9. Watch 3-Min Overview',
         onSelect: function () {
           ctx.markMasteryStep('watch-guide');
           activeUpdateTopic = 'videos';
@@ -182,8 +239,25 @@
           if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth' });
         },
       },
+      {
+        id: 'agy-badge',
+        label: '10. AGY Badge!',
+        isBadgeCta: true,
+        onSelect: function () {
+          ctx.markMasteryStep('agy-badge');
+          ctx.dispatchPrompt(
+            '/agy-badge Create my personalized celebration Antigravity Certified Workshop Completion Badge for the ' +
+              suiteLabel +
+              ' (check ' +
+              memDir +
+              'profile/identity.md for my name, role, and organization — ask me first if still blank or "Me") with instant Square and LinkedIn PNG download.',
+            'AGY Badge!'
+          );
+        },
+      },
     ];
 
+    var totalSteps = steps.length;
     var doneCount = steps.filter(function (s) {
       return doneSet.has(s.id);
     }).length;
@@ -206,8 +280,8 @@
             type: 'button',
             className: 'btn btn-ghost btn-sm',
             id: 'btn-show-checklist',
-            title: 'Show the 6-step Quick Adoption Checklist again',
-            text: 'Show Checklist (' + doneCount + '/6) \u25BE',
+            title: 'Show the ' + totalSteps + '-step Quick Adoption Checklist again',
+            text: 'Show Checklist (' + doneCount + '/' + totalSteps + ') \u25BE',
             onClick: async function () {
               if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
                 ctx.appState.updates.subscription.dismissedMastery = false;
@@ -225,7 +299,10 @@
       el('div', { className: 'mastery-top' }, [
         el('div', { className: 'topbar-actions' }, [
           el('strong', { style: { fontSize: '12.5px' }, text: 'Quick Adoption Checklist' }),
-          el('span', { className: 'badge badge-blue', text: doneCount + '/6 Unlocked' }),
+          el('span', {
+            className: 'badge ' + (doneCount === totalSteps ? 'badge-gold' : 'badge-blue'),
+            text: doneCount + '/' + totalSteps + ' Unlocked',
+          }),
         ]),
         el('button', {
           type: 'button',
@@ -247,10 +324,12 @@
         { className: 'mastery-steps' },
         steps.map(function (st) {
           var isDone = doneSet.has(st.id);
+          var cls = 'mastery-pill' + (st.isBadgeCta ? ' mastery-pill-badge' : '') + (isDone ? ' done' : '');
+          var prefix = isDone ? '\u2713 ' : st.isBadgeCta ? '\uD83C\uDFC6 ' : '';
           return el('button', {
             type: 'button',
-            className: 'mastery-pill' + (isDone ? ' done' : ''),
-            text: (isDone ? '\u2713 ' : '') + st.label,
+            className: cls,
+            text: prefix + st.label,
             onClick: st.onSelect,
           });
         })

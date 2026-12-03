@@ -18,6 +18,8 @@ for p in wv-onboarding wv-coordinator wv-connectors wv-design-studio wv-state-wo
 done
 
 rm -f "${TARGET_CONFIG_DIR}/rules/wv-voice-profile.md"
+rm -rf "${TARGET_CONFIG_DIR:?}/sidecars/wv-weekly-skills-refresh"
+rmdir "${TARGET_CONFIG_DIR}/sidecars" 2>/dev/null || true
 
 if [[ "${PURGE_DATA}" -eq 1 ]]; then
   for d in wv-onboarding wv-coordinator wv-connectors wv-design-studio wv-antigravity; do
