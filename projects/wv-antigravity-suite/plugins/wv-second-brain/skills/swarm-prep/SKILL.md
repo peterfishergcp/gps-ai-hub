@@ -11,7 +11,7 @@ Orchestrate the 4 subagents bundled in `wv-second-brain/agents/` in parallel so 
 
 | Subagent `TypeName` | Model | Role |
 | :--- | :--- | :--- |
-| `wv-context-memory-scout` | `flash` | Reads `~/.gemini/config/plugin_data/wv-antigravity/memory/` (`action_items.md`, `contacts.md`, `initiatives/<slug>/`) + connected MCP context |
+| `wv-context-memory-scout` | `flash` | Reads `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/` (`action_items.md`, `contacts.md`, `initiatives/<slug>/`) + connected MCP context |
 | `wv-scqa-redteam-critic` | `inherit` | Builds the Adversarial Minto Pyramid (SCQA) Critic (*Situation -> Complication -> Hard Questions -> Counter-Moves*) |
 | `wv-domain-solution-architect` | `inherit` | Authors the altitude-matched (`L100-L400`) talk track, `mermaid` diagram, and phased execution plan |
 | `wv-outbound-safety-auditor` | `flash` | Drafts the `[Draft-Only]` stakeholder follow-up recap and runs `wv-second-brain/scripts/scrub_and_slop_scanner.mjs` (or inline regex checks) |

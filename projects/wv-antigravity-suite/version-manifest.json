@@ -1,14 +1,14 @@
 {
-  "suiteVersion": "2.3.10",
-  "updatedAt": "2026-12-02T17:47:00Z",
-  "skillCount": 39,
+  "suiteVersion": "2.3.11",
+  "updatedAt": "2026-12-03T02:13:13Z",
+  "skillCount": 40,
   "skillManifest": {
     "automations": {
       "plugin": "wv-automations",
       "skill": "automations",
-      "treeSha256": "931bd13053265d78",
+      "treeSha256": "40702c75f90ffde9",
       "files": {
-        "SKILL.md": "b04a576e2ef3dda0f7151e509b65cc25490fec96855c8a63371451c0affa97d6"
+        "SKILL.md": "36e7744c44949aa1cb74f62affbb0da331b8beffe258a6531643616cc191d115"
       }
     },
     "doc-design": {
@@ -101,9 +101,9 @@
     "daily-brief": {
       "plugin": "wv-onboarding",
       "skill": "daily-brief",
-      "treeSha256": "5e0f772e4d2315f0",
+      "treeSha256": "9f89a69d4bdc5be1",
       "files": {
-        "SKILL.md": "fec021509a0a56cabcdaf877e8aec55f4058eb5cf89b5815f6d5744178bffe1f",
+        "SKILL.md": "4eac94ac1f43556559747509c6810a309ed1bbc4f12f70be582c9ae49c2e90b1",
         "references/meetings_project_playbook.md": "acc75d4430fad541539ddf0c31a6f600f1d011f7b29da20b0bc2d2016660a311"
       }
     },
@@ -127,10 +127,10 @@
     "my-voice": {
       "plugin": "wv-onboarding",
       "skill": "my-voice",
-      "treeSha256": "c049802284654b0b",
+      "treeSha256": "f3f751312525549d",
       "files": {
-        "SKILL.md": "bf31cbff4fe6d42ecaa35abe5225b50b6897ccad4d1112f2742707d2c048080d",
-        "references/correspondence_playbook.md": "8e0a58b17105cb0a04e698345e50b8ebdf383cce3dfd7b6df9466a0e427f9861"
+        "SKILL.md": "7e8ebb4ec50fc563014b93e14d4977de7b7e1b5e5dc59b1034e8ab6d5523836b",
+        "references/correspondence_playbook.md": "93aac3cbe2493312c70529dd672d77d5a9336e2853802dcae307cf57ff054066"
       }
     },
     "orchestrator-guide": {
@@ -155,21 +155,21 @@
     "wv-onboard": {
       "plugin": "wv-onboarding",
       "skill": "wv-onboard",
-      "treeSha256": "b06917a37b918a6b",
+      "treeSha256": "3e7f66cc81c83084",
       "files": {
-        "SKILL.md": "171302d947678c967785b28141b6fba8138b67612ca617b108c252d88eae6797",
+        "SKILL.md": "1590adb9aacc6a660b6a8ef1e862f26bce5fe8fe6378c84f514d4990d5d38052",
         "references/onboarding_sops_playbook.md": "36da2c313eb386da1657802f4ba902a78f4dcdb0cac19acef8079a758a430fa0"
       }
     },
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "011350f301b3f1d4",
+      "treeSha256": "5b8eeb7a76db1bb7",
       "files": {
-        "SKILL.md": "d1bd0ebb472371a09a800d2b407f12dbd2e36cf92b3f1aeefed44a91638a11c8",
+        "SKILL.md": "3b25f8bbecb011e4be827b98d6181f371ac52333b6ffb7c7c874eac84a2933bf",
         "scripts/incremental-sync.mjs": "6201de27484e8e682a6ea90695d9d161630ae3a86dc3be11e3c5eaa02ae6a95e",
-        "scripts/install-wv-suite.ps1": "c62a2bf9f46a04b6c2f1cdd6a2dc0afa94ad70c11007bd87d48c99f73ee248c5",
-        "scripts/install-wv-suite.sh": "20f93b2a1f9984e9c8250c3637af6dd20b635b2137fa2f0f9b09d0f2bac9fcd9"
+        "scripts/install-wv-suite.ps1": "e0852dec3cebb9634fec576c36caa86e4cda416905c036406472da9511cb855a",
+        "scripts/install-wv-suite.sh": "6b9eb58b627910edfbe3ea7a2685c84bec2351beff5cb8d1755bb53ede9535aa"
       }
     },
     "deep-research": {
@@ -184,34 +184,34 @@
     "followup-plan": {
       "plugin": "wv-second-brain",
       "skill": "followup-plan",
-      "treeSha256": "104bad495a2c0661",
+      "treeSha256": "747b2ce4114b531b",
       "files": {
-        "SKILL.md": "c5e1e5867163c32e59a92b21e5eeca776c69a0ad10d334c1805c472672581b19"
+        "SKILL.md": "d2436ed4b83d9cadc402251c154abf7afc1b2e8e934e60f8f764534fe1fc64a5"
       }
     },
     "meeting-notes": {
       "plugin": "wv-second-brain",
       "skill": "meeting-notes",
-      "treeSha256": "c25a53136df07d8f",
+      "treeSha256": "0a152fd8f9384940",
       "files": {
-        "SKILL.md": "45c74fde1b28323fb22bed84f9960595c24df9d3b05f6af3c68d8f69c02a84f6",
+        "SKILL.md": "f16cd3f0b98f9a2d40f4cd369d1dd66dceb60a29b8cb8ce16f01e04fabc2a36b",
         "references/compaction_rubric.md": "36225910450e56d01fc78990a9c8c0c60a3f1010e51fa88973145b0cba5bf6ca"
       }
     },
     "meeting-prep": {
       "plugin": "wv-second-brain",
       "skill": "meeting-prep",
-      "treeSha256": "d5fa7308f3fa0f08",
+      "treeSha256": "38bd31d5f297754f",
       "files": {
-        "SKILL.md": "434ea82f6b03476be91a589dc87c8bdda842dd2bc6e346acbf04c53f7a48c343"
+        "SKILL.md": "bcdc0f0b2d2b4ddb549a9eb5d91984d627895207494afe7b30e704dbbca53807"
       }
     },
     "memory": {
       "plugin": "wv-second-brain",
       "skill": "memory",
-      "treeSha256": "f9af859437c846d4",
+      "treeSha256": "086233cdf5b811eb",
       "files": {
-        "SKILL.md": "c415797c772570a6fbdca0ee0023740ef1a38df9f1ef7f8a12fbee42ae3e06b5"
+        "SKILL.md": "2ed00268e32c35f2293410475ffc2f065087288fab52eb39a4c369868279bcdd"
       }
     },
     "no-ai-slop": {
@@ -230,20 +230,28 @@
         "SKILL.md": "02b4ae6c17805d4464bf242488166872ba768a5d67e7b365e873cdb53ced1d87"
       }
     },
+    "replace-demo-data": {
+      "plugin": "wv-second-brain",
+      "skill": "replace-demo-data",
+      "treeSha256": "375f5c65f05c585a",
+      "files": {
+        "SKILL.md": "d84b8f55676dce45ed93ec32c581aa9b43d82d6f3fc9b2c91c9535a521a160d8"
+      }
+    },
     "swarm-prep": {
       "plugin": "wv-second-brain",
       "skill": "swarm-prep",
-      "treeSha256": "a5a99f7169fdd5ea",
+      "treeSha256": "dbbd90bc33baef99",
       "files": {
-        "SKILL.md": "8305a01d0d28cb5b80696d643ba1810dc04f283f5fb509ff678f62238616e473"
+        "SKILL.md": "b36f0a7a0667f0f0b9e032550d12e9a84080c0d1dba1288cbb8ab98bc2ae2ee8"
       }
     },
     "weekly-impact": {
       "plugin": "wv-second-brain",
       "skill": "weekly-impact",
-      "treeSha256": "f4fc75eb90d01830",
+      "treeSha256": "34d9bbccf10ea8f9",
       "files": {
-        "SKILL.md": "d5d7e12ba67d58195c661df66b14f14b3e866a3e8fa09f0fcf60fb6ee9dc65d8"
+        "SKILL.md": "c9826eb7472280d20a2ef0b598146b10cc46962b1536322faa42e0e428cd90ce"
       }
     },
     "iam-secret-hygiene": {
@@ -378,7 +386,7 @@
         "index.html": "546f304ecd0fc2b28e781f0c943c9d1cce953cf18949c241893199744dbb3935",
         "main.mjs": "9e2fd5139a88170aafd1ccbd2df061fa8040c49eb7069ab81737947ee0d91709",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "d860a4cceb9b325c0116563523207ef5b32f49c90814d5f8d15806f757bf231c",
+        "seed_prompts_catalog.mjs": "89a91a25a60d0e35a8b975dcd22d32dce9ea78f2237c251a755ed683daa02b32",
         "sidecar.json": "d82ba5bc1d2b2a90c7aad31845d9305048be9ee9ff9ae4f6bc6a2d9c850b4f5c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "c05a985c1785ec648cdf9d2de287b1960f8333b289a2dcd8a6c110e650619d3f",
@@ -400,11 +408,11 @@
       "sidecar": "wv-antigravity-ui",
       "files": {
         "antigravity_updates.mjs": "13a568ebab13ff60268ce5c86f74747f5e7836447724058897da3840912a2826",
-        "app.js": "b55c7b42626d3df8b448400ba05ecdc084d516e07bd6865ff558a8447e91efb8",
+        "app.js": "2357e48923fc66d5d5aba6854181e331f0a52490f424a0fda2e6794ba4190849",
         "index.html": "57e7179fb052e17f8c28d1c9b83ae3999aaf1ba80341d4a0891135ea262670a3",
-        "main.mjs": "6946ef162cc3cda2cbe58384ad30757e8c7d782dd9b5b890e6937cc05ec092fd",
+        "main.mjs": "bd80192cb47c228e872221d641f75807b8ff19d30bc6f1b16e193c982e6998e7",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "90e6a8c492005e82aa6b524255043752239535106a3b86c474c335a812cc21e1",
+        "seed_prompts_catalog.mjs": "89ac3664618dfa03391a045c7d2a04df39abb8e315d498b96501f0c2754c7222",
         "sidecar.json": "563089364ee82518b71127058cdec98e622195465d5e00331f124cf0c786348c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "73d10c96e2973cb9d5cd91562eb4dc766e5b1d6585b3d00ede7b5b0aa14f9c3d",

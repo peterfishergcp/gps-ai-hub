@@ -436,6 +436,14 @@ async function checkHermeticLifecycleGates() {
       const updatesMod = await import(pathToFileURL(path.join(plugins, 'wv-second-brain', 'sidecars', 'wv-antigravity-ui', 'antigravity_updates.mjs')).href);
       const catalogMod = await import(pathToFileURL(path.join(plugins, 'wv-onboarding', 'sidecars', 'wv-skill-manager', 'seed_prompts_catalog.mjs')).href);
 
+      // Verify one-time non-destructive auto-migration from legacy ~/.gemini/config/plugin_data/wv-antigravity/memory
+      const migratedRoot = vaultCore.getVaultRoot();
+      const expectedSuffix = path.join('.gemini', 'antigravity', 'plugin_data', 'wv-antigravity', 'memory');
+      const migratedActionItems = path.join(migratedRoot, 'action_items.md');
+      if (!migratedRoot.endsWith(expectedSuffix) || !fs.existsSync(migratedActionItems) || !fs.readFileSync(migratedActionItems, 'utf-8').includes('# Preserved')) {
+        throw new Error('Legacy plugin_data memory auto-migration failed: ' + migratedRoot);
+      }
+
       vaultCore.initializeVault({ role: 'public-sector', name: 'WV Test User', roleTitle: 'Operations Analyst', org: 'WV Agency', seedDemo: true, force: true });
       const vs = vaultCore.getVaultState();
       const up = updatesMod.getUpdatesState();
@@ -486,13 +494,25 @@ async function checkHermeticLifecycleGates() {
     const homeAfterRuntime = fs
       .readdirSync(fakeHome)
       .filter((n) => !(process.platform === 'win32' && n === 'AppData'));
-    const geminiAfterRuntime = fs.readdirSync(path.join(fakeHome, '.gemini'));
+    const geminiAfterRuntime = fs.readdirSync(path.join(fakeHome, '.gemini')).sort();
+    const agySubEntries = fs.existsSync(path.join(fakeHome, '.gemini', 'antigravity'))
+      ? fs.readdirSync(path.join(fakeHome, '.gemini', 'antigravity')).sort()
+      : [];
+    const agyPluginDataEntries = fs.existsSync(path.join(fakeHome, '.gemini', 'antigravity', 'plugin_data'))
+      ? fs.readdirSync(path.join(fakeHome, '.gemini', 'antigravity', 'plugin_data')).sort()
+      : [];
     if (tmpAfterRuntime.length > 0) g9Issues.push(`Runtime wrote to TMPDIR: ${tmpAfterRuntime.join(', ')}`);
     if (JSON.stringify(homeAfterRuntime) !== JSON.stringify(['.gemini'])) {
       g9Issues.push(`Runtime created $HOME clutter: ${homeAfterRuntime.join(', ')}`);
     }
-    if (JSON.stringify(geminiAfterRuntime) !== JSON.stringify(['config'])) {
-      g9Issues.push(`Runtime wrote outside ~/.gemini/config/: ${geminiAfterRuntime.join(', ')}`);
+    if (JSON.stringify(geminiAfterRuntime) !== JSON.stringify(['antigravity', 'config'])) {
+      g9Issues.push(`Runtime wrote outside ~/.gemini/{config,antigravity}/: ${geminiAfterRuntime.join(', ')}`);
+    }
+    if (JSON.stringify(agySubEntries) !== JSON.stringify(['plugin_data'])) {
+      g9Issues.push(`Unexpected ~/.gemini/antigravity/ entries: ${agySubEntries.join(', ')}`);
+    }
+    if (JSON.stringify(agyPluginDataEntries) !== JSON.stringify(['wv-antigravity'])) {
+      g9Issues.push(`Unexpected ~/.gemini/antigravity/plugin_data/ entries: ${agyPluginDataEntries.join(', ')}`);
     }
 
     recordGate(
@@ -501,7 +521,7 @@ async function checkHermeticLifecycleGates() {
       g9Issues.length === 0,
       g9Issues.length
         ? g9Issues.join('; ')
-        : 'WV My Hub + WV Skills (Ask Clawy) + Updates ran cleanly with PATH="" (0 /tmp writes, 0 files outside ~/.gemini/config)'
+        : 'WV My Hub + legacy auto-migration + WV Skills (Ask Clawy) + Updates ran cleanly with PATH="" (0 /tmp writes, scoped strictly to ~/.gemini/{config,antigravity/plugin_data/wv-antigravity})'
     );
 
     // --- Gate 10: Clean 1-Command Uninstall (`--purge-data`) Preserving User Personal Skills ---
@@ -547,8 +567,12 @@ async function checkHermeticLifecycleGates() {
     const remainingPluginData = fs.existsSync(path.join(fakeHome, '.gemini', 'config', 'plugin_data'))
       ? fs.readdirSync(path.join(fakeHome, '.gemini', 'config', 'plugin_data'))
       : [];
+    const remainingAppPluginData = fs.existsSync(path.join(fakeHome, '.gemini', 'antigravity', 'plugin_data'))
+      ? fs.readdirSync(path.join(fakeHome, '.gemini', 'antigravity', 'plugin_data'))
+      : [];
     if (remainingPlugins.length > 0) g10Issues.push(`Leftover plugins: ${remainingPlugins.join(', ')}`);
-    if (remainingPluginData.length > 0) g10Issues.push(`Leftover plugin_data: ${remainingPluginData.join(', ')}`);
+    if (remainingPluginData.length > 0) g10Issues.push(`Leftover config/plugin_data: ${remainingPluginData.join(', ')}`);
+    if (remainingAppPluginData.length > 0) g10Issues.push(`Leftover antigravity/plugin_data: ${remainingAppPluginData.join(', ')}`);
     if (fs.existsSync(path.join(rulesDir, 'wv-voice-profile.md'))) {
       g10Issues.push('Leftover rules/wv-voice-profile.md');
     }

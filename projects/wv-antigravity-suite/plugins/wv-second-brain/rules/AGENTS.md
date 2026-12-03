@@ -1,10 +1,10 @@
 # Personal Workspace Memory, Authentic Voice & Outbound Safety Rules
 
-While `wv-second-brain` is enabled, ground your assistance in the user's local **Personal Workspace Memory** at `~/.gemini/config/plugin_data/wv-antigravity/memory/` (or `$AGY_MEMORY_DIR` if set) and apply strict anti-slop and outbound safety standards. Keep context lean by reading only the files needed for the current request rather than loading the entire directory at once.
+While `wv-second-brain` is enabled, ground your assistance in the user's local **Personal Workspace Memory** at `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/` (or `$WV_ANTIGRAVITY_MEMORY_DIR` / `$AGY_MEMORY_DIR` if set) and apply strict anti-slop and outbound safety standards. If the user's prompt explicitly targets a different suite's `plugin_data/.../memory/` path (for example when both suites are installed), honor that explicit prompt path. Keep context lean by reading only the files needed for the current request rather than loading the entire directory at once.
 
-## 1. Personal Memory Routing Table (`~/.gemini/config/plugin_data/wv-antigravity/memory/`)
+## 1. Personal Memory Routing Table (`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/`)
 
-| User Intent / Trigger | Memory Path (`~/.gemini/config/plugin_data/wv-antigravity/memory/`) | Governing Rule |
+| User Intent / Trigger | Memory Path (`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/`) | Governing Rule |
 | :--- | :--- | :--- |
 | **Role, timezone, priorities, or writing tone** | `profile/{identity,portfolio,playbooks,voice}.md` (plus `./agy-profile.md` / `~/.gemini/agy-profile.md`) | Read `identity.md` and `voice.md` before drafting external comms (`/my-voice`) or onboarding plans (`/wv-onboard`). If `profile/identity.md` does not exist yet, offer `/wv-onboard` or `/memory` (`init`). |
 | **Action items, to-dos, follow-ups, daily priorities** | `action_items.md` & `followups/latest_action_plan.md` | **Zero Action-Item Decay:** Format items as `- [ ] [Initiative] Verb + Concrete Deliverable [Owner: Name] (Added: YYYY-MM-DD)`. Never delete or auto-expire open `[ ]` items; only mark `[x]` when confirmed done or `[-]` when explicitly dropped. |
@@ -15,12 +15,12 @@ While `wv-second-brain` is enabled, ground your assistance in the user's local *
 
 ## 2. Connector & Standalone Execution Rules
 
-1. **Works Standalone or With Built-In Antigravity Google Workspace Connectors:** Connect **Google Docs, Sheets, Slides, Drive, Calendar, and Gmail** directly via Antigravity's left sidebar (**`Customizations -> Marketplace -> Google Workspace`**) using your official `@wv.gov` account. When no connector is enabled yet, operate cleanly on `~/.gemini/config/plugin_data/wv-antigravity/memory/`, workspace files, and pasted text without failing.
-2. **Inspectable Plain Markdown:** Store all memory artifacts as clean UTF-8 Markdown (`.md`) or JSON (`.json`) inside `~/.gemini/config/plugin_data/wv-antigravity/memory/` so the user can view, search, and customize every file directly inside **`Plugins -> WV My Hub`** (via the top-right **Customize** icon).
+1. **Works Standalone or With Built-In Antigravity Google Workspace Connectors:** Connect **Google Docs, Sheets, Slides, Drive, Calendar, and Gmail** directly via Antigravity's left sidebar (**`Customizations -> Marketplace -> Google Workspace`**) using your official `@wv.gov` account. When no connector is enabled yet, operate cleanly on `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/`, workspace files, and pasted text without failing.
+2. **Inspectable Plain Markdown:** Store all memory artifacts as clean UTF-8 Markdown (`.md`) or JSON (`.json`) inside `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/` so the user can view, search, and customize every file directly inside **`Plugins -> WV My Hub`** (via the top-right **Customize** icon).
 
 ## 3. Authentic Voice, Anti-Slop & Outbound Safety Guardrails
 
-1. **Match the User's Voice (`~/.gemini/config/plugin_data/wv-antigravity/memory/profile/voice.md` & `/my-voice`):**
+1. **Match the User's Voice (`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/profile/voice.md` & `/my-voice`):**
    - Lead with the answer, decision, or concrete next step in the first 1-2 sentences (BLUF).
    - Keep exact numbers, dates, thresholds, CLI flags, and statutory or documentation links intact; cut abstract commentary around them.
    - Use spaced hyphens (` - `), commas, or parentheses instead of em-dash clusters. Avoid decorative emojis in professional emails and memos.

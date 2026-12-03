@@ -8,7 +8,7 @@ Welcome to **Version 2.3.6** of the **State of West Virginia Antigravity Suite**
 >
 > • **3 Streamlined Sidebar Panels & Inline 🐻 Ask Clawy:** **WV My Hub** (renamed from WV Antigravity), **WV Skills** (now featuring inline **🐻 Ask Clawy** plain-English skill matching right beside the search bar), and **WV Preview** (searchable, newest-first deliverable viewer with **Save to Downloads ↓** and **Open in Browser ↗**). Legacy `wv-connectors` and `wv-coordinator` plugins are retired and automatically pruned on upgrade.
 >
-> • **Built-In Google Workspace Connectors & Security Hardening:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under **Customizations → Marketplace → Google Workspace** (replacing the retired local connector plugin). Includes pinned-tag `wv-v2.3.10` fail-closed SHA-256 verification, CSP-sandboxed previews, and 5 rebuilt West Virginia how-to videos inside **WV My Hub → Overview**.
+> • **Built-In Google Workspace Connectors & Security Hardening:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under **Customizations → Marketplace → Google Workspace** (replacing the retired local connector plugin). Includes pinned-tag `wv-v2.3.11` fail-closed SHA-256 verification, CSP-sandboxed previews, and 5 rebuilt West Virginia how-to videos inside **WV My Hub → Overview**.
 
 ## Before You Begin
 
@@ -32,7 +32,7 @@ Install the West Virginia Antigravity Suite by following the README at https://g
 ![Paste 1-Line Install Prompt Into a New Conversation](./img/wv-install-paste-v236.png)
 *Paste the 1-line install prompt directly into a new Antigravity conversation (optional Turbo mode during setup).*
 
-> **Note:** **Pinned Release Terminal / PowerShell Option (Zero Git, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** To run the pinned `wv-v2.3.10` installer directly from Windows PowerShell 5.1, run `$Tag="wv-v2.3.10"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. On macOS/Linux, run `TAG="wv-v2.3.10"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`. Upgrading from `v2.2.x` automatically removes deprecated `wv-connectors` and `wv-coordinator` folders—reload or restart Antigravity once the upgrade finishes so the left sidebar refreshes to the 3 panels.
+> **Note:** **Pinned Release Terminal / PowerShell Option (Zero Git, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** To run the pinned `wv-v2.3.11` installer directly from Windows PowerShell 5.1, run `$Tag="wv-v2.3.11"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. On macOS/Linux, run `TAG="wv-v2.3.11"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`. Upgrading from `v2.2.x` automatically removes deprecated `wv-connectors` and `wv-coordinator` folders—reload or restart Antigravity once the upgrade finishes so the left sidebar refreshes to the 3 panels.
 
 **Step 3 — Open the 3 West Virginia Panels:** Look under **Plugins** on the left sidebar of Antigravity Desktop. You will see three streamlined West Virginia panels (**WV My Hub**, **WV Skills**, and **WV Preview**)—each with its own custom icon and a live hoverable token meter pill in the header.
 
@@ -193,7 +193,7 @@ Click **Run →** on **`/wv-onboard`**, **`/daily-brief`**, **`/inbox-triage`**,
 
 ```markdown
 Run a combined test of our `wv-onboarding` v2.3.6 skills (`/wv-onboard`, `/inbox-triage`, `/daily-brief`, and `/my-voice`) for my role as Deputy Director of Operations at the West Virginia Department of Economic Development:
-1. `/wv-onboard`: Initialize my zero-footprint role and writing voice profile inside `~/.gemini/config/plugin_data/wv-antigravity/memory/profile/` (`identity.md` and `voice.md`, with zero files written outside `~/.gemini/config/`), tuned to a concise executive BLUF (Bottom-Line-Up-Front) voice for agency leadership and county commissioners.
+1. `/wv-onboard`: Initialize my zero-footprint role and writing voice profile inside `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/profile/` (`identity.md` and `voice.md`, with zero files written outside `~/.gemini/config/`), tuned to a concise executive BLUF (Bottom-Line-Up-Front) voice for agency leadership and county commissioners.
 2. `/inbox-triage`: Triage these 3 incoming emails against our escalation rules (Escalate immediately if: budget impact > $250K, statutory/FOIA deadline <= 5 business days, or County Commissioner / Legislature inquiry):
    - Email A (From: Kanawha County Commission): "Urgent: $1.4M water main match modification needed before Friday's IJDC board vote."
    - Email B (From: Vendor Portal Notification): "Monthly newsletter: Q4 training webinar schedule."
@@ -238,7 +238,7 @@ Open **WV My Hub → Action Items** and click **+ Add to-do**, **Reply**, or **C
 ### Option B — Full West Virginia Deep-Test Script (Optional Copy-Paste)
 
 ```markdown
-Run an end-to-end test of `wv-second-brain` (`/meeting-notes`, `/meeting-prep`, `/no-ai-slop`, and `/outbound-scrub`) using zero-footprint storage in `~/.gemini/config/plugin_data/wv-antigravity/memory/`:
+Run an end-to-end test of `wv-second-brain` (`/meeting-notes`, `/meeting-prep`, `/no-ai-slop`, and `/outbound-scrub`) using zero-footprint storage in `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/`:
 1. `/meeting-notes`: Compact these raw call notes into a `wv-55-county-broadband` initiative folder, extract P0/P1 to-dos into `action_items.md` (so they appear in my `WV My Hub -> Action Items` tab), and log stakeholder `Last_Touch_Date` in `contacts.md`:
    "Nov 20 Call w/ Sarah Jenkins (WV Broadband Council, sjenkins@wv.gov) & Comms Lead Evan Brooks: Agreed to publish the 55-county match-waiver rubric by Thursday 4 PM ET. Action for me (P0): confirm whether Raleigh and Cabell Tier-2 industrial parks qualify for the 15% distressed-county match waiver. Note: we haven't updated County Coordinator Robert Vance since Oct 15 (>21 days stale!)."
 2. `/meeting-prep`: Build a 1-page pre-meeting brief for tomorrow's Joint Legislative Oversight briefing on `wv-55-county-broadband`, including an Adversarial Minto SCQA Critic (the 3 hardest budget/timeline pushback questions legislators will ask + evidence-backed counter-moves).
@@ -288,7 +288,7 @@ Run `/token-usage` and `/orchestrator-guide` for our West Virginia cohort:
 Using my connected Google Workspace tools (read-only — do not send emails or modify files):
 1. Check my upcoming Google Calendar meetings for the next 2 business days and list any agenda items or prep gaps.
 2. Search my Google Drive for recent West Virginia grant or pilot documents and summarize the top 3 files with direct links.
-3. Combine those live findings with my local Action Items in `~/.gemini/config/plugin_data/wv-antigravity/memory/action_items.md` into a concise Morning Executive Brief.
+3. Combine those live findings with my local Action Items in `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/action_items.md` into a concise Morning Executive Brief.
 ```
 
 ## Test 10 — Legacy App Refactoring, Cloud Run & BigQuery SQL (`wv-engineering-cloud`)
@@ -360,7 +360,7 @@ Click **Run →** on **`/swarm-prep`** or **`/weekly-impact`** inside **WV Skill
 ```markdown
 Run `/swarm-prep` and `/weekly-impact` for our West Virginia `Mountain State Ready` ($40.0M WVEDA + IJDC) and `55-County Broadband` portfolio:
 1. `/swarm-prep`: Launch your 4 parallel subagents (Memory Scout, Adversarial Minto SCQA Critic, L100–L300 Solution Architect, and Outbound Scrubbing Auditor) to prepare me for Friday's Governor's Office & IJDC Executive Readiness Review—including an architecture/governance Mermaid diagram and a scrubbed `[Draft-Only]` follow-up memo.
-2. `/weekly-impact`: Generate this week's 3-Altitude Accomplishment Summary (Altitude 1: Executive Agency Outcomes, Altitude 2: Reusable Templates & Guardrails Built, Altitude 3: Workstream Velocity) and save it inside `~/.gemini/config/plugin_data/wv-antigravity/memory/weekly/`.
+2. `/weekly-impact`: Generate this week's 3-Altitude Accomplishment Summary (Altitude 1: Executive Agency Outcomes, Altitude 2: Reusable Templates & Guardrails Built, Altitude 3: Workstream Velocity) and save it inside `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/weekly/`.
 ```
 
 ## Send Your Feedback & Zero-Footprint Clean Uninstall

@@ -31,13 +31,45 @@ function copyDirSafeOnce(srcDir, dstDir) {
   }
 }
 
+export function resolveAppPluginDataRoot() {
+  const pluginDataEnv = String(process.env.PLUGIN_DATA || '').trim();
+  if (pluginDataEnv) {
+    const resolved = path.resolve(pluginDataEnv);
+    const parent = path.dirname(resolved);
+    if (path.basename(parent) === 'plugin_data') {
+      return parent;
+    }
+    if (path.basename(resolved) === 'plugin_data') {
+      return resolved;
+    }
+  }
+  const appDataEnv = String(process.env.ANTIGRAVITY_APP_DATA_DIR || '').trim();
+  if (appDataEnv) {
+    return path.join(path.resolve(appDataEnv), 'plugin_data');
+  }
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data');
+}
+
 export function getVaultRoot(overrideDir = '') {
   const explicit = overrideDir || process.env.WV_ANTIGRAVITY_MEMORY_DIR || process.env.AGY_MEMORY_DIR || '';
   if (explicit) {
     return path.resolve(explicit);
   }
-  // Zero-Footprint WV Standard: 100% self-contained inside ~/.gemini/config/plugin_data/wv-antigravity/memory
-  return path.resolve(os.homedir(), '.gemini', 'config', 'plugin_data', 'wv-antigravity', 'memory');
+  // Antigravity-sanctioned plugin data root: ~/.gemini/antigravity/plugin_data/wv-antigravity/memory
+  const preferred = path.resolve(resolveAppPluginDataRoot(), 'wv-antigravity', 'memory');
+  // One-time non-destructive auto-migration from pre-v2.3.11 ~/.gemini/config/plugin_data/wv-antigravity/memory
+  const legacyConfig = path.resolve(os.homedir(), '.gemini', 'config', 'plugin_data', 'wv-antigravity', 'memory');
+  const alreadyInitialized =
+    fs.existsSync(path.join(preferred, 'action_items.md')) ||
+    fs.existsSync(path.join(preferred, 'profile', 'identity.md'));
+  if (preferred !== legacyConfig && !alreadyInitialized && fs.existsSync(legacyConfig)) {
+    try {
+      copyDirSafeOnce(legacyConfig, preferred);
+    } catch {
+      // Ignore read-only legacy folder errors; always return the sanctioned plugin_data path
+    }
+  }
+  return preferred;
 }
 
 export function resolveActionItemsPath(vaultRoot) {
@@ -294,7 +326,7 @@ export function buildProfileFiles({ name, roleTitle, org, timezone, preset }) {
 - **Organization / Team:** ${safeOrg}
 - **Primary Time Zone:** \`${safeTz}\` (always anchor daily briefs, calendars, and deadlines in \`${safeTz}\` first)
 - **Persona Track:** ${preset.label} (\`${preset.id}\`)
-- **Memory Path:** \`~/.gemini/config/plugin_data/wv-antigravity/memory/\`
+- **Memory Path:** \`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/\`
 - **Last Updated:** \`${today}\`
 
 ## Core Operational Lanes
@@ -343,7 +375,7 @@ Write like a clear, direct, experienced ${safeRole} talking to a respected colle
 - **Role:** ${safeRole}
 - **Organization:** ${safeOrg}
 - **Time Zone:** ${safeTz}
-- **Memory Directory:** ~/.gemini/config/plugin_data/wv-antigravity/memory/
+- **Memory Directory:** ~/.gemini/antigravity/plugin_data/wv-antigravity/memory/
 - **Style:** Direct, BLUF-first, concrete facts over buzzwords, spaced hyphens (\` - \`), strict \`[Draft-Only]\` outbound safety.
 `;
 
@@ -403,7 +435,7 @@ export function initializeVault({
 
   if (syncHomeProfile) {
     try {
-      const wvConfigDir = path.join(os.homedir(), '.gemini', 'config', 'plugin_data', 'wv-antigravity');
+      const wvConfigDir = path.join(resolveAppPluginDataRoot(), 'wv-antigravity');
       fs.mkdirSync(wvConfigDir, { recursive: true, mode: 0o700 });
       const profileTarget = path.join(wvConfigDir, 'wv-profile.md');
       if (force || !fs.existsSync(profileTarget)) {

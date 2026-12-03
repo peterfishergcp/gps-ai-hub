@@ -194,7 +194,7 @@ export const CATEGORY_DEFINITIONS = SUITE_VARIANT === 'wv' ? WV_CATEGORIES : GEN
 
 const MEM_PATH_HINT =
   SUITE_VARIANT === 'wv'
-    ? '~/.gemini/config/plugin_data/wv-antigravity/memory/'
+    ? '~/.gemini/antigravity/plugin_data/wv-antigravity/memory/'
     : '~/.gemini/config/plugin_data/my-antigravity/memory/';
 
 export const CURATED_SKILL_SEEDS = {
@@ -491,6 +491,12 @@ export const CURATED_SKILL_SEEDS = {
     subtitle: 'Verifies completed items first, updates Action Items & stages [Draft-Only] replies',
     badge: 'Follow-Up Sweep',
     seedPrompt: `/followup-plan Run a follow-up delta sweep across ${MEM_PATH_HINT}action_items.md and contacts.md, save followups/latest_action_plan.md, and stage [Draft-Only] check-ins for my top 2 open P0 items.`,
+  },
+  'replace-demo-data': {
+    title: 'Replace All Demo Data (Real Gmail & Calendar)',
+    subtitle: 'Clears starter sample rows & populates WV My Hub from connected email/calendar',
+    badge: 'Hub Reset',
+    seedPrompt: `/replace-demo-data Remove all starter demo items, contacts, and sample initiative folders inside ${MEM_PATH_HINT}, sweep my connected Gmail and Calendar (sent-audit first), write my real open follow-ups, contacts, and initiatives in exact parser format, print action_items.md, and confirm the exact directory updated.`,
   },
   'swarm-prep': {
     title: '4-Subagent Parallel 360 Prep Swarm',
