@@ -31,26 +31,51 @@ function copyDirSafeOnce(srcDir, dstDir) {
   }
 }
 
+export function resolveAppPluginDataRoot() {
+  const pluginDataEnv = String(process.env.PLUGIN_DATA || '').trim();
+  if (pluginDataEnv) {
+    const resolved = path.resolve(pluginDataEnv);
+    const parent = path.dirname(resolved);
+    if (path.basename(parent) === 'plugin_data') {
+      return parent;
+    }
+    if (path.basename(resolved) === 'plugin_data') {
+      return resolved;
+    }
+  }
+  const appDataEnv = String(process.env.ANTIGRAVITY_APP_DATA_DIR || '').trim();
+  if (appDataEnv) {
+    return path.join(path.resolve(appDataEnv), 'plugin_data');
+  }
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data');
+}
+
 export function getVaultRoot(overrideDir = '') {
   const explicit = overrideDir || process.env.AGY_MEMORY_DIR || process.env.AGY_TWIN_VAULT_DIR || '';
   if (explicit) {
     return path.resolve(explicit);
   }
-  // Zero-Footprint Standard: 100% self-contained inside ~/.gemini/config/plugin_data/my-antigravity/memory
-  const preferred = path.join(os.homedir(), '.gemini', 'config', 'plugin_data', 'my-antigravity', 'memory');
-  const legacyMy = path.join(os.homedir(), ['my', 'antigravity'].join('-'), 'memory');
-  const legacyTwin = path.join(os.homedir(), 'antigravity-twin', 'memory');
-  if (!fs.existsSync(preferred)) {
-    const legacySrc = fs.existsSync(legacyMy) ? legacyMy : fs.existsSync(legacyTwin) ? legacyTwin : '';
+  // Antigravity-sanctioned plugin data root: ~/.gemini/antigravity/plugin_data/my-antigravity/memory
+  const preferred = path.resolve(resolveAppPluginDataRoot(), 'my-antigravity', 'memory');
+  // One-time non-destructive auto-migration from legacy ~/.gemini/config/plugin_data/my-antigravity/memory or earlier paths
+  const legacyConfig = path.resolve(os.homedir(), '.gemini', 'config', 'plugin_data', 'my-antigravity', 'memory');
+  const legacyMy = path.resolve(os.homedir(), ['my', 'antigravity'].join('-'), 'memory');
+  const legacyTwin = path.resolve(os.homedir(), 'antigravity-twin', 'memory');
+  const alreadyInitialized =
+    fs.existsSync(path.join(preferred, 'action_items.md')) ||
+    fs.existsSync(path.join(preferred, 'profile', 'identity.md'));
+  if (!alreadyInitialized) {
+    const candidates = [legacyConfig, legacyMy, legacyTwin];
+    const legacySrc = candidates.find((c) => c !== preferred && fs.existsSync(c)) || '';
     if (legacySrc) {
       try {
         copyDirSafeOnce(legacySrc, preferred);
       } catch {
-        // Ignore read-only legacy folder errors; always return the Zero-Footprint preferred path
+        // Ignore read-only legacy folder errors; always return the sanctioned plugin_data path
       }
     }
   }
-  return path.resolve(preferred);
+  return preferred;
 }
 
 export function resolveActionItemsPath(vaultRoot) {
@@ -307,7 +332,7 @@ export function buildProfileFiles({ name, roleTitle, org, timezone, preset }) {
 - **Organization / Team:** ${safeOrg}
 - **Primary Time Zone:** \`${safeTz}\` (always anchor daily briefs, calendars, and deadlines in \`${safeTz}\` first)
 - **Persona Track:** ${preset.label} (\`${preset.id}\`)
-- **Memory Path:** \`~/.gemini/config/plugin_data/my-antigravity/memory/\`
+- **Memory Path:** \`~/.gemini/antigravity/plugin_data/my-antigravity/memory/\`
 - **Last Updated:** \`${today}\`
 
 ## Core Operational Lanes
@@ -356,7 +381,7 @@ Write like a clear, direct, experienced ${safeRole} talking to a respected colle
 - **Role:** ${safeRole}
 - **Organization:** ${safeOrg}
 - **Time Zone:** ${safeTz}
-- **Memory Directory:** ~/.gemini/config/plugin_data/my-antigravity/memory/
+- **Memory Directory:** ~/.gemini/antigravity/plugin_data/my-antigravity/memory/
 - **Style:** Direct, BLUF-first, concrete facts over buzzwords, spaced hyphens (\` - \`), strict \`[Draft-Only]\` outbound safety.
 `;
 
@@ -416,7 +441,7 @@ export function initializeVault({
 
   if (syncHomeProfile) {
     try {
-      const profileDir = path.join(os.homedir(), '.gemini', 'config', 'plugin_data', 'my-antigravity');
+      const profileDir = path.join(resolveAppPluginDataRoot(), 'my-antigravity');
       fs.mkdirSync(profileDir, { recursive: true, mode: 0o700 });
       const profileTarget = path.join(profileDir, 'agy-profile.md');
       if (force || !fs.existsSync(profileTarget)) {

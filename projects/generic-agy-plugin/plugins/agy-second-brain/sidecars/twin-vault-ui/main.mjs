@@ -111,7 +111,7 @@ function syncGlobalVoiceProfileRule(vaultRoot) {
     const ruleContent =
       '---\n' +
       'trigger: always_on\n' +
-      'description: Synced user identity and writing voice from ~/.gemini/config/plugin_data/my-antigravity/memory/profile/voice.md\n' +
+      'description: Synced user identity and writing voice from ~/.gemini/antigravity/plugin_data/my-antigravity/memory/profile/voice.md\n' +
       '---\n\n' +
       combinedBody +
       '\n';
@@ -552,7 +552,7 @@ app.api(
         {
           id: 'vault',
           label: 'Personal Memory',
-          subtitle: '~/.gemini/config/plugin_data/my-antigravity/memory',
+          subtitle: '~/.gemini/antigravity/plugin_data/my-antigravity/memory',
           writable: true,
           path: vaultRoot,
           tree: state.tree,

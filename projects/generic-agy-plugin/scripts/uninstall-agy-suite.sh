@@ -23,6 +23,11 @@ if [[ "${PURGE_DATA}" -eq 1 ]]; then
   for d in agy-onboarding agy-coordinator agy-connectors agy-design-studio my-antigravity updates-feed token-telemetry; do
     rm -rf "${TARGET_CONFIG_DIR:?}/plugin_data/${d}"
   done
+  GEMINI_ROOT="$(dirname "${TARGET_CONFIG_DIR}")"
+  APP_PLUGIN_DATA_DIR="${GEMINI_ROOT}/antigravity/plugin_data"
+  rm -rf "${APP_PLUGIN_DATA_DIR:?}/my-antigravity"
+  rmdir "${APP_PLUGIN_DATA_DIR}" 2>/dev/null || true
+  rmdir "${GEMINI_ROOT}/antigravity" 2>/dev/null || true
 fi
 
 echo "Cleanly removed Generic AGY Plugin Suite from ${TARGET_CONFIG_DIR}"

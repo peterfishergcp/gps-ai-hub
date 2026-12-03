@@ -66,7 +66,7 @@ Pick the tests that match your day-to-day work:
 5. **Prompt 5: Update Old Code, Cloud Deployment & Database Queries** *(IT / developers only, optional)* — Fix bugs in an old Python script, generate a cloud deployment command, and modernize a database query. *You'll see: subtle code bugs identified and fixed with passing tests, plus ready-to-use cloud and SQL commands.*
 6. **Prompt 6: Catch 4 Common Security Mistakes** *(IT / security only, optional)* — Scan sample code and cloud commands containing 4 intentional security flaws. *You'll see: all 4 security risks explained in plain English for security leadership, followed by corrected code and commands.*
 7. **Prompt 7: Built-In Google Workspace Connectors & `/deep-research`** *(Everyone / Workspace setup)* — Connect Google Docs, Sheets, Slides, Drive, Calendar, and Gmail under **`Customizations → Marketplace → Google Workspace`**, then run a multi-angle **`/deep-research`** investigation. *You'll see: parallel source verification, a cited briefing, and live checklist tracking in `My Hub`.*
-8. **Prompt 8: Zero-Footprint Memory, Action Items, `TokenEconomics` & Anti-Slop Scrubbing** *(Everyone)* — Initialize your persistent Personal Memory (`~/.gemini/config/plugin_data/my-antigravity/memory/`), ingest call notes into Action Items, inspect your monthly cap in `TokenEconomics`, build an Adversarial Minto SCQA pre-meeting brief, and scrub an external draft.
+8. **Prompt 8: Zero-Footprint Memory, Action Items, `TokenEconomics` & Anti-Slop Scrubbing** *(Everyone)* — Initialize your persistent Personal Memory (`~/.gemini/antigravity/plugin_data/my-antigravity/memory/`), ingest call notes into Action Items, inspect your monthly cap in `TokenEconomics`, build an Adversarial Minto SCQA pre-meeting brief, and scrub an external draft.
 9. **Prompt 9: 4-Agent Parallel Swarm Prep & 3-Altitude Weekly Impact** *(Program managers, leads & analysts)* — Fan out 4 specialized subagents in parallel for a milestone review and compile your Friday 3-Altitude impact ledger.
 10. **Prompt 10: Public-Sector Portal Design with `/gemini-frontend-design` & Inline `Ask Clawy 🐻`** *(Everyone)* — Ask **Clawy 🐻** inside **Skills** to find a design skill in plain English, then build a clean, accessible public-sector grant tracker portal page via **`/gemini-frontend-design`**.
 
@@ -129,7 +129,7 @@ Please give me:
 
 ```text
 Run a combined test of our `agy-onboarding` skills (`/agy-onboard`, `/daily-brief`, `/inbox-triage`, and `/my-voice`) for my role as Deputy Director of Operations at the Department of Economic Development:
-1. `/agy-onboard`: Create a concise, executive BLUF (Bottom-Line-Up-Front) profile inside `~/.gemini/config/plugin_data/my-antigravity/memory/profile/` for agency leadership and county commissioners.
+1. `/agy-onboard`: Create a concise, executive BLUF (Bottom-Line-Up-Front) profile inside `~/.gemini/antigravity/plugin_data/my-antigravity/memory/profile/` for agency leadership and county commissioners.
 2. `/inbox-triage`: Triage these 3 incoming emails against our escalation rules (Escalate immediately if: budget impact > $250K, statutory/FOIA deadline <= 5 business days, or County Commission / Legislative inquiry):
    - Email A (From: Riverbend County Commission): "Urgent: $1.4M water main match modification needed before Friday's ISRG board vote."
    - Email B (From: Vendor Portal Notification): "Monthly newsletter: Q4 training webinar schedule."
@@ -241,7 +241,7 @@ gcloud run deploy agency-grant-portal \
 
 ## Prompt 8 — Personal Memory, Action Items, SCQA Meeting Prep & Outbound Scrubbing
 
-- **What you'll try:** Initialize your persistent Personal Memory (`~/.gemini/config/plugin_data/my-antigravity/memory/`), ingest sample call notes into `action_items.md`, generate a 1-card Adversarial Minto SCQA pre-meeting brief, and run anti-slop + outbound safety scrubbing on a draft email.
+- **What you'll try:** Initialize your persistent Personal Memory (`~/.gemini/antigravity/plugin_data/my-antigravity/memory/`), ingest sample call notes into `action_items.md`, generate a 1-card Adversarial Minto SCQA pre-meeting brief, and run anti-slop + outbound safety scrubbing on a draft email.
 - **What success looks like:** `profile/{identity,portfolio,playbooks,voice}.md`, `action_items.md`, `contacts.md`, and 4-file `initiatives/` folders power the AI Inbox **`Action Items`** (`Suggested to-dos` + `Topics to catch up on`) inside **`Extensions → My Hub`**; Robert Vance's `STALE (>21d)` status clears after ingesting the call notes; `/meeting-prep` builds a realistic SCQA red-team section; and `/outbound-scrub` + `/no-ai-slop` catch `[CONFIRM: ...]`, `[TODO: ...]`, and LLM filler phrases.
 - **About how long:** 2–3 minutes.
 
@@ -272,7 +272,7 @@ Test our `agy-second-brain` skills (`/memory`, `/meeting-notes`, `/meeting-prep`
 
 ```text
 1. `/swarm-prep`: Run a 4-agent parallel 360 prep pack for our Thursday milestone review on `broadband-grant-round-3` (covering memory status, an L100–L300 talk track with a Mermaid workflow diagram, SCQA pushback & counter-moves, and a pre-scrubbed `[Draft-Only]` stakeholder recap).
-2. `/weekly-impact`: Summarize our current progress across Altitude 1 (Executive Outcomes), Altitude 2 (Cross-Team Reusable Assets), and Altitude 3 (Workstream Velocity) into `~/.gemini/config/plugin_data/my-antigravity/memory/weekly/` and `impact/ledger.json`.
+2. `/weekly-impact`: Summarize our current progress across Altitude 1 (Executive Outcomes), Altitude 2 (Cross-Team Reusable Assets), and Altitude 3 (Workstream Velocity) into `~/.gemini/antigravity/plugin_data/my-antigravity/memory/weekly/` and `impact/ledger.json`.
 ```
 
 ---

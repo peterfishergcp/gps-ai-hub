@@ -30,7 +30,7 @@ Run the bundled `incremental-sync.mjs` script using Antigravity's built-in Node 
 3. Downloads **only** the specific files whose SHA-256 hash changed (or any newly added skill), removes deprecated legacy `agy-connectors` and `agy-coordinator` folders on upgrade, writes updates atomically in place, and **preserves**:
    - Your per-skill enable/disable toggles (`SKILL.md.disabled` / `skill-toggles.json`),
    - Your personal skills (`~/.gemini/config/skills/`), and
-   - Your Personal Memory (`~/.gemini/config/plugin_data/my-antigravity/memory/` and `agy-profile.md`).
+   - Your Personal Memory (`~/.gemini/antigravity/plugin_data/my-antigravity/memory/` and `agy-profile.md`).
 
 > **Tip for 1-Click UI Updates:** Users can also click **`Sync Updates`** directly inside the **`Skills`** panel in Antigravity's left sidebar (`Plugins -> Skills`) to run this incremental sync without typing a command!
 
@@ -38,13 +38,13 @@ Run the bundled `incremental-sync.mjs` script using Antigravity's built-in Node 
 
 ## Step 2: Optional Full Suite Re-Install (Only When a New Sidecar or MCP Binary Is Added)
 
-If a major suite upgrade adds a brand-new plugin or UI sidecar (such as `Preview` or `My Hub`), download the pinned release installer (`agy-v2.0.10`), inspect it if desired, and execute it (verifies `generic-agy-plugin.zip.sha256` fail-closed before extracting; zero `/tmp` writes):
+If a major suite upgrade adds a brand-new plugin or UI sidecar (such as `Preview` or `My Hub`), download the pinned release installer (`agy-v2.0.11`), inspect it if desired, and execute it (verifies `generic-agy-plugin.zip.sha256` fail-closed before extracting; zero `/tmp` writes):
 ```bash
-TAG="agy-v2.0.10"
+TAG="agy-v2.0.11"
 S="$HOME/.gemini/config/.install_stage_dl"
 mkdir -p "$S"
 curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/generic-agy-plugin/scripts/install-agy-suite.sh" -o "$S/install-agy-suite.sh"
 bash "$S/install-agy-suite.sh" --ref "$TAG"
 rm -rf "$S"
 ```
-*(Or run the bundled copy directly: `bash ~/.gemini/config/plugins/agy-onboarding/skills/agy-update/scripts/install-agy-suite.sh --ref agy-v2.0.10` on macOS/Linux or `install-agy-suite.ps1 -Ref agy-v2.0.10` on Windows PowerShell. All downloads verify `.zip.sha256` fail-closed and stage strictly inside `~/.gemini/config/`.)*
+*(Or run the bundled copy directly: `bash ~/.gemini/config/plugins/agy-onboarding/skills/agy-update/scripts/install-agy-suite.sh --ref agy-v2.0.11` on macOS/Linux or `install-agy-suite.ps1 -Ref agy-v2.0.11` on Windows PowerShell. All downloads verify `.zip.sha256` fail-closed and stage strictly inside `~/.gemini/config/`.)*
