@@ -1,6 +1,6 @@
 ---
 name: replace-demo-data
-description: Replaces starter demo data in WV My Hub (~/.gemini/config/plugin_data/wv-antigravity/memory/) with real action items, contacts, and initiatives pulled from connected Gmail and Calendar (or pasted emails/notes). Deletes only seeded sample initiative folders and demo rows (such as Hannah Kim, Carla Jennings, Robert Vance, and other preset placeholders), preserves real user entries and profile/voice settings, writes exact hub-parsed Markdown formats, and handles Gmail 403 insufficient scope errors. Trigger on /replace-demo-data, "replace demo data", "replace all demo data", "clear sample data", "clear demo tasks", "remove sample initiatives", "remove Hannah Kim", "reset WV My Hub from demo data", or "populate WV My Hub with my real Gmail and Calendar". Don't use for sending emails automatically, wiping profile/voice.md, or deleting user-created initiatives.
+description: Replaces starter demo data in WV My Hub (~/.gemini/antigravity/plugin_data/wv-antigravity/memory/) with real action items, contacts, and initiatives pulled from connected Gmail and Calendar (or pasted emails/notes). Deletes only seeded sample initiative folders and demo rows (such as Hannah Kim, Carla Jennings, Robert Vance, and other preset placeholders), preserves real user entries and profile/voice settings, writes exact hub-parsed Markdown formats, and handles Gmail 403 insufficient scope errors. Trigger on /replace-demo-data, "replace demo data", "replace all demo data", "clear sample data", "clear demo tasks", "remove sample initiatives", "remove Hannah Kim", "reset WV My Hub from demo data", or "populate WV My Hub with my real Gmail and Calendar". Don't use for sending emails automatically, wiping profile/voice.md, or deleting user-created initiatives.
 ---
 
 # Replace All Demo Data With Real Gmail & Calendar (`/replace-demo-data`)
@@ -8,12 +8,12 @@ description: Replaces starter demo data in WV My Hub (~/.gemini/config/plugin_da
 Use this skill after connecting **Gmail** and **Calendar** to clear starter placeholder rows from **`WV My Hub`** and populate it with real, verified follow-ups, contacts, and initiatives.
 
 ## Safety & Isolation Rules
-- **Strict target directory:** Edit **only** files inside `~/.gemini/config/plugin_data/wv-antigravity/memory/`. Never modify `my-antigravity/` or any path outside `~/.gemini/config/plugin_data/wv-antigravity/memory/`.
+- **Target directory (explicit prompt path wins):** Default to `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/`. If the user's prompt explicitly names a different suite's `plugin_data/.../memory/` path (for example on a machine with both suites installed), edit strictly that requested path instead. Never modify unrelated folders outside the target memory directory.
 - **Keep user profile & real data:** Do **not** overwrite `profile/identity.md` or `profile/voice.md`. Only remove the starter preset sample entries listed below - preserve any real tasks, contacts, or initiatives the user already added.
 - **No fabricated items & Draft-Only:** Never invent placeholder tasks, contacts, or dates. Never send emails or create external Drafts without explicit user approval.
 
 ## Step 1: Remove Starter Demo Data Only
-Inside `~/.gemini/config/plugin_data/wv-antigravity/memory/`:
+Inside `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/`:
 1. **Sample initiative folders (`initiatives/`):** Delete **only** these seeded preset folders if present:
    - `broadband-grant-round-3`, `records-modernization-pilot`, `portal-modernization`, `vendor-sla-renewal`, `claims-ingest-pipeline`, `auth-service-refactor`, `fy27-operating-plan`.
 2. **Sample task rows (`action_items.md`):** Remove only lines referencing the sample slugs above, the starter names below, or the starter line `Log 2 CFR Part 200 documentation reminders into topics/lessons-learned.md`.
@@ -34,7 +34,7 @@ Inside `~/.gemini/config/plugin_data/wv-antigravity/memory/`:
 ## Step 3: Write Real Data in Exact `WV My Hub` Parser Formats
 Use today's real date (`YYYY-MM-DD`). Follow these exact schemas so `WV My Hub` renders every row cleanly:
 
-1. **`~/.gemini/config/plugin_data/wv-antigravity/memory/action_items.md`** *(MUST use hyphen checkboxes `- [ ]` under `## P0`, `## P1`, `## P2` - never `* [ ]`, `1. [ ]`, or Unicode checkboxes)*:
+1. **`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/action_items.md`** *(MUST use hyphen checkboxes `- [ ]` under `## P0`, `## P1`, `## P2` - never `* [ ]`, `1. [ ]`, or Unicode checkboxes)*:
    ```markdown
    # Action Items
 
@@ -51,7 +51,7 @@ Use today's real date (`YYYY-MM-DD`). Follow these exact schemas so `WV My Hub` 
    ```
    *(If there are 0 real open follow-ups, leave the sections empty and say so honestly.)*
 
-2. **`~/.gemini/config/plugin_data/wv-antigravity/memory/contacts.md`** *(exact 7-column Markdown pipe table; contacts older than 21 days automatically show as `STALE (>21d)`)*:
+2. **`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/contacts.md`** *(exact 7-column Markdown pipe table; contacts older than 21 days automatically show as `STALE (>21d)`)*:
    ```markdown
    # Key Stakeholders & Contacts
 
@@ -60,7 +60,7 @@ Use today's real date (`YYYY-MM-DD`). Follow these exact schemas so `WV My Hub` 
    | Real Name | name@wv.gov | Title or Team | topic-slug | Short focus note | YYYY-MM-DD | Active |
    ```
 
-3. **`~/.gemini/config/plugin_data/wv-antigravity/memory/initiatives/<slug>/status.md`** *(optional: create 1-3 folders only when clear real projects/workstreams appear in email/calendar)*:
+3. **`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/initiatives/<slug>/status.md`** *(optional: create 1-3 folders only when clear real projects/workstreams appear in email/calendar)*:
    ```markdown
    # Project Title - Rolling RAG Status
 
@@ -70,9 +70,10 @@ Use today's real date (`YYYY-MM-DD`). Follow these exact schemas so `WV My Hub` 
    - **Summary:** 1-2 sentence factual summary grounded in real threads or meetings.
    ```
 
-4. **`~/.gemini/config/plugin_data/wv-antigravity/memory/followups/latest_action_plan.md`:** Save concise `[Draft-Only]` replies for any real open `P0`/`P1` items (prefix each with `[Draft: Email -> Recipient | Subject: ...]`).
+4. **`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/followups/latest_action_plan.md`:** Save concise `[Draft-Only]` replies for any real open `P0`/`P1` items (prefix each with `[Draft: Email -> Recipient | Subject: ...]`).
 
 ## Step 4: Verify & Prompt the User to Refresh
-1. Confirm in 1 line the **exact directory updated** (`~/.gemini/config/plugin_data/wv-antigravity/memory/`, not `my-antigravity/`), plus counts of starter demo entries removed and real entries added (`action_items.md`, `contacts.md`, `initiatives/`).
+1. Confirm in 1 line the **exact directory updated** (default `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/`, or the explicit path requested in the prompt), plus counts of starter demo entries removed and real entries added (`action_items.md`, `contacts.md`, `initiatives/`).
 2. Print the updated `action_items.md` contents directly in chat so the user can verify every row.
 3. Remind the user to open **`WV My Hub`** in the left sidebar and click **`Refresh`** (top-right) or **`Updated just now`** to display their real items immediately. *(Note: `Topics to catch up on` shows `initiatives/` folders and contacts over 21 days overdue; recent real contacts appear under the **`Stakeholders`** tab.)*
+4. **If a host policy ever denies `write_file`:** Output the complete updated `action_items.md` (preserving `## P0`/`## P1`/`## P2` headings and exact `- [ ]` checkbox lines) and `contacts.md` as raw fenced Markdown blocks, and instruct the user to open **`WV My Hub` -> Customize** (sliders icon top-right), paste into the matching file, click **Save**, and click **Refresh**.

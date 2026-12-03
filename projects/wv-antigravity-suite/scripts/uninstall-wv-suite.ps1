@@ -49,5 +49,18 @@ if ($PurgeMemoryData) {
       Remove-Item -Recurse -Force -Path $dp
     }
   }
+  $GeminiRoot = Split-Path -Parent $TargetConfigDir
+  $AppPluginData = Join-Path $GeminiRoot "antigravity\plugin_data"
+  $AppMemDir = Join-Path $AppPluginData "wv-antigravity"
+  if (Test-Path $AppMemDir) {
+    Remove-Item -Recurse -Force -Path $AppMemDir
+  }
+  if ((Test-Path $AppPluginData) -and ((Get-ChildItem -Force -Path $AppPluginData | Measure-Object).Count -eq 0)) {
+    Remove-Item -Force -Path $AppPluginData
+  }
+  $AppDir = Join-Path $GeminiRoot "antigravity"
+  if ((Test-Path $AppDir) -and ((Get-ChildItem -Force -Path $AppDir | Measure-Object).Count -eq 0)) {
+    Remove-Item -Force -Path $AppDir
+  }
 }
 Write-Host "Cleanly removed WV Antigravity Suite from $TargetConfigDir" -ForegroundColor Green

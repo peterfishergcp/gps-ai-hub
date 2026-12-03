@@ -25,7 +25,7 @@ Ask the user (allowing rough or 1-line answers):
 
 ## Step 2: Persist Profile & Confirm Google Workspace Connectors
 
-1. Save a clean, human-readable profile strictly inside `~/.gemini/config/plugin_data/wv-antigravity/memory/profile/voice.md` (and `identity.md`, zero files outside `~/.gemini/config/`) containing:
+1. Save a clean, human-readable profile strictly inside `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/profile/voice.md` (and `identity.md`, zero files outside `~/.gemini/config/`) containing:
    - Agency / Division & Role
    - Preferred Voice & Formatting Rules (BLUF, plain language, West Virginia brand palette `#053254` Navy / `#C1452C` Rust / `#D5A245` Gold when designing visuals)
    - Standing Guardrails: **Draft-Only (never send emails/chats automatically)**, **Zero hardcoded secrets**, and **Verify PII/statutory citations before external release**.
