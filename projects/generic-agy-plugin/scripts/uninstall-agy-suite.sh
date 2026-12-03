@@ -18,6 +18,8 @@ for p in agy-onboarding agy-coordinator agy-connectors agy-design-studio agy-pub
 done
 
 rm -f "${TARGET_CONFIG_DIR}/rules/my-voice-profile.md"
+rm -rf "${TARGET_CONFIG_DIR:?}/sidecars/agy-weekly-skills-refresh"
+rmdir "${TARGET_CONFIG_DIR}/sidecars" 2>/dev/null || true
 
 if [[ "${PURGE_DATA}" -eq 1 ]]; then
   for d in agy-onboarding agy-coordinator agy-connectors agy-design-studio my-antigravity updates-feed token-telemetry; do

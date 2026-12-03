@@ -259,6 +259,20 @@ export const CURATED_SKILL_SEEDS = {
     seedPrompt:
       '/agy-update Check version-manifest.json and incrementally sync any updated skills or sidecars while preserving my saved settings.',
   },
+  'refresh-skills-automation': {
+    title: 'Refresh Skills & Weekly Automation',
+    subtitle: 'Runs <1s SHA-256 skill sync now & creates a weekly scheduled refresh automation',
+    badge: 'Automation',
+    seedPrompt:
+      `/refresh-skills-automation Refresh my installed Generic Antigravity Suite skills right now using /agy-update and create a weekly scheduled automation (default Mondays at 8:00 AM in my local IANA timezone) while preserving toggles and memory in ${MEM_PATH_HINT}.`,
+  },
+  'agy-badge': {
+    title: 'AGY Certified Completion Badge',
+    subtitle: 'Generates a personalized celebration badge with 1-click Square & LinkedIn PNG downloads',
+    badge: 'Celebration',
+    seedPrompt:
+      `/agy-badge Create my personalized celebration Antigravity Certified Workshop Completion Badge for the Generic Antigravity Suite (check ${MEM_PATH_HINT}profile/identity.md for my name, role, and organization) with instant Square and LinkedIn PNG export.`,
+  },
   'wv-update': {
     title: 'Fast Git & HTTPS Suite Updater',
     subtitle: 'Incrementally syncs latest skills, templates & sidecar UIs via SHA-256 diff',

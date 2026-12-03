@@ -42,6 +42,15 @@ if (Test-Path $RulePath) {
   Remove-Item -Force -Path $RulePath
 }
 
+$RefreshSidecar = Join-Path $TargetConfigDir "sidecars\agy-weekly-skills-refresh"
+if (Test-Path $RefreshSidecar) {
+  Remove-Item -Recurse -Force -Path $RefreshSidecar
+}
+$SidecarsRoot = Join-Path $TargetConfigDir "sidecars"
+if ((Test-Path $SidecarsRoot) -and ((Get-ChildItem -Force -Path $SidecarsRoot | Measure-Object).Count -eq 0)) {
+  Remove-Item -Force -Path $SidecarsRoot
+}
+
 if ($PurgeMemoryData) {
   foreach ($d in @("agy-onboarding", "agy-coordinator", "agy-connectors", "agy-design-studio", "my-antigravity", "updates-feed", "token-telemetry")) {
     $dp = Join-Path $TargetConfigDir ("plugin_data\" + $d)
