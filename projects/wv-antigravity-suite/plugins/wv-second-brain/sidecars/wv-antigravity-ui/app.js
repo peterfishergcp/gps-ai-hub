@@ -1076,7 +1076,7 @@
           text: 'Sync Inbox',
           onClick: () =>
             dispatchPrompt(
-              '/followup-plan Sweep my workspace memory and any connected mail/chat sources to update action_items.md and stage [Draft-Only] replies.',
+              '/followup-plan Sweep ~/.gemini/config/plugin_data/wv-antigravity/memory/ and any connected mail/chat/calendar sources, update ~/.gemini/config/plugin_data/wv-antigravity/memory/action_items.md using exact "- [ ] [topic] Task [Owner: Me] (Added: YYYY-MM-DD)" lines under ## P0/P1/P2, and stage [Draft-Only] replies.',
               'Sync Action Items'
             ),
         }),
