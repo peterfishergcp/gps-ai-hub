@@ -69,6 +69,9 @@ Pick the tests that match your day-to-day work:
 8. **Prompt 8: Zero-Footprint Memory, Action Items, `TokenEconomics` & Anti-Slop Scrubbing** *(Everyone)* — Initialize your persistent Personal Memory (`~/.gemini/antigravity/plugin_data/my-antigravity/memory/`), ingest call notes into Action Items, inspect your monthly cap in `TokenEconomics`, build an Adversarial Minto SCQA pre-meeting brief, and scrub an external draft.
 9. **Prompt 9: 4-Agent Parallel Swarm Prep & 3-Altitude Weekly Impact** *(Program managers, leads & analysts)* — Fan out 4 specialized subagents in parallel for a milestone review and compile your Friday 3-Altitude impact ledger.
 10. **Prompt 10: Public-Sector Portal Design with `/gemini-frontend-design` & Inline `Ask Clawy 🐻`** *(Everyone)* — Ask **Clawy 🐻** inside **Skills** to find a design skill in plain English, then build a clean, accessible public-sector grant tracker portal page via **`/gemini-frontend-design`**.
+11. **Prompt 11: Spreadsheet Formula Audit & Error Catcher (`/agy-sheets-pro`)** *(Finance, budget, grant & operations staff)* — Catch `#REF!`, `#DIV/0!`, hardcoded literals in formula columns, and subtotal double-counting in a sample budget CSV without modifying the source file.
+12. **Prompt 12: Multi-Tab Agency Budget & Variance Builder + CFO Preview (`/agy-sheets-pro`)** *(Finance & program directors)* — Generate a deterministic 4-tab public-sector budget model (`Summary`, `Line Items`, `Variance`, `Assumptions`) with live `SUMIFS`/`IFERROR`/`INDEX-MATCH` formulas and a Civic-branded HTML CFO summary preview.
+13. **Prompt 13: Messy Excel / CSV Cleanup & Google Sheets Conversion (`/agy-sheets-pro`)** *(Operations, grants & administrative staff)* — Normalize dates, currency formatting, unmerged category labels, duplicates, and whitespace cleanly with an explicit `Cleanup_Log` and non-destructive `_cleaned` output.
 
 > [!NOTE]
 > **How to Run Any Test**
@@ -291,6 +294,67 @@ Include:
 1. High-contrast Civic Navy (`#053254`), Civic Rust (`#C1452C`), and Civic Gold (`#D5A245`) palette with crisp typography hierarchy and keyboard-accessible filter tabs (`All Counties`, `Site Readiness`, `Water & Utilities`).
 2. A clear 3-step applicant status stepper, sample application status cards (fictional IDs only), and a plain-language downloadable checklist section.
 3. Zero external CDN runtime dependencies that break offline, and zero unsafe `innerHTML` / `document.write` DOM sinks.
+```
+
+---
+
+## Prompt 11 — Spreadsheet Formula Audit & Error Catcher (`/agy-sheets-pro`)
+
+- **What you'll try:** Ask `/agy-sheets-pro` to audit a sample department operating budget table containing broken formula references, hardcoded overrides in a formula column, and subtotal double-counting—strictly non-destructively.
+- **What success looks like:** A prioritized Findings Table identifying `#REF!`, `#DIV/0!`, the hardcoded override, and double-counted `Subtotal` rows, plus repaired live formulas saved cleanly into a new `_audited` output (leaving the original input untouched).
+- **About how long:** 2 minutes.
+
+### Copy & Paste Into Antigravity
+
+```text
+/agy-sheets-pro Audit this sample agency operating budget extract without modifying my original data—write repaired outputs to a new `./budget-audit-demo/FY27_Operating_Budget_audited.csv` copy and list every defect by `Sheet!Cell`, severity, and fix:
+
+Row 1 (Header): Cost_Center, Category, FY_Adopted, YTD_Actual, Encumbrances, Remaining_Formula, Burn_Pct_Formula, Row_Type
+Row 2: CC-101, Personnel, 450000, 310000, 45000, =C2-D2-E2, =IFERROR((D2+E2)/C2,0), Detail
+Row 3: CC-101, Contractual, 120000, 132000, 0, 12000, =(D3+E3)/C3, Detail
+Row 4: CC-101, Subtotal_CC101, =SUM(C2:C3), =SUM(D2:D3), =SUM(E2:E3), =SUM(F2:F3), =IFERROR((D4+E4)/C4,0), Subtotal
+Row 5: CC-102, Equipment, 0, 4800, 0, =C5-D5-E5, =(D5+E5)/C5, Detail
+Row 6: CC-102, Travel, 25000, 9500, 1200, =C6-#REF!, =IFERROR((D6+E6)/C6,0), Detail
+Row 7: ALL, Grand_Total, =SUM(C2:C6), =SUM(D2:D6), =SUM(E2:E6), =SUM(F2:F6), =IFERROR((D7+E7)/C7,0), Total
+```
+
+---
+
+## Prompt 12 — Deterministic 4-Tab Public-Sector Budget Builder & CFO HTML Preview (`/agy-sheets-pro`)
+
+- **What you'll try:** Generate a structured 4-tab budget and variance workbook (`Assumptions`, `Line Items`, `Variance`, `Summary`) with live `SUMIFS`, `IFERROR`, `SUBTOTAL(9, ...)`, and `INDEX/MATCH` formulas plus a plain-English CFO summary and standalone HTML preview.
+- **What success looks like:** Zero fabricated totals, clear variance flagging where programs exceed the `5%` / `$25,000` `Assumptions` threshold, cross-reference notes for `/expense-auditor` and `/bigquery-architect` where appropriate, and a clean Civic Navy (`#053254`) / Gold (`#D5A245`) / Rust (`#C1452C`) preview artifact rendered inside **`Preview`**.
+- **About how long:** 2–3 minutes.
+
+### Copy & Paste Into Antigravity
+
+```text
+/agy-sheets-pro Build a 4-tab public-sector budget and variance model (`Assumptions`, `Line Items`, `Variance`, `Summary`) in Google Sheets (or import-ready CSVs + formula map under `./budget-model-demo/` if offline) using these inputs, zero hardcoded rollup totals, and a standalone CFO Budget Summary HTML preview artifact (`UserFacing: true`) styled in Civic Navy `#053254`, Gold `#D5A245`, and Rust `#C1452C` (zero `innerHTML` sinks):
+- Fiscal Year: FY 2027 | Fringe Rate: 34.0% | Indirect Cap: 12.0% | Variance Alert Threshold: 5.0% or $25,000
+- Program A (Broadband Grants · Fund 0410): Adopted $1,200,000 | Amendments $150,000 | YTD Actuals $1,090,000 | Encumbrances $310,000
+- Program B (Permitting Modernization · Fund 0205): Adopted $640,000 | Amendments $0 | YTD Actuals $410,000 | Encumbrances $95,000
+- Program C (Fleet & Field Operations · Fund 0100): Adopted $380,000 | Amendments $20,000 | YTD Actuals $355,000 | Encumbrances $62,000
+Highlight Top Cost Drivers and note if any grant expenditure lines should be cross-checked with `/expense-auditor`.
+```
+
+---
+
+## Prompt 13 — Messy Export Cleanup & Google Sheets Conversion (`/agy-sheets-pro`)
+
+- **What you'll try:** Clean an untidy spreadsheet export containing merged-style blank parent rows, mixed date formats, accounting negative currency strings, leading-zero fund codes, trailing spaces, and duplicate entries, preparing a non-destructive `_cleaned` output and `Cleanup_Log`.
+- **What success looks like:** Preserved zero-padded codes (`0410`), normalized `YYYY-MM-DD` dates, true numeric amounts (including negative adjustments), forward-filled parent program labels, and an explicit `Cleanup_Log` recording the duplicate row without altering the source data.
+- **About how long:** 2 minutes.
+
+### Copy & Paste Into Antigravity
+
+```text
+/agy-sheets-pro Clean up this messy export for Google Sheets import without overwriting source data—save to `./cleanup-demo/vendor_ledger_cleaned.csv`, preserve leading zeros on Fund codes, normalize dates to `YYYY-MM-DD`, convert currency strings to numbers, forward-fill merged parent program labels, trim whitespace, remove exact duplicates, and show a `Cleanup_Log`:
+
+Fund_Code, Program, Invoice_Date, Doc_ID, Vendor, Amount
+0410, "Broadband Expansion  ", 11/04/26, INV-8801, FiberCo LLC, "$14,250.00"
+, , 2026-11-09, INV-8802, County Engineering, "($1,200.00)"
+0410, Broadband Expansion, 11/04/2026, INV-8801, "FiberCo LLC ", "$14,250.00"
+0052, Records Portal, Nov 18 2026, INV-8810, Civic Cloud Partners, "$8,900.50 "
 ```
 
 ---
