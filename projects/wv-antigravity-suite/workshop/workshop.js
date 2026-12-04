@@ -21,6 +21,7 @@
     { id: '/slides', title: '16:9 HTML/PDF Presentation Decks', category: 'Design Studio', type: 'SOP Playbook', desc: 'Responsive 16:9 decks with Side-Pane visual preview, keyboard navigation, speaker notes drawer, and crisp Landscape PDF export.', prompt: '/slides Create an 8-slide public sector leadership presentation deck with speaker notes.' },
     { id: '/doc-design', title: 'Stakeholder Flyers & BLUF Memos', category: 'Design Studio', type: 'SOP Playbook', desc: 'Print-CSS 2-page fact sheets, 1-page BLUF decision memos, press releases, and plain-language public notices.', prompt: '/doc-design Design a 2-page print-ready stakeholder flyer and eligibility checklist.' },
     { id: '/gemini-frontend-design', title: 'Gemini Frontend Design (Gemini 4 UI Craft)', category: 'Design Studio', tags: 'frontend website ui web design css', type: 'SOP Playbook', desc: 'Official Google Gemini DemoLab skill tailoring web interfaces for Gemini 4 — format-fit openings, 2-font / 3-size typography discipline, WCAG AA contrast, custom imagery, calibrated motion, and visual pre-delivery checks.', prompt: '/gemini-frontend-design Build a clean, accessible public-sector web portal page with crisp typography discipline, WCAG AA contrast, and responsive layout.' },
+    { id: '/wv-sheets-pro', title: 'WV Sheets Pro — Budget Builder & Formula Auditor', category: 'Design Studio', tags: 'sheets excel xlsx csv budget variance formula audit', type: 'SOP Playbook', desc: 'Audits .xlsx, .csv, and Google Sheets workbooks for formula errors, hidden hardcoded numbers, and subtotal double-counting; builds 4-tab WV budget & variance models; and normalizes messy exports into Google Sheets.', prompt: '/wv-sheets-pro Audit my agency budget export for broken formulas, hardcoded overrides, and subtotal double-counting, then build a clean 4-tab West Virginia budget & variance workbook with a plain-English CFO summary.' },
 
     { id: '/foia-expert', title: 'FOIA Discovery & Vaughn Index', category: 'WV State Skills', tags: 'wv_state_skills 29b-1-4 foia', type: 'SOP Playbook', desc: 'West Virginia FOIA (W. Va. Code § 29B-1-4) + 5 U.S.C. § 552, Google Vault & Purview KQL queries, and Vaughn Index report.', prompt: '/foia-expert Formulate Google Vault and Purview KQL discovery queries for this FOIA request and build a Vaughn Index report.' },
     { id: '/legal-procurement-review', title: 'Public Legal & Procurement Review', category: 'WV State Skills', tags: 'wv_state_skills 5a-3 procurement legal', type: 'SOP Playbook', desc: 'Audits contracts/SOWs for WV sovereign immunity (W. Va. Const. art. VI, § 35), fiscal non-appropriation & WV Purchasing (§ 5A-3).', prompt: '/legal-procurement-review Review this vendor contract against public-sector sovereign immunity and non-appropriation rules.' },
@@ -165,7 +166,7 @@
 
     grid.replaceChildren();
     if (filtered.length === 0) {
-      grid.appendChild(el('p', 'empty-state', 'No skills match your filter. Clear the search box to see all 36 skills.'));
+      grid.appendChild(el('p', 'empty-state', 'No skills match your filter. Clear the search box to see all skills.'));
       return;
     }
 

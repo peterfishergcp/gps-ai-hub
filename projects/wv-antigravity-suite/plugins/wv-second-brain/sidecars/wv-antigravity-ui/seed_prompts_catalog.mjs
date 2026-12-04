@@ -296,6 +296,13 @@ export const CURATED_SKILL_SEEDS = {
     seedPrompt:
       '/gemini-frontend-design Build a clean, accessible public-sector web portal page for our citizen grant tracker with crisp typography discipline, WCAG AA contrast, and responsive layout.',
   },
+  'wv-sheets-pro': {
+    title: 'WV Sheets Pro — Budget Builder & Formula Auditor',
+    subtitle: 'Formula error & hardcode audit, 4-tab WV budget/variance model & .xlsx/CSV cleanup',
+    badge: 'Budget & Audit',
+    seedPrompt:
+      '/wv-sheets-pro Audit my agency budget export for broken formulas, hardcoded overrides, and subtotal double-counting, then build a clean 4-tab West Virginia budget & variance workbook with a plain-English CFO summary.',
+  },
 
   // 4. Public / WV State Workflows
   'foia-expert': {
