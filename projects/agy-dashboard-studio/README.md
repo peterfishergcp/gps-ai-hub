@@ -1,6 +1,6 @@
 # Google Antigravity Dashboard Studio Plugin & Hands-On Workshop (`agy-dashboard-studio`)
 
-> **Disclaimer**: This repository and its contents are provided for illustration and educational purposes only as example code. This is **not** an official Google product or officially supported Google Cloud software. Provided as-is under the [Apache License 2.0](../../LICENSE) without warranty of any kind.
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
 A turnkey **Google Antigravity (`AGY`) Plugin**, **Spec-Driven Visual Dashboard Runtime**, and **60-Minute Hands-On Business Analytics Workshop** designed so business analysts, program managers, and public-sector leaders can spin up clean, dynamic dashboards, emulate a reference screenshot, connect to **Google BigQuery** (by default) and four additional data sources, and adjust layout, chart types, widths, and brand colors **visually in Chrome without excessive prompting**.
 

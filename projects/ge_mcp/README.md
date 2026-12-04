@@ -1,6 +1,6 @@
 # Gemini Enterprise Custom MCP Connectors (`ge_mcp`)
 
-> **Disclaimer**: This repository and its contents are provided for illustration and educational purposes only as example code. This is **NOT** an official Google product or officially supported Google software. Provided under the [Apache License 2.0](../../LICENSE).
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
 This directory contains **7 hardened Streamable HTTP Model Context Protocol (MCP) servers** for **Google Cloud Run** and **Gemini Enterprise**, plus **1 Microsoft Purview / Azure RMS verification harness** (`workiq-mcp-purview`) — available in both:
 

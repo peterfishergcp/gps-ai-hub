@@ -1,5 +1,7 @@
 # Scheduled Automations (Opt-In Cron)
 
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
+
 Packages four zero-idle-CPU scheduled automations (`"builtin": "schedule"`) directly inside an **opt-in** Antigravity plugin (`"disabled": true` by default so background schedules never run until a user explicitly turns them on).
 
 ## Bundled Schedules (Default Timezone: `America/New_York` - Customizable via `/automations`)

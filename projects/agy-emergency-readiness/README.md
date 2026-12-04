@@ -1,6 +1,6 @@
 # Google Antigravity Emergency Readiness & HSEEP Crisis Studio (`agy-emergency-readiness`)
 
-> **Disclaimer**: This repository and its contents are provided for illustration and educational purposes only as example code. This is **not** an official Google product or officially supported Google Cloud software. Provided as-is under the [Apache License 2.0](../../LICENSE) without warranty of any kind.
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
 A standalone **Google Antigravity (`AGY`) Plugin**, **Offline-Ready Crisis & Forensic Runtime**, and **120-Minute Hands-On Public Sector Workshop** built for State, County, Municipal, Tribal, and Federal Emergency Management teams.
 

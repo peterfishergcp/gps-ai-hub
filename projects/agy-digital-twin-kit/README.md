@@ -1,5 +1,7 @@
 # Antigravity Digital Twin & Second Brain Kit (`v1.0.1`)
 
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
+
 A modular, zero-dependency **Second Brain Memory Vault, Daily Execution & Authentic Voice Suite** for **Google Antigravity (`AGY`)**.
 
 Built for any customer persona - **Program Managers**, **Software & Data Engineers**, **Public Sector / State Agency Knowledge Workers**, and **Team Leads** - so Antigravity remembers ongoing projects, commitments, stakeholders, and communication style across every conversation without extra software installs on employee laptops.

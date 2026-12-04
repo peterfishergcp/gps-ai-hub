@@ -1,6 +1,6 @@
 # Google Antigravity Hands-On Workshop Starter (`AGY Website Workshop`)
 
-> **Disclaimer**: This repository and its contents are provided for illustration and educational purposes only as example code. This is not an official Google product or officially supported Google Cloud software. Provided as-is under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) without warranty of any kind.
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
 ---
 

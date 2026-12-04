@@ -1,5 +1,7 @@
 # WV Engineering — Refactoring, Cloud Run & BigQuery (`wv-engineering-cloud`)
 
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
+
 Equips State of West Virginia application, data, and cloud engineers with Google's stage-gated modernization, serverless deployment, and data-warehouse workflows—without requiring local Docker daemons or heavy third-party toolchains on corporate laptops.
 
 *(Non-technical business staff can optionally toggle this plugin off anytime under **Customizations > Installed** while keeping all business, FOIA, connector, and design skills active.)*
