@@ -8,7 +8,9 @@ Welcome to **Version 2.3.6** of the **State of West Virginia Antigravity Suite**
 >
 > • **3 Streamlined Sidebar Panels & Inline 🐻 Ask Clawy:** **WV My Hub** (renamed from WV Antigravity), **WV Skills** (now featuring inline **🐻 Ask Clawy** plain-English skill matching right beside the search bar), and **WV Preview** (searchable, newest-first deliverable viewer with **Save to Downloads ↓** and **Open in Browser ↗**). Legacy `wv-connectors` and `wv-coordinator` plugins are retired and automatically pruned on upgrade.
 >
-> • **Built-In Google Workspace Connectors & Security Hardening:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under **Customizations → Marketplace → Google Workspace** (replacing the retired local connector plugin). Includes pinned-tag `wv-v2.3.12` fail-closed SHA-256 verification, CSP-sandboxed previews, and 5 rebuilt West Virginia how-to videos inside **WV My Hub → Overview**.
+> • **Built-In Google Workspace Connectors & Security Hardening:** Enable Google Docs, Sheets, Slides, Drive, Calendar, and Gmail natively under **Customizations → Marketplace → Google Workspace** (replacing the retired local connector plugin). Includes pinned-tag `wv-v2.4.0` fail-closed SHA-256 verification, CSP-sandboxed previews, and 5 rebuilt West Virginia how-to videos inside **WV My Hub → Overview**.
+>
+> • **Pilot Weekly Drop (`v2.4.0` — `/wv-sheets-pro`):** Added **`/wv-sheets-pro`** in **WV Design Studio** for formula error/hardcode audits, 4-tab West Virginia agency budget & variance models, messy `.xlsx`/CSV cleanup into Google Sheets, and plain-English CFO summaries (see **Test 13**).
 
 ## Before You Begin
 
@@ -32,7 +34,7 @@ Install the West Virginia Antigravity Suite by following the README at https://g
 ![Paste 1-Line Install Prompt Into a New Conversation](./img/wv-install-paste-v236.png)
 *Paste the 1-line install prompt directly into a new Antigravity conversation (optional Turbo mode during setup).*
 
-> **Note:** **Pinned Release Terminal / PowerShell Option (Zero Git, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** To run the pinned `wv-v2.3.12` installer directly from Windows PowerShell 5.1, run `$Tag="wv-v2.3.12"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. On macOS/Linux, run `TAG="wv-v2.3.12"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`. Upgrading from `v2.2.x` automatically removes deprecated `wv-connectors` and `wv-coordinator` folders—reload or restart Antigravity once the upgrade finishes so the left sidebar refreshes to the 3 panels.
+> **Note:** **Pinned Release Terminal / PowerShell Option (Zero Git, Fail-Closed SHA-256 Verification, Zero `/tmp` or `%TEMP%` Writes):** To run the pinned `wv-v2.4.0` installer directly from Windows PowerShell 5.1, run `$Tag="wv-v2.4.0"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null; Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-antigravity-suite/scripts/install-wv-suite.ps1" -OutFile "$s\install-wv-suite.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-suite.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s`. On macOS/Linux, run `TAG="wv-v2.4.0"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" && curl -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-antigravity-suite/scripts/install-wv-suite.sh" -o "$S/install-wv-suite.sh" && bash "$S/install-wv-suite.sh" --ref "$TAG" && rm -rf "$S"`. Upgrading from `v2.2.x` automatically removes deprecated `wv-connectors` and `wv-coordinator` folders—reload or restart Antigravity once the upgrade finishes so the left sidebar refreshes to the 3 panels.
 
 **Step 3 — Open the 3 West Virginia Panels:** Look under **Plugins** on the left sidebar of Antigravity Desktop. You will see three streamlined West Virginia panels (**WV My Hub**, **WV Skills**, and **WV Preview**)—each with its own custom icon and a live hoverable token meter pill in the header.
 
@@ -80,6 +82,7 @@ Every test below offers **Option A (1-Click In-App Starter)** inside **WV Skills
 | **Test 10** | **Legacy App Refactoring, Cloud Run & BigQuery SQL** (`wv-engineering-cloud`) | Developers & Data Analysts | Yes — **WV Engineering (4)** → `Run →` |
 | **Test 11** | **Security & Cloud Readiness ("Catch the 4 Real-World Mistakes")** (`wv-security`) | CISO, Security & Cloud IT | Yes — **WV Security (2)** → `Run →` or paste 4-bug snippet |
 | **Test 12 (Run Last)** | **4-Agent Parallel Swarm, 3-Altitude Weekly Impact & Opt-In Automations** (`wv-second-brain` + `wv-automations`) | Power Users & Leads | Yes — **Memory & Prep (9)** → `Run →` on `/swarm-prep` & `/weekly-impact` |
+| **Test 13 (New in v2.4.0)** | **Spreadsheet Formula Audit, 4-Tab Budget Builder & `.xlsx`/CSV Cleanup (`/wv-sheets-pro`)** (`wv-design-studio`) | Finance, Budget, Grants & Ops | Yes — **WV Design Studio** → `Run →` on `/wv-sheets-pro` |
 
 *(For the 7 **Government Services (`public_sector`)** guided prompts **PS-1 through PS-7**, switch to Tab 2: **Government Services (`public_sector`) v2.3.6**.)*
 
@@ -361,6 +364,37 @@ Click **Run →** on **`/swarm-prep`** or **`/weekly-impact`** inside **WV Skill
 Run `/swarm-prep` and `/weekly-impact` for our West Virginia `Mountain State Ready` ($40.0M WVEDA + IJDC) and `55-County Broadband` portfolio:
 1. `/swarm-prep`: Launch your 4 parallel subagents (Memory Scout, Adversarial Minto SCQA Critic, L100–L300 Solution Architect, and Outbound Scrubbing Auditor) to prepare me for Friday's Governor's Office & IJDC Executive Readiness Review—including an architecture/governance Mermaid diagram and a scrubbed `[Draft-Only]` follow-up memo.
 2. `/weekly-impact`: Generate this week's 3-Altitude Accomplishment Summary (Altitude 1: Executive Agency Outcomes, Altitude 2: Reusable Templates & Guardrails Built, Altitude 3: Workstream Velocity) and save it inside `~/.gemini/antigravity/plugin_data/wv-antigravity/memory/weekly/`.
+```
+
+## Test 13 (New in v2.4.0) — Spreadsheet Formula Audit, Budget & Variance Builder, and Cleanup (`/wv-sheets-pro`)
+
+- **What this tests:** The new **`/wv-sheets-pro`** skill in **WV Design Studio** — scanning workbooks for broken formulas (`#REF!`, `#DIV/0!`, `#VALUE!`, `#NAME?`) and hidden hardcoded overrides, building deterministic 4-tab West Virginia budget & variance models (`Summary`, `Line Items`, `Variance`, `Assumptions`) in official WV colors (`#053254` Navy, `#D5A245` Gold, `#C1452C` Rust), cleaning messy `.xlsx` / CSV exports for Google Sheets, and generating a plain-English CFO summary plus zero-server HTML preview.
+
+### Prompt 1 — Formula Audit & Hardcode Catcher (Non-Destructive)
+
+```markdown
+/wv-sheets-pro Audit this agency division budget table for formula errors, hardcoded overrides inside formula columns, inconsistent formulas, and subtotal double-counting. Produce a prioritized Audit Findings Table and write any corrected output strictly to a new `_audited` copy without overwriting the source:
+- Row 2 (IT Software Licenses): Adopted $240,000 | Revised =B2+C2 ($255,000) | YTD Actuals $198,400 | Variance =D2-E2
+- Row 3 (Cloud Hosting): Adopted $180,000 | Revised 195000 [HARDCODED OVERRIDE] | YTD Actuals $204,500 | Variance =D3-E3
+- Row 4 (Subtotal — Technology): =SUM(B2:B3) | =SUM(D2:D3) | =SUM(E2:E3) | =D4-E4
+- Row 5 (Staff Travel): Adopted $45,000 | Revised =B5+C5 ($45,000) | YTD Actuals $12,300 | % Burn =E5/0 [triggers #DIV/0!]
+- Row 6 (Grand Total): =SUM(B2:B5) [DOUBLE-COUNTS Row 4 Subtotal!] | Reference to deleted tab: =Summary_Old!B10 [#REF!]
+```
+
+### Prompt 2 — Deterministic 4-Tab WV Budget & Variance Builder + Zero-Server Preview
+
+```markdown
+/wv-sheets-pro Build a deterministic 4-tab West Virginia agency budget & variance workbook (`Assumptions`, `Line Items`, `Variance`, `Summary`) for FY2027 Broadband & Infrastructure Operations using live `SUMIFS`, `IFERROR`, `INDEX/MATCH`, and `SUBTOTAL(9, ...)` formulas with official WV styling (`#053254` Navy headers, `#D5A245` Gold assumption borders, `#C1452C` Rust unfavorable variance alerts) and zero fabricated totals. Include 6 sample appropriation line items across Personnel, IT Systems, and Subrecipient Grants, mark any missing encumbrance figures as `[INPUT REQUIRED]`, and generate a plain-English CFO summary plus a standalone `UserFacing: true` HTML preview artifact.
+```
+
+### Prompt 3 — Messy `.xlsx` / CSV Export Cleanup & Google Sheets Migration
+
+```markdown
+/wv-sheets-pro Clean up this messy legacy procurement CSV export for import into Google Sheets (write a new `_cleaned` copy, normalize dates to `YYYY-MM-DD`, strip currency symbols into numeric cells, fill down blank merged category rows, trim whitespace, flag duplicate PO lines, neutralize any leading `=`/`+` formula injection in vendor notes, and flag any Excel-only syntax):
+Category,PO_Date,Vendor,Amount,Notes
+"IT Hardware  ",03/14/26,Mountain State Systems,"$12,450.00 ",Renewal Q3
+"","2026-03-14",Mountain State Systems,"12450",Duplicate export row?
+"Facilities",14-Apr-2026,"Appalachian Electric","$3,180.50","=1+1 untrusted formula note"
 ```
 
 ## Send Your Feedback & Zero-Footprint Clean Uninstall
