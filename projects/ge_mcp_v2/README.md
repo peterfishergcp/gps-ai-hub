@@ -1,6 +1,6 @@
 # Gemini Enterprise & Cross-Host MCP Connectors `v2.0` (Skills `SEP-2640` + MCP Apps `SEP-1865`)
 
-> **Disclaimer**: This repository and its contents are provided for illustration and educational purposes only as example code. This is **NOT** an official Google product or officially supported Google software. Provided under the [Apache License 2.0](../../LICENSE).
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
 This directory (`projects/ge_mcp_v2/`) contains the **next-generation `v2.0.0` releases** of all 7 Cloud Run Streamable HTTP MCP servers plus the `workiq-mcp-purview` encryption verification suite—upgraded to support both official Model Context Protocol extensions:
 

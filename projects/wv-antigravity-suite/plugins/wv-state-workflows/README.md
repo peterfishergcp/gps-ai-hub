@@ -1,5 +1,7 @@
 # WV State Workflows — FOIA, Legal & Policy Review (`wv-state-workflows`)
 
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
+
 Codifies high-stakes public-sector compliance, public records, procurement, and policy workflows for State of West Virginia divisions—requiring **zero extra software installs** on employee laptops.
 
 ## Included Skills

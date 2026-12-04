@@ -4,7 +4,7 @@ Welcome to the **Google Cloud Public Sector AI Hub** reference architecture cata
 
 > **Acknowledgements & Attribution**: Several Microsoft Graph BYO-MCP connector patterns build upon foundational reference architectures created by **Upasana Pati**.
 
-> **Disclaimer**: This repository and its contents are provided for illustration and educational purposes only as example code. This is not an official Google product or officially supported Google Cloud project. This code is provided as-is for demonstration purposes and is NOT intended or supported for production workloads without organization-specific security review.
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
 > [!IMPORTANT]
 > **Clean Repository Export (`prepare_clean_gtm_repo.sh`):** Before publishing or mirroring this catalog to an approved organizational GitHub repository, run [`../prepare_clean_gtm_repo.sh`](../prepare_clean_gtm_repo.sh) from the repository root to generate a fresh, single-commit, zero-history working-tree export free of legacy Git packfile history and local `.env` / token cache artifacts.

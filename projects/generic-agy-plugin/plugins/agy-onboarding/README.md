@@ -1,5 +1,7 @@
 # Skills — Onboarding, Daily Brief, Voice & Token Telemetry (`agy-onboarding`)
 
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
+
 Day-1 productivity, token telemetry, and onboarding skills for Public Sector staff using **Google Antigravity** alongside their **Gemini Enterprise (`GE`)** subscription and **Personal Memory** (`~/.gemini/antigravity/plugin_data/my-antigravity/memory/`).
 
 ## Included Skills (8)

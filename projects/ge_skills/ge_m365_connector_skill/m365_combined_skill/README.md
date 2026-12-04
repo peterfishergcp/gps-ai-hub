@@ -2,7 +2,7 @@
 
 This directory contains production-ready **Gemini Enterprise Skills (`SKILL.md`)** designed to dramatically improve retrieval precision, page-level citation accuracy, Table of Contents (TOC) offset math, and temporal email reasoning for **Microsoft SharePoint** and **Microsoft Outlook**.
 
-> **Disclaimer**: This repository and its contents are provided for illustration and educational purposes only as example code. This is not an official Google product or officially supported Google Cloud project. This code is provided as-is for demonstration purposes and is NOT intended or supported for production workloads. The views, code, and opinions expressed in this repository are those of the author(s) and do not necessarily reflect the position, opinions, or official policy of Google LLC or Google Cloud Platform.
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
 ---
 

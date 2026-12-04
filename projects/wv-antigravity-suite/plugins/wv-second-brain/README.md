@@ -1,5 +1,7 @@
 # WV Antigravity — Action Items, Personal Memory & Swarm Prep (`wv-second-brain`)
 
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
+
 Adds persistent **Personal Memory** (`~/.gemini/antigravity/plugin_data/wv-antigravity/memory/`), the interactive **`WV Antigravity`** side-pane UI (`Extensions -> WV Antigravity` with an AI Inbox **`Action Items`** view, `Suggested to-dos`, `Topics to catch up on`, and a top-right **`Customize`** slider icon), 4-agent parallel swarm orchestration, adversarial pre-meeting coaching, and deterministic anti-slop / outbound scrubbing—with **zero command duplication** alongside `agy-onboarding` (`/wv-onboard`, `/daily-brief`, `/my-voice`) and `agy-connectors` (remote HTTPS Gemini Enterprise MCP).
 
 ## Included Slash Skills (8)

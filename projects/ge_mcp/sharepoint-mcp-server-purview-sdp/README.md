@@ -2,7 +2,7 @@
 
 This module deploys a **Fail-Closed Sensitive Data Protection (SDP) + Microsoft Purview** Model Context Protocol (MCP) connector bridging Microsoft SharePoint Online / OneDrive with **Gemini Enterprise**.
 
-> **Disclaimer**: This repository and its contents are provided for illustration and educational purposes only as example code. This is **NOT** an official Google product or officially supported Google software. Provided under the Apache License 2.0.
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
 ---
 

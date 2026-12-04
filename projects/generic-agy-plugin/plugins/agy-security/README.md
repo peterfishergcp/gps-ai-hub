@@ -1,5 +1,7 @@
 # AGY Security, Assured Workloads & IAM Best Practices (`agy-security`)
 
+> **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
+
 Provides **always-on secure coding guardrails** plus on-demand security and IAM auditing for Public Sector builders—requiring **zero local scanner binaries** on corporate laptops.
 
 ## Included Customizations
