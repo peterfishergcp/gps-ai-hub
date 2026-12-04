@@ -347,6 +347,13 @@ export const CURATED_SKILL_SEEDS = {
     seedPrompt:
       '/gemini-frontend-design Build a clean, accessible public-sector web portal page for our citizen grant tracker with crisp typography discipline, WCAG AA contrast, and responsive layout.',
   },
+  'agy-sheets-pro': {
+    title: 'Spreadsheet Formula Audit & Budget Modeler',
+    subtitle: 'Catches broken formulas, builds 4-tab agency budgets, cleans .xlsx/CSV & exports CFO HTML summary',
+    badge: 'Sheets + Excel',
+    seedPrompt:
+      '/agy-sheets-pro Audit my spreadsheet for broken formulas (#REF!, #DIV/0!, hardcoded overrides, subtotal double-counting), build a clean 4-tab Summary/Line Items/Variance/Assumptions copy, and render a CFO budget summary.',
+  },
 
   // 4. Public / WV State Workflows
   'foia-expert': {

@@ -425,6 +425,13 @@
       frontend: ['gemini-frontend-design', 'ui', 'web', 'css', 'design'],
       webpage: ['gemini-frontend-design', 'doc-design'],
       landing: ['gemini-frontend-design'],
+      spreadsheet: ['agy-sheets-pro', 'xlsx', 'sheets', 'budget', 'formula'],
+      excel: ['agy-sheets-pro', 'xlsx', 'csv', 'formula'],
+      xlsx: ['agy-sheets-pro', 'excel', 'sheets', 'csv'],
+      sheets: ['agy-sheets-pro', 'excel', 'budget'],
+      budget: ['agy-sheets-pro', 'expense-auditor', 'agy-dashboard'],
+      formula: ['agy-sheets-pro', 'audit', 'variance'],
+      variance: ['agy-sheets-pro', 'budget'],
     };
 
     const rawTokens = lower
