@@ -1,0 +1,18 @@
+{
+  "name": "wv-admin-center",
+  "displayName": "WV Admin Center — 7 IT Admin Playbooks & Project Dashboards",
+  "version": "1.0.0",
+  "description": "Opt-in IT Admin & Project Owner plugin for State of West Virginia: least-privilege Cloud Run + IAP & Data Platform bootstrapping, IAM drift audits, 1-provider Entra ID WIF setup, SharePoint Day-0 pre-flight, Gemini model lifecycle impact checks, and project-wide serverless adoption dashboards.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
+  },
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-admin-suite",
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub",
+  "suggestedPrompts": [
+    "Run /admin-project-bootstrap to print a dry-run least-privilege Cloud Run + IAP provisioning plan and generate an Antigravity Templates config",
+    "Run /admin-iam-drift-audit to scan my GCP project for roles/owner, default compute SAs, and unauthenticated Cloud Run services",
+    "Run /admin-model-lifecycle to check which active agents are pinned to a Gemini model before disabling it"
+  ]
+}
