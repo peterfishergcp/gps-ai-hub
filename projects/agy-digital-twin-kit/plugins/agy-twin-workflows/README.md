@@ -2,6 +2,8 @@
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
+**Creator & Maintainer:** Peter Fisher ([github.com/peterfishergcp](https://github.com/peterfishergcp))
+
 Turns the Second Brain Memory Vault (`~/antigravity-twin/memory/`) into daily execution habits for Program Managers, Engineers, Public Sector Analysts, and Team Leads.
 
 ## Included Slash Skills & Subagents

@@ -8,5 +8,11 @@
     "Run /security-audit on this application to check OWASP vulnerabilities, XSS/SQLi risks, and Cloud Run security headers",
     "Run /iam-secret-hygiene to audit our IAM roles, service accounts, and replace env-var secrets with Secret Manager",
     "Review this architecture against Assured Workloads best practices for state PII, HIPAA, or CJIS workloads"
-  ]
+  ],
+  "author": {
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
+  },
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-antigravity-suite",
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub"
 }

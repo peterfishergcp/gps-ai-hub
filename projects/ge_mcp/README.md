@@ -2,6 +2,8 @@
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
+**Creator & Maintainer:** Peter Fisher ([github.com/peterfishergcp](https://github.com/peterfishergcp))
+
 This directory contains **7 hardened Streamable HTTP Model Context Protocol (MCP) servers** for **Google Cloud Run** and **Gemini Enterprise**, plus **1 Microsoft Purview / Azure RMS verification harness** (`workiq-mcp-purview`) — available in both:
 
 - **`v1` (This Directory — `./ge_mcp`):** Production-hardened Streamable HTTP MCP connectors with full security remediations (`CWE-863` cross-tool site-boundary enforcement, PKCE `S256` + `redirect_uri` + `refresh_token` validation, SSE session binding, full-window fail-closed DLP + ReDoS protection, `follow-redirects >= 1.16.2`, and `--no-allow-unauthenticated` Cloud Run defaults).

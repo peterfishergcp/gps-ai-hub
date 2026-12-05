@@ -1,6 +1,6 @@
 {
   "name": "agy-onboarding",
-  "displayName": "Skills \u2014 38 Curated Skills, Ask Clawy & Personal Skills",
+  "displayName": "Skills — 38 Curated Skills, Ask Clawy & Personal Skills",
   "version": "2.1.0",
   "description": "Includes the clean Antigravity Skills panel with inline Ask Clawy bear assistant, live hoverable token usage meter (in | out | thinking), Token & Quota Consumption Analyzer (/token-usage), Orchestrator mastery guide (/orchestrator-guide), Anthropic Claude & Gemini model guide (/model-guide), Personal Memory-aware onboarding (/agy-onboard), unified morning briefings (/daily-brief), personal voice drafting (/my-voice), inbox triage, and <1s incremental /agy-update.",
   "logo": "assets/logo.svg",
@@ -8,5 +8,11 @@
     "Run /token-usage to retrieve my exact 5-hour, 24-hour, and 7-day token consumption and render an interactive usage dashboard",
     "Run /orchestrator-guide to see how best to select and prompt Orchestrator (Neon, Argon, Carbon) for fast execution and lower quota burn",
     "Run /agy-onboard to set up my Public Sector agency role, Personal Memory, and built-in Google Workspace connectors"
-  ]
+  ],
+  "author": {
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
+  },
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-plugin",
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub"
 }

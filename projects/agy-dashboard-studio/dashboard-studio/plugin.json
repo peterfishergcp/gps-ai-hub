@@ -11,10 +11,10 @@
     "Spin up a Mine and Corrections Incident Triage dashboard with live visual layout editing"
   ],
   "author": {
-    "name": "Public Sector Cloud AI Practice",
-    "url": "https://cloud.google.com/bigquery"
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
   },
-  "homepage": "https://antigravity.google/docs/plugins",
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/agy-dashboard-studio",
   "license": "Apache-2.0",
   "keywords": [
     "dashboard",
@@ -24,5 +24,6 @@
     "postgres",
     "duckdb",
     "business-intelligence"
-  ]
+  ],
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub"
 }

@@ -394,7 +394,7 @@
       "sidecar": "wv-design-preview",
       "files": {
         "app.js": "69dcab5b8817b3dcfb327f1d8879195c81868f86f7f7b0637b0fcd836855d904",
-        "index.html": "b070ad517865522e0e9e7108ef48e82f31b1b8a9ad5c8438a3a52bbd00d7dabb",
+        "index.html": "ea85f47fe5a9bbebd443b1cb7964a25ea75eecf5244faedab5d1b296334d5ace",
         "main.mjs": "2005570258178c441372e104fe050c53e6eeb4432a56a3931e4285ad1117d2e6",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "bf600d3d819920bedcf8f7ab983faf69d1300d9d2c6e47c3845bffb1a2f0a148",
@@ -409,7 +409,7 @@
       "sidecar": "wv-skill-manager",
       "files": {
         "app.js": "8010e313bb82b8efd28ea0da3a24b4e07b488fc9d8275021729b64e449bcf061",
-        "index.html": "546f304ecd0fc2b28e781f0c943c9d1cce953cf18949c241893199744dbb3935",
+        "index.html": "403b193659137518a4fb6f7d26625fa56985b3d849afdbfbc5709a861224462e",
         "main.mjs": "9e2fd5139a88170aafd1ccbd2df061fa8040c49eb7069ab81737947ee0d91709",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "a822729bb64fbb3e21cff8b9e5261598b79da2685537ce03b22355f292a397e0",
@@ -435,7 +435,7 @@
       "files": {
         "antigravity_updates.mjs": "13a568ebab13ff60268ce5c86f74747f5e7836447724058897da3840912a2826",
         "app.js": "2357e48923fc66d5d5aba6854181e331f0a52490f424a0fda2e6794ba4190849",
-        "index.html": "57e7179fb052e17f8c28d1c9b83ae3999aaf1ba80341d4a0891135ea262670a3",
+        "index.html": "84a1b5d33574d5c23c4801428e8671424305ff217361706c6098242a2c34be42",
         "main.mjs": "bd80192cb47c228e872221d641f75807b8ff19d30bc6f1b16e193c982e6998e7",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "26399871e0f7fd6f0d5c3f7f77af06ad8b68078ea41859aa7e80e31cbadf41b4",
@@ -454,5 +454,13 @@
         "assets/emoji/2728.png": "1ede340356e26664f17b39fc9b092b68519f6bed245ead84b6dbaf901004ad8c"
       }
     }
+  },
+  "provenance": {
+    "creator": "Peter Fisher",
+    "handle": "peterfishergcp",
+    "repository": "https://github.com/peterfishergcp/gps-ai-hub",
+    "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-antigravity-suite",
+    "license": "Apache-2.0",
+    "watermarkId": "PF-WV-SUITE"
   }
 }

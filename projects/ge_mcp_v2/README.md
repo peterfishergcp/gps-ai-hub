@@ -2,6 +2,8 @@
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
+**Creator & Maintainer:** Peter Fisher ([github.com/peterfishergcp](https://github.com/peterfishergcp))
+
 This directory (`projects/ge_mcp_v2/`) contains the **next-generation `v2.0.0` releases** of all 7 Cloud Run Streamable HTTP MCP servers plus the `workiq-mcp-purview` encryption verification suite—upgraded to support both official Model Context Protocol extensions:
 
 1. **MCP Skills (`io.modelcontextprotocol/skills` — SEP-2640 Final):**

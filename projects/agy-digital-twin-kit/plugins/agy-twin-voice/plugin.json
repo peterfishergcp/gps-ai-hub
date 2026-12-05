@@ -8,5 +8,11 @@
     "/twin-voice-draft Draft a clear, direct reply in my voice to the thread below",
     "/no-ai-slop Tighten this memo and strip out every AI-sounding filler phrase",
     "/outbound-scrub Audit this external deliverable for secrets, PII, or unresolved placeholders"
-  ]
+  ],
+  "author": {
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
+  },
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/agy-digital-twin-kit",
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub"
 }
