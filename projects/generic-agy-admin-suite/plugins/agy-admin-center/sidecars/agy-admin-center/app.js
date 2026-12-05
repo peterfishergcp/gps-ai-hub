@@ -1,4 +1,4 @@
-// AGY Admin Center Frontend v1.1.0 (Strict Safe DOM Construction, Info Center, Project Switcher & 1-Click Run)
+// AGY Admin Center Frontend v1.1.1 (Strict Safe DOM Construction, Info Center, Project Switcher & 1-Click Run)
 'use strict';
 
 let STATE = null;
@@ -297,7 +297,7 @@ function renderHome(root) {
     ]),
     el('div', { className: 'kpi-card' }, [
       el('div', { className: 'kpi-label', text: 'Admin Suite & Advisories' }),
-      el('div', { className: 'kpi-val', text: 'v' + ((STATE.suite && STATE.suite.version) || '1.1.0') }),
+      el('div', { className: 'kpi-val', text: 'v' + ((STATE.suite && STATE.suite.version) || '1.1.1') }),
       el('div', { className: 'kpi-note', text: (STATE.playbooks || []).length + ' playbooks · ' + anns.length + ' announcements' })
     ])
   ]);

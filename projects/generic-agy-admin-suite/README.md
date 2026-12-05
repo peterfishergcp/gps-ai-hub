@@ -1,4 +1,4 @@
-# Public Sector Antigravity Admin Suite (`v1.1.0`)
+# Public Sector Antigravity Admin Suite (`v1.1.1`)
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
@@ -20,7 +20,7 @@ Or run the opt-in installer directly (strictly inside `~/.gemini/config/`, zero 
 - **Windows PowerShell:** Download and run `scripts/install-agy-admin.ps1` (SHA-256 verified before extraction).
 - **Incremental `<1s` Updates:** Run `/agy-admin-update` inside Antigravity.
 
-## What Ships in v1.1.0 (7 Skills Across 6 Governance Categories + 5-Tab UI)
+## What Ships in v1.1.1 (7 Skills Across 6 Governance Categories + 5-Tab UI)
 
 | Category | Skill | Mode | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -42,5 +42,5 @@ Or run the opt-in installer directly (strictly inside `~/.gemini/config/`, zero 
 
 ## Provenance & Verification
 
-- **Watermark ID:** `PF-AGY-ADMIN · v1.1.0` (visible in the subtle sidecar UI footer, native `plugin.json` `author`/`homepage`/`repository` metadata, and `version-manifest.json` `provenance` block - zero phone-home or telemetry).
+- **Watermark ID:** `PF-AGY-ADMIN · v1.1.1` (visible in the subtle sidecar UI footer, native `plugin.json` `author`/`homepage`/`repository` metadata, and `version-manifest.json` `provenance` block - zero phone-home or telemetry).
 - **8-Gate Admin Audit:** Run `node scripts/verify-admin-suite.mjs` to verify zero unsafe DOM sinks, zero internal leaks/secrets, mandatory rollback guidance, and archive integrity.

@@ -1,6 +1,6 @@
 {
   "suite": "wv-admin-suite",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "updatedAt": "2026-12-05T20:10:00Z",
   "announcements": [
     {
@@ -8,7 +8,7 @@
       "date": "2026-12-05",
       "kind": "Release",
       "badge": "NEW",
-      "title": "WV Admin Center v1.1.0 - Admin Info Center, 1-Click Run & Topbar Project Switcher",
+      "title": "WV Admin Center v1.1.1 - Admin Info Center, 1-Click Run & Topbar Project Switcher",
       "body": "Now matches the Antigravity My Hub color schema (light + dark), adds 1-click Run buttons on every playbook and task, detects saved gcloud projects automatically, and adds an interactive Admin Info Center home tab.",
       "actionLabel": "Check Updates ->",
       "actionPrompt": "/wv-admin-update Check for updates to WV Admin Center via --dry-run first."
