@@ -393,7 +393,7 @@
       "sidecar": "agy-design-preview",
       "files": {
         "app.js": "515c42361cd4aa63c02473308760ef639e2f3bd07ae941f2d74137f1bf91f50a",
-        "index.html": "32d93a33209741de8e25099f793728b705f6d1576bdadd28a0cfbc09648d35b2",
+        "index.html": "378ae91005c251728e022c1e857766f57171428d8cc9cac9c440fbfab12dc9a3",
         "main.mjs": "9fbd9ade133e0ea156e0b49869cf8970d083dd0802b1207a6364c2f9ddf47039",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "c1491f66243361d6bc89d9c6d7ed094db41ab13b5b256e396f40683bbb02006f",
@@ -408,7 +408,7 @@
       "sidecar": "agy-skill-manager",
       "files": {
         "app.js": "75ad626d442c7ea4574322ea2d0278191189596ad7386e84052ee271c753d97d",
-        "index.html": "75a2dcb5f9a5c1d2a31e8f563a4e19177004a349bc4c71aa1aad5f29b6298659",
+        "index.html": "04c8513cd58dc8b1382b4b8f32f7aa7257495dd4743ce4c3ec05a8c6e1c2ad6b",
         "main.mjs": "9b98fafe7c90b8fd56c6b2ac0ca4ab78c1189a429ecd72e94870d2e31a53f559",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "732d0bcccca62a5fd4c06c6818d74059f89b7dc038c2b781151a590b0705d0d2",
@@ -434,7 +434,7 @@
       "files": {
         "antigravity_updates.mjs": "f158b548232b9259e294518b3ab19cbd155cdd99c53bbf9ce0aeb405c682a750",
         "app.js": "ed585414d88dbf3d7ea170b7e08c772939701c4b01ef8e3bc9242860895499b0",
-        "index.html": "656c27610258dcf24aacf3b1524c60244e166ece033dff4c3e1d2280041f7191",
+        "index.html": "bf6475549d6c7ca8bd74512174106f396ce7c1467d39d9ecb3f76ba207ba483a",
         "main.mjs": "53d01b21bf43b590934c615965dfe4c7574d09ce367b0cd33b39f4ce0df8c454",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "732d0bcccca62a5fd4c06c6818d74059f89b7dc038c2b781151a590b0705d0d2",
@@ -480,5 +480,13 @@
       "path": "scripts/configure_schedules.mjs",
       "sha256": "00f6bcb81f46620f6b6228860689bbbcb9b2047bbd2e3d35da50f6930357df7d"
     }
+  },
+  "provenance": {
+    "creator": "Peter Fisher",
+    "handle": "peterfishergcp",
+    "repository": "https://github.com/peterfishergcp/gps-ai-hub",
+    "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-plugin",
+    "license": "Apache-2.0",
+    "watermarkId": "PF-AGY-SUITE"
   }
 }

@@ -1,13 +1,19 @@
 {
   "name": "wv-design-studio",
-  "displayName": "WV Preview \u2014 Dashboards, Slides & Branded Docs",
+  "displayName": "WV Preview — Dashboards, Slides & Branded Docs",
   "version": "2.4.0",
-  "description": "100% serverless visual dashboards, 16:9 HTML slide decks, and West Virginia branded flyers/memos\u2014with the searchable, newest-first WV Preview sidebar panel, Save to Downloads with exact file path banner, and Open in Browser (zero Python, zero Node server, and zero firewall ports).",
+  "description": "100% serverless visual dashboards, 16:9 HTML slide decks, and West Virginia branded flyers/memos—with the searchable, newest-first WV Preview sidebar panel, Save to Downloads with exact file path banner, and Open in Browser (zero Python, zero Node server, and zero firewall ports).",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Run /wv-dashboard to spin up a West Virginia branded executive dashboard I can view in the Side Pane or download for Chrome/Edge",
     "Run /wv-sheets-pro to audit a spreadsheet for broken formulas or build a 4-tab West Virginia agency budget & variance model",
     "Run /slides to build a 16:9 West Virginia leadership presentation deck from my program notes",
     "Run /doc-design to create a 2-page print-ready stakeholder flyer or 1-page decision memo"
-  ]
+  ],
+  "author": {
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
+  },
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-antigravity-suite",
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub"
 }

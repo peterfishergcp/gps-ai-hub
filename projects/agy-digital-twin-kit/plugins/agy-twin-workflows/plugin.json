@@ -8,5 +8,11 @@
     "/twin-brief Give me my morning kickoff brief, P0 tasks, and overdue stakeholder check-ins",
     "/twin-jit-prep Build a 1-page pre-meeting brief and Adversarial SCQA Critic for my next session",
     "/twin-swarm-prep Run a 4-agent parallel prep pack for my top active initiative"
-  ]
+  ],
+  "author": {
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
+  },
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/agy-digital-twin-kit",
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub"
 }

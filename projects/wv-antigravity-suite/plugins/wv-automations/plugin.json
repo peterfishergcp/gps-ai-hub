@@ -1,6 +1,6 @@
 {
   "name": "wv-automations",
-  "displayName": "WV Automations \u2014 Scheduled Routines (Opt-In)",
+  "displayName": "WV Automations — Scheduled Routines (Opt-In)",
   "version": "2.4.0",
   "disabled": true,
   "description": "Opt-in background scheduled automations for Google Antigravity: Morning Kickoff Brief (/daily-brief), Twice-Daily Follow-Up Sweep (/followup-plan), Evening Notes Compactor (/meeting-notes), and Friday Weekly Impact (/weekly-impact). Ships disabled by default so background schedules only run when explicitly enabled.",
@@ -9,5 +9,11 @@
     "Run /automations to configure my time zone and review the 4 opt-in scheduled routines",
     "Run /daily-brief to test my morning kickoff brief before enabling scheduled runs",
     "Run /followup-plan to preview my twice-daily follow-up action item sweep"
-  ]
+  ],
+  "author": {
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
+  },
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-antigravity-suite",
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub"
 }

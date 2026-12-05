@@ -2,6 +2,8 @@
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
+**Creator & Maintainer:** Peter Fisher ([github.com/peterfishergcp](https://github.com/peterfishergcp))
+
 This module deploys a lightweight, zero-dependency Node.js **Model Context Protocol (MCP)** server onto Google Cloud Run that bridges **Gemini Enterprise** (No-Code Agents) directly to **Anthropic Claude models on Vertex AI** (defaulting to `claude-sonnet-4-6`).
 
 By deploying this bridge, organizations can keep Gemini Enterprise as their unified, governed orchestration and search plane while selectively invoking Anthropic Claude models inside Vertex AI for specialized coding, comparative analysis, or multi-model evaluation workflows.

@@ -9,5 +9,11 @@
     "/twin-automations Set my timezone for my scheduled Digital Twin automations and show me how to enable them",
     "/twin-automations Run a test pass of my Morning Twin Kickoff Brief automation",
     "/twin-automations Customize my Twice-Daily Follow-Up Action Plan schedule"
-  ]
+  ],
+  "author": {
+    "name": "Peter Fisher",
+    "url": "https://github.com/peterfishergcp"
+  },
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/agy-digital-twin-kit",
+  "repository": "https://github.com/peterfishergcp/gps-ai-hub"
 }

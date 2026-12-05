@@ -2,6 +2,8 @@
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
+**Creator & Maintainer:** Peter Fisher ([github.com/peterfishergcp](https://github.com/peterfishergcp))
+
 To keep State of West Virginia corporate Windows 11 laptops **100% free of local MCP subprocesses or system-`PATH` scripts**, West Virginia IT can deploy this stateless **Cloud Run Streamable HTTP MCP Gateway** once per agency Gemini Enterprise (`GE`) instance (`HTTPS 443` only) so 500+ staff connect without entering `GE_PROJECT_ID` or `GE_ENGINE_ID`:
 
 ## Security Architecture

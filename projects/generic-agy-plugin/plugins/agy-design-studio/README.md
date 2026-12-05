@@ -2,6 +2,8 @@
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
+**Creator & Maintainer:** Peter Fisher ([github.com/peterfishergcp](https://github.com/peterfishergcp))
+
 Empowers Public Sector analysts, program leads, and communications teams to build **dynamic dashboards**, **executive slide decks**, and **print-ready branded documents** with **zero local libraries or runtimes required on corporate laptops**.
 
 ## Included Skills, Agent & Live Preview Panel
