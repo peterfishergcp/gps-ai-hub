@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "1.0.0",
-  "updatedAt": "2026-12-05T19:54:04Z",
+  "suiteVersion": "1.1.0",
+  "updatedAt": "2026-12-05T20:13:30Z",
   "skillCount": 7,
   "provenance": {
     "creator": "Peter Fisher",
@@ -14,9 +14,9 @@
     "admin-adoption-dashboard": {
       "plugin": "agy-admin-center",
       "skill": "admin-adoption-dashboard",
-      "treeSha256": "12ea68ed3742d3fb",
+      "treeSha256": "f70e2e00ff63fa00",
       "files": {
-        "SKILL.md": "5bbad8214f775853516f17b9cdc8a31f7161bbceb940e69281d351f67eed74f9"
+        "SKILL.md": "329dfa6e1e85f84c796ef0b230d22fa8c29ef01b2f7cbb47304312b3706b0359"
       }
     },
     "admin-iam-drift-audit": {
@@ -73,15 +73,16 @@
     "agy-admin-center": {
       "plugin": "agy-admin-center",
       "sidecar": "agy-admin-center",
-      "treeSha256": "20083530fe3e3fbe",
+      "treeSha256": "d7fbb7dbc97e0a39",
       "files": {
-        "app.js": "a19a1e79911b7e4591a49cfd4310f1a9566ddf4ea0af13c05cafaa9a424dfef2",
-        "index.html": "50204d6cb70426606ebe7aa1c9852923758194d21bf6104c92cad7e5a5c7ce1f",
-        "main.mjs": "48c04f8c8223891e09eec7ce52a1053e0ab3840476ba6ad0d3fd70dd94f4890a",
-        "package.json": "533f34c7a9bd6194c55730371403e00ed2c4f535cb67bb1629564f2f0c909f7d",
-        "sidecar.json": "a9ebd78d38360fc24f2c3912220db63e8b2b040d9bdc8770d33425ebf8444b80",
+        "announcements.json": "03fc274afbe461c4df3301770d4b2b85c1e442be04ac568b00d3be527b6d0a2e",
+        "app.js": "9ca0abf53e8167238b543e48a8705f562dfdd87375d69b41f68ec2ca5195c9ab",
+        "index.html": "d2b62ab11d094cc25f3fa540e1e9762e141bd7659b2af361a884fa0f73b49526",
+        "main.mjs": "c7ea56f5cd89c9472188a46e38f1462f1d8171b118b5c0a7b9547d15d609b81c",
+        "package.json": "b6feec8421e3ad088f60f6ffa002e42ec122a3158ba959b0307fe56b0058e92c",
+        "sidecar.json": "4811d987cd2ad84fd023a9b03bc49c74f99890cbd745f26739c1bd4f7b9286ec",
         "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
-        "styles.css": "411049b24a1460321c44cad4bb4dee21c02d2c4839de4a866a98fe50826075f5"
+        "styles.css": "fe271630c9a3edf807e814e05355426660be81b4662914253187f9be02dc6832"
       }
     }
   }

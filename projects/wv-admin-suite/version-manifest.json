@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "1.0.0",
-  "updatedAt": "2026-12-05T19:54:04Z",
+  "suiteVersion": "1.1.0",
+  "updatedAt": "2026-12-05T20:13:30Z",
   "skillCount": 7,
   "provenance": {
     "creator": "Peter Fisher",
@@ -14,9 +14,9 @@
     "admin-adoption-dashboard": {
       "plugin": "wv-admin-center",
       "skill": "admin-adoption-dashboard",
-      "treeSha256": "23cccbc386a696d6",
+      "treeSha256": "adea6a3cb7fdb9b6",
       "files": {
-        "SKILL.md": "140614ea4230315b125483b470c9984564a330b6f9c485dc6dd57faa714029ae"
+        "SKILL.md": "2e14e53e4bda081f415bc42fa236521827464270be57e84f041cb2824d26a889"
       }
     },
     "admin-iam-drift-audit": {
@@ -73,15 +73,16 @@
     "wv-admin-center": {
       "plugin": "wv-admin-center",
       "sidecar": "wv-admin-center",
-      "treeSha256": "0e1c39d8a83f8e0f",
+      "treeSha256": "fc9dd927ef18c639",
       "files": {
-        "app.js": "165138549af6fd1ab9fd0329cd38a049bbb85b26093bf9e9a25b2634b43dc15b",
-        "index.html": "d3b2d81b8ad787a0fdf1c2ad36a2738b7a37c368b800ccaef0f183cf51ee8c85",
-        "main.mjs": "e5759f143a83c9e67e2d3da212d81263d044da8b0cb4b4b0a1d1d879dd42fec7",
-        "package.json": "271bd6789448d0a1046bf7bc608493feb624bfff0e045424ec4f0a1063d3a99d",
-        "sidecar.json": "bfd043cf884a61065d93b86383e550db7cd1b7cb1547ad03c4768869add2fc32",
+        "announcements.json": "28cf56e8160e4037eb8b067cc2b2a009cec6ad2e7e63393b55abe57f037e65c2",
+        "app.js": "9cbed176c9ce25f1de1c4925062be807498e69b6b356bedac853e4559a6b0ddb",
+        "index.html": "a87b1efca820ac0d3dbd0820db2bf21b55e84ede8e05bef42f2ee205bbe79b75",
+        "main.mjs": "65e82eb127e94f783efcb5b1f78f8f090d47faec038171f7b9079bab77a63dd1",
+        "package.json": "413e2f288d81c6b2c63ed4f872299c659260898f8d45513e7a7b112c059d620b",
+        "sidecar.json": "662c65584125f06b10a54a142fe6daf16dec17f9f98a18045f7735771e99c9ff",
         "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
-        "styles.css": "9c303ccf4ec335069f1bc03db7ec96d8c93a81a926a431dc9d1a1481151e57a2"
+        "styles.css": "d49a5316a137e278761c4e51d862698e67b7c68d76f324e8965e5340e109fd8d"
       }
     }
   }

@@ -1,7 +1,7 @@
 {
   "name": "wv-admin-center",
   "displayName": "WV Admin Center — 7 IT Admin Playbooks & Project Dashboards",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Opt-in IT Admin & Project Owner plugin for State of West Virginia: least-privilege Cloud Run + IAP & Data Platform bootstrapping, IAM drift audits, 1-provider Entra ID WIF setup, SharePoint Day-0 pre-flight, Gemini model lifecycle impact checks, and project-wide serverless adoption dashboards.",
   "logo": "assets/logo.svg",
   "author": {
