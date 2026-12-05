@@ -395,7 +395,7 @@
       "files": {
         "app.js": "69dcab5b8817b3dcfb327f1d8879195c81868f86f7f7b0637b0fcd836855d904",
         "index.html": "7ce8639ab70c7976674008f33be84f155b12f568b22c21a9541384ade7a0f474",
-        "main.mjs": "2005570258178c441372e104fe050c53e6eeb4432a56a3931e4285ad1117d2e6",
+        "main.mjs": "081ee1d3baf3bd99dec84526aa2477ca6142a41d57e145187c86a69f59754142",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "bf600d3d819920bedcf8f7ab983faf69d1300d9d2c6e47c3845bffb1a2f0a148",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
