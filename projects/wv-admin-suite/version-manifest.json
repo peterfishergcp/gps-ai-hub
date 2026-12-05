@@ -1,6 +1,6 @@
 {
   "suiteVersion": "1.1.1",
-  "updatedAt": "2026-12-05T20:25:56Z",
+  "updatedAt": "2026-12-05T20:33:38Z",
   "skillCount": 7,
   "provenance": {
     "creator": "Peter Fisher",
@@ -14,10 +14,10 @@
     "admin-adoption-dashboard": {
       "plugin": "wv-admin-center",
       "skill": "admin-adoption-dashboard",
-      "treeSha256": "d7bf1e0dcc9445b9",
+      "treeSha256": "cb48bb30877c21a3",
       "files": {
         "SKILL.md": "a620c129a86c6f7efec66638bcd32d443022deda5a87721767e7d14bac7b1218",
-        "scripts/render_adoption_dashboard.mjs": "af9b24a5965865efb9e692818459eaaec1b6c4aef94acb32762e753482e2abe7"
+        "scripts/render_adoption_dashboard.mjs": "7cdb7f2ba4bb07eca2a6b3b056b152c765b431faa1641b268349a07bb6fd5b3b"
       }
     },
     "admin-iam-drift-audit": {

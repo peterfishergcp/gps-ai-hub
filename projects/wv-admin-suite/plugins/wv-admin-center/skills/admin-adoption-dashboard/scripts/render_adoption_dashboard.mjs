@@ -251,10 +251,23 @@ const html = `<!doctype html>
           document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         }
       });
-      const btnPrint = el('button', { type: 'button', className: 'pill-btn', text: 'Print / Save PDF', onClick: () => window.print() });
-      const btnDl = el('button', {
-        type: 'button', className: 'pill-btn sky', text: 'Download HTML',
+      const btnPrint = el('button', {
+        id: 'printViewBtn', type: 'button', className: 'pill-btn', text: 'Print / Save as PDF',
         onClick: () => {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'wv-preview-action', action: 'print' }, '*');
+            return;
+          }
+          window.print();
+        }
+      });
+      const btnDl = el('button', {
+        id: 'downloadHtmlBtn', type: 'button', className: 'pill-btn sky', text: 'Open / Download HTML \u2197',
+        onClick: () => {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'wv-preview-action', action: 'open-or-save' }, '*');
+            return;
+          }
           const serialized = new XMLSerializer().serializeToString(document);
           const blob = new Blob([serialized], { type: 'text/html;charset=utf-8' });
           const a = document.createElement('a');

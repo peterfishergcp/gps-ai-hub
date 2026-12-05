@@ -1,6 +1,6 @@
 {
   "suiteVersion": "1.1.1",
-  "updatedAt": "2026-12-05T20:25:56Z",
+  "updatedAt": "2026-12-05T20:33:38Z",
   "skillCount": 7,
   "provenance": {
     "creator": "Peter Fisher",
@@ -14,10 +14,10 @@
     "admin-adoption-dashboard": {
       "plugin": "agy-admin-center",
       "skill": "admin-adoption-dashboard",
-      "treeSha256": "94a49f60f762edc4",
+      "treeSha256": "5a09f91007020af8",
       "files": {
         "SKILL.md": "5f5c4508e7df76aa73a2ceabc3179bd45a599a9af66cf2e545af1c608664af91",
-        "scripts/render_adoption_dashboard.mjs": "b3cd4d3ca5eb9ee2d42057b15f5edc21bf24ac0f86c7a9e8053cbf9084a100b5"
+        "scripts/render_adoption_dashboard.mjs": "f08c0cb879e3989974075462b9d0ae2bf0e1642688260dcbd2ea99587ee358db"
       }
     },
     "admin-iam-drift-audit": {
