@@ -17,7 +17,7 @@ Generate a self-contained single-file HTML dashboard saved to `~/.gemini/antigra
 2. **IAM & Cloud Run Posture Cards:** Primitive Role Count (`roles/owner`/`editor` target = `0`), IAP Coverage (`IAP-protected / Total Cloud Run`), Runtime SA Compliance (`Dedicated SA / Total`), and SA User-Managed Keys (`target = 0`).
 3. **Model & Agent Utilization (`_AllSpans`):** Top models by call volume and count of active agents pinned to models approaching deprecation.
 4. **Spend & Quota Watchlist:** Monthly budget pacing, BigQuery `maximumBytesBilled` guardrail status, and pooled `$` quota utilization notes.
-5. **Provenance Footer:** `Created by Peter Fisher · github.com/peterfishergcp/gps-ai-hub` | `PF-WV-ADMIN · v1.0.0`.
+5. **Provenance Footer:** `Created by Peter Fisher · github.com/peterfishergcp/gps-ai-hub` | `PF-WV-ADMIN · v1.1.0`.
 
 ## Step 3: Strict Frontend & SQL Guardrails
 - **Zero unsafe DOM sinks:** Construct all dynamic tables and SVG charts via `document.createElement`, `document.createElementNS`, and `textContent` - NEVER use `innerHTML`, `outerHTML`, `insertAdjacentHTML`, or `document.write`.

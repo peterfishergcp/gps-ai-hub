@@ -6,7 +6,7 @@
   ],
   "restart_policy": "always",
   "display_name": "WV Admin Center",
-  "description": "Project Owner & IT Admin command center for State of West Virginia: 6 categorized playbook tracks, least-privilege IAM & group posture, project-wide dashboards, and Antigravity Templates end-user handoff.",
+  "description": "Project Owner & IT Admin Info Center for State of West Virginia: quick Project ID switcher, action queue, admin announcements, 7 1-click governance playbooks, least-privilege IAM posture, and Antigravity Templates handoff.",
   "has_web_ui": true,
   "agent_permissions": {
     "allows_user_interactions": true

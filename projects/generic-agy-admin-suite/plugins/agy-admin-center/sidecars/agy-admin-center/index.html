@@ -17,17 +17,24 @@
         </svg>
         <div>
           <div class="brand-title">AGY Admin Center</div>
-          <div class="brand-sub" id="header-sub">v1.0.0 · 6 Playbook Categories · Least-Privilege IT Admin</div>
+          <div class="brand-sub" id="header-sub">v1.1.0 &middot; Admin Info Center &amp; 1-Click Playbooks</div>
         </div>
       </div>
       <div class="topbar-actions">
+        <button class="project-pill" id="btn-project-pill" type="button" title="Click to set or switch active GCP Project ID">
+          <span class="project-dot" id="project-dot"></span>
+          <span id="project-pill-label">Set Project ID</span>
+          <span class="muted">&#9662;</span>
+        </button>
         <button class="btn btn-secondary btn-sm" id="btn-refresh" type="button">Refresh</button>
         <button class="theme-toggle-btn" id="btn-theme-toggle" type="button" title="Toggle Light / Dark theme">&#9790;</button>
       </div>
     </header>
 
+    <div class="project-drawer hidden" id="project-drawer"></div>
+
     <nav class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="health" type="button">Project Health</button>
+      <button class="tab-btn active" data-tab="home" type="button">Admin Home</button>
       <button class="tab-btn" data-tab="playbooks" type="button">Playbooks (7)</button>
       <button class="tab-btn" data-tab="permissions" type="button">Permissions &amp; Groups</button>
       <button class="tab-btn" data-tab="dashboards" type="button">Dashboards</button>
@@ -35,9 +42,10 @@
     </nav>
 
     <main class="content" id="view-root"></main>
-    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="generic-agy-admin-suite" data-version="1.0.0" style="padding:6px 14px;font-size:11px;color:var(--tv-muted-fg,var(--muted-foreground,#64748b));border-top:1px solid var(--tv-border,var(--border,rgba(148,163,184,0.22)));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
+
+    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="generic-agy-admin-suite" data-version="1.1.0" style="padding:6px 20px;font-size:11px;color:var(--tv-muted-fg,var(--muted-foreground,#6b7280));border-top:1px solid var(--tv-border,var(--border,rgba(148,163,184,0.22)));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
       <span>Created by Peter Fisher &middot; github.com/peterfishergcp/gps-ai-hub</span>
-      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-AGY-ADMIN &middot; v1.0.0</span>
+      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-AGY-ADMIN &middot; v1.1.0</span>
     </footer>
   </div>
 

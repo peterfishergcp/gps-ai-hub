@@ -1,4 +1,4 @@
-# West Virginia Antigravity Admin Suite (`v1.0.0`)
+# West Virginia Antigravity Admin Suite (`v1.1.0`)
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
@@ -20,7 +20,7 @@ Or run the opt-in installer directly (strictly inside `~/.gemini/config/`, zero 
 - **Windows PowerShell:** Download and run `scripts/install-wv-admin.ps1` (SHA-256 verified before extraction).
 - **Incremental `<1s` Updates:** Run `/wv-admin-update` inside Antigravity.
 
-## What Ships in v1.0.0 (7 Skills Across 6 Governance Categories + 5-Tab UI)
+## What Ships in v1.1.0 (7 Skills Across 6 Governance Categories + 5-Tab UI)
 
 | Category | Skill | Mode | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -34,13 +34,13 @@ Or run the opt-in installer directly (strictly inside `~/.gemini/config/`, zero 
 
 ## 5-Tab `WV Admin Center` Sidecar UI
 
-1. **Project Health** - Target project/region, playbook readiness, least-privilege role count, and live tail of `~/.gemini/antigravity/plugin_data/wv-admin/audit/admin_audit_log.md`.
-2. **Playbooks (7)** - Filterable by governance category with 1-click **Copy Preflight Prompt**.
+1. **Admin Home (Info Center)** - Live GCP Project ID topbar switcher (with automatic local `gcloud` config detection), interactive **What Needs to Get Done** action queue, posture KPIs, **Admin Announcements & Advisories**, and local change-control ledger.
+2. **Playbooks (7)** - Antigravity My Hub style 2-column skill cards with instant search, category filter pills, true **1-Click `Run ->`** launching, inline `Edit Prompt`, and `SKILL.md` viewer.
 3. **Permissions & Groups** - Full 15-role least-privilege reference matrix and shared `wvapp-runtime` SA posture.
 4. **Dashboards** - Launchers for project-wide serverless Adoption and `_AllSpans` Model Lifecycle dashboards.
 5. **User Handoff** - Interactive generator for the **`Antigravity Templates`** Google Drive config doc consumed by end users running `/deploy-cloudrun`.
 
 ## Provenance & Verification
 
-- **Watermark ID:** `PF-WV-ADMIN · v1.0.0` (visible in the subtle sidecar UI footer, native `plugin.json` `author`/`homepage`/`repository` metadata, and `version-manifest.json` `provenance` block - zero phone-home or telemetry).
+- **Watermark ID:** `PF-WV-ADMIN · v1.1.0` (visible in the subtle sidecar UI footer, native `plugin.json` `author`/`homepage`/`repository` metadata, and `version-manifest.json` `provenance` block - zero phone-home or telemetry).
 - **8-Gate Admin Audit:** Run `node scripts/verify-admin-suite.mjs` to verify zero unsafe DOM sinks, zero internal leaks/secrets, mandatory rollback guidance, and archive integrity.
