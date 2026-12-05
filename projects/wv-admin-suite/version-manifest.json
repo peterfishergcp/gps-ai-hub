@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "1.1.0",
-  "updatedAt": "2026-12-05T20:13:30Z",
+  "suiteVersion": "1.1.1",
+  "updatedAt": "2026-12-05T20:33:38Z",
   "skillCount": 7,
   "provenance": {
     "creator": "Peter Fisher",
@@ -14,9 +14,10 @@
     "admin-adoption-dashboard": {
       "plugin": "wv-admin-center",
       "skill": "admin-adoption-dashboard",
-      "treeSha256": "adea6a3cb7fdb9b6",
+      "treeSha256": "cb48bb30877c21a3",
       "files": {
-        "SKILL.md": "2e14e53e4bda081f415bc42fa236521827464270be57e84f041cb2824d26a889"
+        "SKILL.md": "a620c129a86c6f7efec66638bcd32d443022deda5a87721767e7d14bac7b1218",
+        "scripts/render_adoption_dashboard.mjs": "7cdb7f2ba4bb07eca2a6b3b056b152c765b431faa1641b268349a07bb6fd5b3b"
       }
     },
     "admin-iam-drift-audit": {
@@ -73,16 +74,16 @@
     "wv-admin-center": {
       "plugin": "wv-admin-center",
       "sidecar": "wv-admin-center",
-      "treeSha256": "fc9dd927ef18c639",
+      "treeSha256": "a91752f806c11a4a",
       "files": {
-        "announcements.json": "28cf56e8160e4037eb8b067cc2b2a009cec6ad2e7e63393b55abe57f037e65c2",
-        "app.js": "9cbed176c9ce25f1de1c4925062be807498e69b6b356bedac853e4559a6b0ddb",
-        "index.html": "a87b1efca820ac0d3dbd0820db2bf21b55e84ede8e05bef42f2ee205bbe79b75",
-        "main.mjs": "65e82eb127e94f783efcb5b1f78f8f090d47faec038171f7b9079bab77a63dd1",
-        "package.json": "413e2f288d81c6b2c63ed4f872299c659260898f8d45513e7a7b112c059d620b",
+        "announcements.json": "bbe201d593de48cc55ecbb4ea20d8a84c61c5c0561e43ca873a0021e6db8c6b4",
+        "app.js": "3fac521caabc99d00de2dc790639ce5da80521e0186457fe5012a7b811a7c86d",
+        "index.html": "2c6b5867ffb3d6235229ee09a72d7d55a75969fd2b6286196cff2a7dcd465cfb",
+        "main.mjs": "e5e750a6bf3e803ff5529ec85ceadaf1207a96d4873a3c77adbedc4823554bc7",
+        "package.json": "c7bf02ab9ad9229901174ce49158c46f35169829ad6d24f2a0b9e6ae846c3727",
         "sidecar.json": "662c65584125f06b10a54a142fe6daf16dec17f9f98a18045f7735771e99c9ff",
         "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
-        "styles.css": "d49a5316a137e278761c4e51d862698e67b7c68d76f324e8965e5340e109fd8d"
+        "styles.css": "69ea39244cf72b7e39243499a70a0df4cea77c948ecce00d8d169151695990c5"
       }
     }
   }

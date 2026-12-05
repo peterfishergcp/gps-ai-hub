@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "1.1.0",
-  "updatedAt": "2026-12-05T20:13:30Z",
+  "suiteVersion": "1.1.1",
+  "updatedAt": "2026-12-05T20:33:38Z",
   "skillCount": 7,
   "provenance": {
     "creator": "Peter Fisher",
@@ -14,9 +14,10 @@
     "admin-adoption-dashboard": {
       "plugin": "agy-admin-center",
       "skill": "admin-adoption-dashboard",
-      "treeSha256": "f70e2e00ff63fa00",
+      "treeSha256": "5a09f91007020af8",
       "files": {
-        "SKILL.md": "329dfa6e1e85f84c796ef0b230d22fa8c29ef01b2f7cbb47304312b3706b0359"
+        "SKILL.md": "5f5c4508e7df76aa73a2ceabc3179bd45a599a9af66cf2e545af1c608664af91",
+        "scripts/render_adoption_dashboard.mjs": "f08c0cb879e3989974075462b9d0ae2bf0e1642688260dcbd2ea99587ee358db"
       }
     },
     "admin-iam-drift-audit": {
@@ -73,16 +74,16 @@
     "agy-admin-center": {
       "plugin": "agy-admin-center",
       "sidecar": "agy-admin-center",
-      "treeSha256": "d7fbb7dbc97e0a39",
+      "treeSha256": "82c876b61ceb9dd9",
       "files": {
-        "announcements.json": "03fc274afbe461c4df3301770d4b2b85c1e442be04ac568b00d3be527b6d0a2e",
-        "app.js": "9ca0abf53e8167238b543e48a8705f562dfdd87375d69b41f68ec2ca5195c9ab",
-        "index.html": "d2b62ab11d094cc25f3fa540e1e9762e141bd7659b2af361a884fa0f73b49526",
-        "main.mjs": "c7ea56f5cd89c9472188a46e38f1462f1d8171b118b5c0a7b9547d15d609b81c",
-        "package.json": "b6feec8421e3ad088f60f6ffa002e42ec122a3158ba959b0307fe56b0058e92c",
+        "announcements.json": "0ddf02e07ac7153921874d8525b613ec4a9613e56c99885f7396837ffcd6f9c4",
+        "app.js": "293bc87df86864efa108ba66788ab9ad754dddf522bdc965696afdeb2cf93e14",
+        "index.html": "2d094c079ff72d783425abfeeddf3e36e9c614ca0e38d26a4c5d506d2a518f8c",
+        "main.mjs": "55a44fa7320f32b92e9edc401710a968da534395ce55cb4761a03361bc01587d",
+        "package.json": "48ad4fff7a8141e5bb634c324ed104f3b2b30ec7981449c756baf86d3e0833d2",
         "sidecar.json": "4811d987cd2ad84fd023a9b03bc49c74f99890cbd745f26739c1bd4f7b9286ec",
         "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
-        "styles.css": "fe271630c9a3edf807e814e05355426660be81b4662914253187f9be02dc6832"
+        "styles.css": "ca5b2bec62f35f61b823868e57de1c019beb1c6f8f99f663105e69d6a8eabf75"
       }
     }
   }

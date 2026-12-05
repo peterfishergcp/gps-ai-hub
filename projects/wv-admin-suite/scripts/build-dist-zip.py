@@ -21,7 +21,7 @@ def sha256_file(path: Path) -> str:
 def update_manifest(suite_root: Path) -> None:
     manifest_path = suite_root / "version-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8").lstrip("\ufeff")) if manifest_path.exists() else {}
-    suite_version = "1.1.0"
+    suite_version = "1.1.1"
     plugins_dir = suite_root / "plugins"
 
     skill_manifest = {}

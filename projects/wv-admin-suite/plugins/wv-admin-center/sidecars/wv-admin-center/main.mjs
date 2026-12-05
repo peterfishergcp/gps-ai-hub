@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * WV Admin Center Sidecar Backend (`main.mjs`) — v1.1.0
+ * WV Admin Center Sidecar Backend (`main.mjs`) — v1.1.1
  * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports, zero shell subprocesses).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-WV-ADMIN
  */
@@ -258,7 +258,7 @@ function writeConfigAndHandoff(cfgObj) {
     `* Runtime Service Account: ${cfgObj.runtimeSa || 'wvapp-runtime@' + p + '.iam.gserviceaccount.com'}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-WV-ADMIN v1.1.0 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-WV-ADMIN v1.1.1 -->'
   ].join('\n') + '\n';
   fs.writeFileSync(HANDOFF_FILE, handoffMd, 'utf-8');
   return handoffMd;
@@ -288,7 +288,7 @@ function readAnnouncements() {
       }
     } catch {}
   }
-  return { version: '1.1.0', updatedAt: '', announcements: [] };
+  return { version: '1.1.1', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -366,7 +366,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'WV Admin Center',
-      version: '1.1.0',
+      version: '1.1.1',
       watermarkId: 'PF-WV-ADMIN',
       creator: 'Peter Fisher',
       repo: 'github.com/peterfishergcp/gps-ai-hub',
