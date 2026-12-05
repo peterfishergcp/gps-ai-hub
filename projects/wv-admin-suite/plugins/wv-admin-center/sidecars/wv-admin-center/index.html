@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WV Admin Center</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="#053254"/>
+          <path d="M32 10L50 18V31C50 43.2 42.3 53.3 32 57C21.7 53.3 14 43.2 14 31V18L32 10Z" fill="#0A4572" stroke="#D5A245" stroke-width="2.5"/>
+          <circle cx="32" cy="31" r="7" stroke="#FFFFFF" stroke-width="2.5"/>
+        </svg>
+        <div>
+          <div class="brand-title">WV Admin Center</div>
+          <div class="brand-sub" id="header-sub">v1.0.0 · 6 Playbook Categories · Least-Privilege IT Admin</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-secondary btn-sm" id="btn-refresh" type="button">Refresh</button>
+        <button class="theme-toggle-btn" id="btn-theme-toggle" type="button" title="Toggle Light / Dark theme">&#9790;</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="health" type="button">Project Health</button>
+      <button class="tab-btn" data-tab="playbooks" type="button">Playbooks (7)</button>
+      <button class="tab-btn" data-tab="permissions" type="button">Permissions &amp; Groups</button>
+      <button class="tab-btn" data-tab="dashboards" type="button">Dashboards</button>
+      <button class="tab-btn" data-tab="handoff" type="button">User Handoff</button>
+    </nav>
+
+    <main class="content" id="view-root"></main>
+    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="wv-admin-suite" data-version="1.0.0" style="padding:6px 14px;font-size:11px;color:var(--tv-muted-fg,var(--muted-foreground,#64748b));border-top:1px solid var(--tv-border,var(--border,rgba(148,163,184,0.22)));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
+      <span>Created by Peter Fisher &middot; github.com/peterfishergcp/gps-ai-hub</span>
+      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-WV-ADMIN &middot; v1.0.0</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/preload.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

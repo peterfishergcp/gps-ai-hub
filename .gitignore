@@ -74,6 +74,12 @@ build/
 !projects/generic-agy-plugin/workshop/dist/
 !projects/generic-agy-plugin/workshop/dist/*.zip
 !projects/generic-agy-plugin/workshop/dist/*.zip.sha256
+!projects/wv-admin-suite/dist/
+!projects/wv-admin-suite/dist/*.zip
+!projects/wv-admin-suite/dist/*.zip.sha256
+!projects/generic-agy-admin-suite/dist/
+!projects/generic-agy-admin-suite/dist/*.zip
+!projects/generic-agy-admin-suite/dist/*.zip.sha256
 
 # Databases & Logs
 *.db

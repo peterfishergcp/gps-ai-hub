@@ -1,0 +1,88 @@
+{
+  "suiteVersion": "1.0.0",
+  "updatedAt": "2026-12-05T19:54:04Z",
+  "skillCount": 7,
+  "provenance": {
+    "creator": "Peter Fisher",
+    "handle": "peterfishergcp",
+    "repository": "https://github.com/peterfishergcp/gps-ai-hub",
+    "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/wv-admin-suite",
+    "license": "Apache-2.0",
+    "watermarkId": "PF-WV-ADMIN"
+  },
+  "skillManifest": {
+    "admin-adoption-dashboard": {
+      "plugin": "wv-admin-center",
+      "skill": "admin-adoption-dashboard",
+      "treeSha256": "23cccbc386a696d6",
+      "files": {
+        "SKILL.md": "140614ea4230315b125483b470c9984564a330b6f9c485dc6dd57faa714029ae"
+      }
+    },
+    "admin-iam-drift-audit": {
+      "plugin": "wv-admin-center",
+      "skill": "admin-iam-drift-audit",
+      "treeSha256": "200b92e4062b0138",
+      "files": {
+        "SKILL.md": "3b22e189d8c765d9f40ed696e77fa990d95f12e4c4205745f159a4cf6313eab6"
+      }
+    },
+    "admin-model-lifecycle": {
+      "plugin": "wv-admin-center",
+      "skill": "admin-model-lifecycle",
+      "treeSha256": "c82e021786a7cfc8",
+      "files": {
+        "SKILL.md": "7cd598ce3e436410bfdc528d0087af42d16bb19850049a536c3b450e82e32474"
+      }
+    },
+    "admin-project-bootstrap": {
+      "plugin": "wv-admin-center",
+      "skill": "admin-project-bootstrap",
+      "treeSha256": "45f46c8a65a498d9",
+      "files": {
+        "SKILL.md": "1bb69bf4a72c7f113d4cd57f8040f41ad1b4da65cf13ae9d1e66f5e88eee28fb"
+      }
+    },
+    "admin-sharepoint-preflight": {
+      "plugin": "wv-admin-center",
+      "skill": "admin-sharepoint-preflight",
+      "treeSha256": "7b0d82580bc7d977",
+      "files": {
+        "SKILL.md": "595c9cda102c42ae422b77c39858c99fe2fd27b2b081c464f039c1a656d8e8a6"
+      }
+    },
+    "admin-wif-entra-setup": {
+      "plugin": "wv-admin-center",
+      "skill": "admin-wif-entra-setup",
+      "treeSha256": "67c9228fe2469873",
+      "files": {
+        "SKILL.md": "0741420c00d38c3d580e409877b72c886fcfecbb14f816098bf8f29247ab5051"
+      }
+    },
+    "wv-admin-update": {
+      "plugin": "wv-admin-center",
+      "skill": "wv-admin-update",
+      "treeSha256": "899e554ccdb13864",
+      "files": {
+        "SKILL.md": "f920846e83a841ed072e16bb8af8485d5cab4f621803e47465c3bf44d22e8ab8",
+        "scripts/incremental-sync.mjs": "c65c82d5fd41efe76d5377c1b08b85d2fee75936c1cf1632e13a36f98c08668a"
+      }
+    }
+  },
+  "sidecarManifest": {
+    "wv-admin-center": {
+      "plugin": "wv-admin-center",
+      "sidecar": "wv-admin-center",
+      "treeSha256": "0e1c39d8a83f8e0f",
+      "files": {
+        "app.js": "165138549af6fd1ab9fd0329cd38a049bbb85b26093bf9e9a25b2634b43dc15b",
+        "index.html": "d3b2d81b8ad787a0fdf1c2ad36a2738b7a37c368b800ccaef0f183cf51ee8c85",
+        "main.mjs": "e5759f143a83c9e67e2d3da212d81263d044da8b0cb4b4b0a1d1d879dd42fec7",
+        "package.json": "271bd6789448d0a1046bf7bc608493feb624bfff0e045424ec4f0a1063d3a99d",
+        "sidecar.json": "bfd043cf884a61065d93b86383e550db7cd1b7cb1547ad03c4768869add2fc32",
+        "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
+        "styles.css": "9c303ccf4ec335069f1bc03db7ec96d8c93a81a926a431dc9d1a1481151e57a2"
+      }
+    }
+  }
+}

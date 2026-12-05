@@ -1,0 +1,88 @@
+{
+  "suiteVersion": "1.0.0",
+  "updatedAt": "2026-12-05T19:54:04Z",
+  "skillCount": 7,
+  "provenance": {
+    "creator": "Peter Fisher",
+    "handle": "peterfishergcp",
+    "repository": "https://github.com/peterfishergcp/gps-ai-hub",
+    "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-admin-suite",
+    "license": "Apache-2.0",
+    "watermarkId": "PF-AGY-ADMIN"
+  },
+  "skillManifest": {
+    "admin-adoption-dashboard": {
+      "plugin": "agy-admin-center",
+      "skill": "admin-adoption-dashboard",
+      "treeSha256": "12ea68ed3742d3fb",
+      "files": {
+        "SKILL.md": "5bbad8214f775853516f17b9cdc8a31f7161bbceb940e69281d351f67eed74f9"
+      }
+    },
+    "admin-iam-drift-audit": {
+      "plugin": "agy-admin-center",
+      "skill": "admin-iam-drift-audit",
+      "treeSha256": "57d55d933eb8f689",
+      "files": {
+        "SKILL.md": "19cde05eb11f4c60975d3834c12c78448d80161e8ba94cbd124c3558b2e33c7f"
+      }
+    },
+    "admin-model-lifecycle": {
+      "plugin": "agy-admin-center",
+      "skill": "admin-model-lifecycle",
+      "treeSha256": "4c0d813117605cf8",
+      "files": {
+        "SKILL.md": "e572ec5fef3477465fbf6e8446958ee90207834dcdb0c63b5e90d0bbdd271f19"
+      }
+    },
+    "admin-project-bootstrap": {
+      "plugin": "agy-admin-center",
+      "skill": "admin-project-bootstrap",
+      "treeSha256": "da35bde163523473",
+      "files": {
+        "SKILL.md": "c781265c6e936dfb2c12ab6180fe18202dad4b6aebf55b46e9bdf1db3989b1a9"
+      }
+    },
+    "admin-sharepoint-preflight": {
+      "plugin": "agy-admin-center",
+      "skill": "admin-sharepoint-preflight",
+      "treeSha256": "d80c6e0852e7568e",
+      "files": {
+        "SKILL.md": "a5640da263899e8c14f6a1d54a98ade6988667dcf7c58b33f17757fec537976c"
+      }
+    },
+    "admin-wif-entra-setup": {
+      "plugin": "agy-admin-center",
+      "skill": "admin-wif-entra-setup",
+      "treeSha256": "a92d4e06033ebc0f",
+      "files": {
+        "SKILL.md": "a29a6d0b536f5f9bca53277afd4ce562263b1efa22606e3e071e0b7bc138b021"
+      }
+    },
+    "agy-admin-update": {
+      "plugin": "agy-admin-center",
+      "skill": "agy-admin-update",
+      "treeSha256": "2fa5799454bcea79",
+      "files": {
+        "SKILL.md": "6dce7264b34e68eea41b170a077c292298a697cf2d4f1b01dc5ce88a3f557978",
+        "scripts/incremental-sync.mjs": "c4f1c104e4b54424c8a838b309b93856ee62d04374f6d2eb7438130d3cefce8c"
+      }
+    }
+  },
+  "sidecarManifest": {
+    "agy-admin-center": {
+      "plugin": "agy-admin-center",
+      "sidecar": "agy-admin-center",
+      "treeSha256": "20083530fe3e3fbe",
+      "files": {
+        "app.js": "a19a1e79911b7e4591a49cfd4310f1a9566ddf4ea0af13c05cafaa9a424dfef2",
+        "index.html": "50204d6cb70426606ebe7aa1c9852923758194d21bf6104c92cad7e5a5c7ce1f",
+        "main.mjs": "48c04f8c8223891e09eec7ce52a1053e0ab3840476ba6ad0d3fd70dd94f4890a",
+        "package.json": "533f34c7a9bd6194c55730371403e00ed2c4f535cb67bb1629564f2f0c909f7d",
+        "sidecar.json": "a9ebd78d38360fc24f2c3912220db63e8b2b040d9bdc8770d33425ebf8444b80",
+        "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
+        "styles.css": "411049b24a1460321c44cad4bb4dee21c02d2c4839de4a866a98fe50826075f5"
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "command": "node",
+  "args": [
+    "main.mjs",
+    "--admin-sidecar=agy-admin-center"
+  ],
+  "restart_policy": "always",
+  "display_name": "AGY Admin Center",
+  "description": "Project Owner & IT Admin command center for Public Sector Agency: 6 categorized playbook tracks, least-privilege IAM & group posture, project-wide dashboards, and Antigravity Templates end-user handoff.",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": true
+  },
+  "ui_config": {
+    "display_name": "AGY Admin Center",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "AGY Admin Center"
+      },
+      {
+        "path": "/?entrypoint=sidebar",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
+        "title": "AGY Admin Center",
+        "title_bar_style": "SIDECAR_UI_TITLE_BAR_STYLE_HIDDEN"
+      }
+    ]
+  }
+}
