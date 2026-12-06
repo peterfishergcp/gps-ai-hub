@@ -25,9 +25,9 @@
     "agy-sheets-pro": {
       "plugin": "agy-design-studio",
       "skill": "agy-sheets-pro",
-      "treeSha256": "6f0c7d50538ab1fe",
+      "treeSha256": "8f03b70af02133d7",
       "files": {
-        "SKILL.md": "d7f75e18cc3bd243ab222b0e6a1565de902148fcd2c33eb2f93fbefe22cc4d05",
+        "SKILL.md": "dc071650d01d137cbf6256e18bd7a939125fd4e17722383444c0fe8de1357f53",
         "references/budget_model_and_audit_patterns.md": "51f691a76f056dce01d08773998e62de9f6d13592d27575f74147d786a5b11a4"
       }
     },
@@ -432,18 +432,18 @@
       "plugin": "agy-second-brain",
       "sidecar": "twin-vault-ui",
       "files": {
-        "antigravity_updates.mjs": "f158b548232b9259e294518b3ab19cbd155cdd99c53bbf9ce0aeb405c682a750",
-        "app.js": "ed585414d88dbf3d7ea170b7e08c772939701c4b01ef8e3bc9242860895499b0",
+        "antigravity_updates.mjs": "2513a3269ad087219ad3246f55173e11cf43ba5d8b7d891ebec9e98cc7f0bd54",
+        "app.js": "5035a07bc3418dc261349f6fe9b0972fa24f628e3acdf178b4256fe6c7d6cee1",
         "index.html": "bf6475549d6c7ca8bd74512174106f396ce7c1467d39d9ecb3f76ba207ba483a",
         "main.mjs": "53d01b21bf43b590934c615965dfe4c7574d09ce367b0cd33b39f4ce0df8c454",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "732d0bcccca62a5fd4c06c6818d74059f89b7dc038c2b781151a590b0705d0d2",
         "sidecar.json": "b7b2ae2acaa7cd2cdea56dc5373dd36965fbbe5312b00b04e5d55e741a9a7bf5",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "f522ccd01c4cb139df64d59878b4e89555aa7ae099f49b573c93ce47959a9e55",
+        "styles.css": "d251a81e3cebd4ddbb47fb30dd13a62f387aaab67efdd4658e101d2322cc3731",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
-        "tokeneconomics_and_updates_ui.js": "e8af8e2b4a1af59267b346fb96aca14b1e99d14728d41cccf2541370c588ae07",
+        "tokeneconomics_and_updates_ui.js": "76c41d9b4f1031bfd9f91556d4f8e2baf10613876bb3e1dc2845df1d8deba35c",
         "assets/emoji/1f30a.png": "2208a96a3aff677dbd44c036ee9eca6b5722476896e04bb26ce0ae25577382a9",
         "assets/emoji/1f36a.png": "805abcbda345abaad5fbb8ef825a7dcc3cf6a0d0431a76a166a825225e939214",
         "assets/emoji/1f48e.png": "b4ccf3e216b2e34b9bac35eebde66480f35f1d68a05f4d79096d4517e63167e9",
