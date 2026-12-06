@@ -1,72 +1,63 @@
 {
-  "suiteVersion": "1.1.1",
-  "updatedAt": "2026-12-05T20:33:38Z",
-  "skillCount": 7,
+  "suite": "generic-agy-admin-suite",
+  "suiteVersion": "1.2.0",
+  "releaseTag": "agy-admin-v1.2.0",
+  "updatedAt": "2026-12-06T18:51:56Z",
   "provenance": {
     "creator": "Peter Fisher",
-    "handle": "peterfishergcp",
-    "repository": "https://github.com/peterfishergcp/gps-ai-hub",
-    "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/main/projects/generic-agy-admin-suite",
-    "license": "Apache-2.0",
-    "watermarkId": "PF-AGY-ADMIN"
+    "watermarkId": "PF-AGY-ADMIN",
+    "repository": "https://github.com/peterfishergcp/gps-ai-hub"
   },
   "skillManifest": {
     "admin-adoption-dashboard": {
       "plugin": "agy-admin-center",
       "skill": "admin-adoption-dashboard",
-      "treeSha256": "5a09f91007020af8",
       "files": {
-        "SKILL.md": "5f5c4508e7df76aa73a2ceabc3179bd45a599a9af66cf2e545af1c608664af91",
-        "scripts/render_adoption_dashboard.mjs": "f08c0cb879e3989974075462b9d0ae2bf0e1642688260dcbd2ea99587ee358db"
+        "SKILL.md": "027650a68c197ff00fb7184a1bfc022b6a96a3d91503bc3c93036c202c8a20d7",
+        "scripts/render_adoption_dashboard.mjs": "c62bcaf4627f6135733f07e5a438b25f83b9c64bb93d64b8f082e8a8415e7a53"
       }
     },
     "admin-iam-drift-audit": {
       "plugin": "agy-admin-center",
       "skill": "admin-iam-drift-audit",
-      "treeSha256": "57d55d933eb8f689",
       "files": {
-        "SKILL.md": "19cde05eb11f4c60975d3834c12c78448d80161e8ba94cbd124c3558b2e33c7f"
+        "SKILL.md": "bdcc2288fb03cd9f9f0ead467f8e851a01f1caeec880a0d118817388ea4ab06f"
       }
     },
     "admin-model-lifecycle": {
       "plugin": "agy-admin-center",
       "skill": "admin-model-lifecycle",
-      "treeSha256": "4c0d813117605cf8",
       "files": {
-        "SKILL.md": "e572ec5fef3477465fbf6e8446958ee90207834dcdb0c63b5e90d0bbdd271f19"
+        "SKILL.md": "ca55b5e9b1fc93ff548d2e495d6f01fa05b0a46ed43aed9826c1da4a8dc190f0"
       }
     },
     "admin-project-bootstrap": {
       "plugin": "agy-admin-center",
       "skill": "admin-project-bootstrap",
-      "treeSha256": "da35bde163523473",
       "files": {
-        "SKILL.md": "c781265c6e936dfb2c12ab6180fe18202dad4b6aebf55b46e9bdf1db3989b1a9"
+        "SKILL.md": "1ce1e0cc39ade1fef9ca9b76795cdb9276481e631365669f2b96884287fab1a4"
       }
     },
     "admin-sharepoint-preflight": {
       "plugin": "agy-admin-center",
       "skill": "admin-sharepoint-preflight",
-      "treeSha256": "d80c6e0852e7568e",
       "files": {
-        "SKILL.md": "a5640da263899e8c14f6a1d54a98ade6988667dcf7c58b33f17757fec537976c"
+        "SKILL.md": "97eae5264a9d90cc5ccd739feba98cf349e68314c5c2b3d02ecb309cd7951197"
       }
     },
     "admin-wif-entra-setup": {
       "plugin": "agy-admin-center",
       "skill": "admin-wif-entra-setup",
-      "treeSha256": "a92d4e06033ebc0f",
       "files": {
-        "SKILL.md": "a29a6d0b536f5f9bca53277afd4ce562263b1efa22606e3e071e0b7bc138b021"
+        "SKILL.md": "e68517a3f971a3453d3abb9befb224712157e3b6aadfe970331acd08a03df393"
       }
     },
     "agy-admin-update": {
       "plugin": "agy-admin-center",
       "skill": "agy-admin-update",
-      "treeSha256": "2fa5799454bcea79",
       "files": {
-        "SKILL.md": "6dce7264b34e68eea41b170a077c292298a697cf2d4f1b01dc5ce88a3f557978",
-        "scripts/incremental-sync.mjs": "c4f1c104e4b54424c8a838b309b93856ee62d04374f6d2eb7438130d3cefce8c"
+        "SKILL.md": "d00791a39bc4c031c998a786b06cf35a4fefcbfa818dc341fea3ae1c930f6289",
+        "scripts/incremental-sync.mjs": "bb02e7c6efb5f1f8772bf11271c575f519996ba9efe30bd087174253d054b716"
       }
     }
   },
@@ -74,16 +65,15 @@
     "agy-admin-center": {
       "plugin": "agy-admin-center",
       "sidecar": "agy-admin-center",
-      "treeSha256": "82c876b61ceb9dd9",
       "files": {
-        "announcements.json": "0ddf02e07ac7153921874d8525b613ec4a9613e56c99885f7396837ffcd6f9c4",
-        "app.js": "293bc87df86864efa108ba66788ab9ad754dddf522bdc965696afdeb2cf93e14",
-        "index.html": "2d094c079ff72d783425abfeeddf3e36e9c614ca0e38d26a4c5d506d2a518f8c",
-        "main.mjs": "55a44fa7320f32b92e9edc401710a968da534395ce55cb4761a03361bc01587d",
-        "package.json": "48ad4fff7a8141e5bb634c324ed104f3b2b30ec7981449c756baf86d3e0833d2",
-        "sidecar.json": "4811d987cd2ad84fd023a9b03bc49c74f99890cbd745f26739c1bd4f7b9286ec",
+        "announcements.json": "2e184b3a3b7c1064584a00d5ef06be66a3461870b2dfb4c4c92cdd624d7bd7bb",
+        "app.js": "ef9ac89978cc056ab0b6926049e75e57102243332314b72e3c9d48a41bfe0813",
+        "index.html": "766535d66f8405add6bfc5a7a926f55d6361cab2623fd8f92d933bf9f90c03a2",
+        "main.mjs": "17050b5f12cfef1004707e619ec087f5b23cb61f9a5b30cf5d0533cc2a0a3430",
+        "package.json": "51619c2990b53740cbfd9d8009a9533c823d5f53203bc8c2d15e1a7f2a4ea704",
+        "sidecar.json": "d8ca1570fe645abf4cda9e6c7a69b4dd4b528731a68565cb39c41ba09b4209dc",
         "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
-        "styles.css": "ca5b2bec62f35f61b823868e57de1c019beb1c6f8f99f663105e69d6a8eabf75"
+        "styles.css": "eed630b8b726f59e024e0358558165f06c0b829fe236da511f8af4f07a4e42be"
       }
     }
   }

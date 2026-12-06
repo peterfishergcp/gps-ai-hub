@@ -6,7 +6,7 @@
   ],
   "restart_policy": "always",
   "display_name": "AGY Admin Center",
-  "description": "Project Owner & IT Admin Info Center for Public Sector Agency: quick Project ID switcher, action queue, admin announcements, 7 1-click governance playbooks, least-privilege IAM posture, and Antigravity Templates handoff.",
+  "description": "Project-Scoped IT Admin Governance & Analytics Center for Public Sector Agency (v1.2.0): Admin Home with What's New banner, Playbooks, 5-subtab GE Dashboards, Security, Tokenomics, and Permissions & Groups.",
   "has_web_ui": true,
   "agent_permissions": {
     "allows_user_interactions": true

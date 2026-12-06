@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.1.1
+ * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.2.0
  * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports, zero shell subprocesses).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-AGY-ADMIN
  */
@@ -17,11 +17,32 @@ const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const DATA_ROOT = path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-admin');
 const AUDIT_FILE = path.join(DATA_ROOT, 'audit', 'admin_audit_log.md');
 const CONFIG_FILE = path.join(DATA_ROOT, 'admin_config.json');
+const PREFS_FILE = path.join(DATA_ROOT, 'admin_prefs.json');
 const TASKS_FILE = path.join(DATA_ROOT, 'admin_tasks.json');
 const CUSTOM_PROMPTS_FILE = path.join(DATA_ROOT, 'custom_prompts.json');
 const ANNOUNCEMENTS_CACHE_FILE = path.join(DATA_ROOT, 'announcements_cache.json');
-const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
-const REMOTE_ANNOUNCEMENTS_URL = 'https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/main/projects/generic-agy-admin-suite/admin-announcements.json';
+const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
+const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
+const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
+
+const PINNED_RELEASE_TAG = 'agy-admin-v1.2.0';
+const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
+const REMOTE_ANNOUNCEMENTS_URL =
+  `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/generic-agy-admin-suite/admin-announcements.json`;
+
+// Strict GCP Project ID format (6-30 chars: lowercase letter start, lowercase/digits/hyphens, alphanumeric end)
+const GCP_PROJECT_ID_RE = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
+const REGION_RE = /^[a-z]+-[a-z]+[0-9]+$/;
+const ALLOWED_TABS = new Set(['admin', 'playbooks', 'dashboards', 'security', 'tokenomics', 'permissions']);
+const ALLOWED_BADGES = new Set(['NEW', 'ACTION', 'GUARDRAIL', 'INFO', 'RELEASE']);
+
+function isValidProjectId(pid) {
+  return typeof pid === 'string' && GCP_PROJECT_ID_RE.test(pid.trim());
+}
+
+function isValidRegion(reg) {
+  return typeof reg === 'string' && REGION_RE.test(reg.trim());
+}
 
 const DEFAULT_CONFIG = {
   projectId: '',
@@ -30,18 +51,33 @@ const DEFAULT_CONFIG = {
   groupEmail: 'agy-cloudrun-deployers@<YOUR_DOMAIN>',
   runtimeSa: 'agyapp-runtime@<YOUR_PROJECT_ID>.iam.gserviceaccount.com',
   accessMode: 'iap',
-  profile: 'sandbox-app-project',
+  profile: 'strict-least-privilege',
   recentProjects: []
+};
+
+const DEFAULT_PREFS = {
+  dismissedWhatsNewId: ''
+};
+
+const WHATS_NEW_BANNER = {
+  id: 'agy-admin-2026-12-07-v1-2-0',
+  badge: 'Monday Skill Drop',
+  date: '2026-12-07',
+  title: 'Monday Skill Drop (/agy-sheets-pro) & Admin Center v1.2.0',
+  body: 'End users receive /agy-sheets-pro on Monday. Admin Center now embeds 5 project-scoped Dashboard sub-tabs plus Security & Tokenomics.',
+  ctaLabel: 'Open Dashboards',
+  targetTab: 'dashboards',
+  playbookId: ''
 };
 
 const DEFAULT_TASKS = [
   {
     id: 'task-bootstrap',
     prio: 'P0',
-    title: 'Run dry-run Cloud Run + IAP & Data Platform project bootstrap',
-    desc: 'Verify APIs, shared agyapp-runtime SA, and 15 least-privilege Security Group roles (zero owner/editor).',
-    actionLabel: 'Run Bootstrap ->',
-    prompt: '/admin-project-bootstrap Inspect project <YOUR_PROJECT_ID> (region <YOUR_REGION>) read-only and print the dry-run provisioning plan (do NOT execute mutations until I confirm).',
+    title: 'Run dry-run strict least-privilege Cloud Run + IAP project bootstrap',
+    desc: 'Verify APIs, shared agyapp-runtime SA, Org Policies, and Day-2 deployer Security Group bindings (zero owner/editor).',
+    actionLabel: 'Preview & Run',
+    playbookId: 'admin-project-bootstrap',
     done: false
   },
   {
@@ -49,26 +85,26 @@ const DEFAULT_TASKS = [
     prio: 'P0',
     title: 'Run 5-point IAM, Service Account key & Cloud Run IAP drift audit',
     desc: 'Confirm zero roles/owner or roles/editor drift, zero user-managed SA keys, and zero public Cloud Run services.',
-    actionLabel: 'Run Audit ->',
-    prompt: '/admin-iam-drift-audit Run a read-only 5-point IAM, Service Account key, and Cloud Run IAP posture audit on project <YOUR_PROJECT_ID>.',
+    actionLabel: 'Preview & Run',
+    playbookId: 'admin-iam-drift-audit',
     done: false
   },
   {
     id: 'task-model-check',
     prio: 'P1',
     title: 'Check active agents via Cloud Trace _AllSpans before model retirements',
-    desc: 'Inventory any pinned agents before disabling deprecated Gemini models in Feature Management.',
-    actionLabel: 'Check Models ->',
-    prompt: '/admin-model-lifecycle Generate and run the read-only Cloud Trace _AllSpans SQL check for project <YOUR_PROJECT_ID> to inventory active agents by Gemini model.',
+    desc: 'Inventory pinned agents before disabling deprecated Gemini models in Feature Management.',
+    actionLabel: 'Preview & Run',
+    playbookId: 'admin-model-lifecycle',
     done: false
   },
   {
-    id: 'task-handoff',
+    id: 'task-layer3-config',
     prio: 'P1',
-    title: 'Publish Antigravity Templates config doc to deployer Google Drive folder',
-    desc: 'Enable end users to run /deploy-cloudrun with your pre-bound agyapp-runtime SA and IAP defaults.',
-    actionLabel: 'Open Handoff',
-    tabTarget: 'handoff',
+    title: 'Export Layer 3 agency-config.json (MDM / Antigravity Templates) for end users',
+    desc: 'Enable builders to run /deploy-cloudrun using your pre-bound agyapp-runtime SA and IAP defaults.',
+    actionLabel: 'Open Permissions',
+    targetTab: 'permissions',
     done: false
   }
 ];
@@ -80,8 +116,8 @@ const PLAYBOOKS = [
     category: 'Setup & Provisioning',
     risk: 'Dry-Run + Confirm',
     roles: 'Project IAM Admin / Groups Admin',
-    summary: 'Enable Cloud Run, IAP & Data Platform APIs, create agyapp-runtime SA, bind 15 least-privilege Security Group roles (0 owner/editor), and generate Antigravity Templates config.',
-    prompt: '/admin-project-bootstrap Inspect project <YOUR_PROJECT_ID> (region <YOUR_REGION>) read-only and print the full dry-run provisioning plan for agyapp-runtime and agy-cloudrun-deployers (do NOT execute mutations until I confirm).'
+    summary: 'Enable Cloud Run, IAP & Data APIs, create agyapp-runtime SA, apply strict least-privilege Security Group bindings + Org Policies (0 owner/editor), and generate Layer 3 config.',
+    prompt: '/admin-project-bootstrap Inspect project <YOUR_PROJECT_ID> (region <YOUR_REGION>) read-only and print the strict least-privilege dry-run provisioning plan for agyapp-runtime and agy-cloudrun-deployers (do NOT execute mutations until I confirm).'
   },
   {
     id: 'admin-iam-drift-audit',
@@ -116,7 +152,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second via SHA-256 diff over HTTPS 443 (zero git) while preserving admin_audit_log.md, tasks, and custom prompts.',
+    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.2.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/agy-admin-update Check for updates to AGY Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -125,7 +161,7 @@ const PLAYBOOKS = [
     category: 'Data Connectors & MCP',
     risk: 'Read-Only',
     roles: 'SharePoint Admin (Read-Only)',
-    summary: 'Generate the 5-section read-only Windows PowerShell diagnostic (_api/web nested SPWeb subsite check, Sites.Selected Format-List, Federated Credentials, recursivelyCrawlNestedSites, eeeu_enabled).',
+    summary: 'Generate the 5-section read-only Windows PowerShell diagnostic (_api/web nested SPWeb subsite check, Sites.Selected Read-first audit, Federated Credentials, recursivelyCrawlNestedSites, eeeu_enabled).',
     prompt: '/admin-sharepoint-preflight Generate the 5-section read-only Windows PowerShell Day-0 SharePoint Data Ingestion pre-flight script and decision checklist for our target library.'
   },
   {
@@ -134,35 +170,201 @@ const PLAYBOOKS = [
     category: 'Analytics & Dashboards',
     risk: 'Read-Only',
     roles: 'Viewer / BigQuery Job User (optional)',
-    summary: 'Build a 100% serverless HTML dashboard tracking Provisioned -> Active -> MAU activation, IAM hygiene, Cloud Run IAP coverage, and _AllSpans model usage with Chrome/Edge export.',
-    prompt: '/admin-adoption-dashboard Generate our project-wide serverless HTML Admin Adoption Funnel, IAM Hygiene, and Cloud Run IAP dashboard for project <YOUR_PROJECT_ID>.'
+    summary: 'Collect read-only project metrics (Provisioned -> Active -> MAU funnel, Developer Tools telemetry, Spend, Users, Data Stores, IAM hygiene) and render a standalone or embedded dashboard.',
+    prompt: '/admin-adoption-dashboard Collect read-only adoption, developer metrics, Cloud Run IAP, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and output a metrics JSON snapshot I can import into Admin Center Dashboards.'
   }
 ];
 
 const ALLOWED_SKILL_IDS = new Set(PLAYBOOKS.map((p) => p.id));
+const PLAYBOOK_BY_ID = new Map(PLAYBOOKS.map((p) => [p.id, p]));
 
-const CORE_ROLES = [
-  { role: 'roles/run.admin', group: 'Core Cloud Run + IAP', scope: 'Deploy, update, configure --iap, set IAP invoker, tear down services' },
-  { role: 'roles/cloudbuild.builds.editor', group: 'Core Cloud Run + IAP', scope: 'Submit & cancel remote gcloud run deploy --source . builds' },
-  { role: 'roles/artifactregistry.admin', group: 'Core Cloud Run + IAP', scope: 'Manage cloud-run-source-deploy repo & images' },
-  { role: 'roles/storage.admin', group: 'Core Cloud Run + IAP', scope: 'Manage source staging bucket (scope tightly in strict prod)' },
-  { role: 'roles/iam.serviceAccountAdmin', group: 'Core Cloud Run + IAP', scope: 'Manage per-app runtime SAs (scope tightly in strict prod)' },
-  { role: 'roles/iam.serviceAccountUser', group: 'Core Cloud Run + IAP', scope: 'Attach runtime SA (iam.serviceAccounts.actAs) during deploy' },
-  { role: 'roles/iap.admin', group: 'Core Cloud Run + IAP', scope: 'Enable IAP and bind roles/iap.httpsResourceAccessor' },
-  { role: 'roles/serviceusage.serviceUsageConsumer', group: 'Core Cloud Run + IAP', scope: 'Consume IT-enabled APIs & quota' },
-  { role: 'roles/logging.viewer', group: 'Core Cloud Run + IAP', scope: 'Inspect Cloud Build & Cloud Run logs' },
-  { role: 'roles/datastore.owner', group: 'Data Platform (Optional)', scope: 'Create/manage Firestore databases, indexes & TTL' },
-  { role: 'roles/firebase.admin', group: 'Data Platform (Optional)', scope: 'Manage Firebase project config, Auth & Security Rules' },
-  { role: 'roles/cloudsql.admin', group: 'Data Platform (Optional)', scope: 'Create/manage Cloud SQL PostgreSQL instances & DBs' },
-  { role: 'roles/secretmanager.admin', group: 'Data Platform (Optional)', scope: 'Create/rotate DB & app secrets (--set-secrets)' },
-  { role: 'roles/bigquery.dataOwner', group: 'Data Platform (Optional)', scope: 'Create/manage BigQuery datasets & dataset IAM' },
-  { role: 'roles/bigquery.jobUser', group: 'Data Platform (Optional)', scope: 'Run parameterized read-only BigQuery analytics queries' }
+const ROLE_TIERS = [
+  // Tier 1: Strict Least-Privilege Default (Production & Hardened Zone 2)
+  { role: 'roles/run.developer', tier: 'strict', group: 'Strict Least-Privilege Default (Day-2 Deployer)', scope: 'Deploy and update Cloud Run revisions without modifying IAM policies or making services public' },
+  { role: 'roles/cloudbuild.builds.editor', tier: 'strict', group: 'Strict Least-Privilege Default (Day-2 Deployer)', scope: 'Submit & cancel remote gcloud run deploy --source . builds' },
+  { role: 'roles/artifactregistry.writer', tier: 'strict', group: 'Strict Least-Privilege Default (Day-2 Deployer)', scope: 'Push container images to the pre-created cloud-run-source-deploy repository (repo-scoped)' },
+  { role: 'roles/iam.serviceAccountUser (on agyapp-runtime ONLY)', tier: 'strict', group: 'Strict Least-Privilege Default (Day-2 Deployer)', scope: 'Resource-scoped actAs ONLY on the single pre-bound agyapp-runtime account - never project-wide' },
+  { role: 'roles/serviceusage.serviceUsageConsumer', tier: 'strict', group: 'Strict Least-Privilege Default (Day-2 Deployer)', scope: 'Consume IT-enabled APIs & quota' },
+  { role: 'roles/logging.viewer', tier: 'strict', group: 'Strict Least-Privilege Default (Day-2 Deployer)', scope: 'Inspect Cloud Build & Cloud Run logs' },
+  { role: 'Org Policy: constraints/run.allowedIngress', tier: 'strict', group: 'Mandatory Org Policy Guardrails', scope: 'Restrict Cloud Run ingress to internal / load-balancer-only so deployers cannot expose public services' },
+  { role: 'Org Policy: constraints/iam.allowedPolicyMemberDomains', tier: 'strict', group: 'Mandatory Org Policy Guardrails', scope: 'Domain Restricted Sharing - blocks allUsers / allAuthenticatedUsers and external accounts' },
+
+  // Tier 2: Optional Self-Service Sandbox Roles (Zone 2 Non-Production Only)
+  { role: 'roles/datastore.user', tier: 'sandbox', group: 'Optional Self-Service Sandbox (Zone 2 Non-Prod Only)', scope: 'Read/write documents in sandbox Firestore DB (non-PII synthetic/internal data only)' },
+  { role: 'roles/bigquery.jobUser', tier: 'sandbox', group: 'Optional Self-Service Sandbox (Zone 2 Non-Prod Only)', scope: 'Execute read-only parameterized BigQuery queries with maximumBytesBilled caps' },
+  { role: 'roles/bigquery.dataViewer (dataset-scoped)', tier: 'sandbox', group: 'Optional Self-Service Sandbox (Zone 2 Non-Prod Only)', scope: 'Read curated non-PII BigQuery datasets (bind per dataset, never project-wide dataOwner)' },
+  { role: 'roles/storage.objectUser (staging bucket ONLY)', tier: 'sandbox', group: 'Optional Self-Service Sandbox (Zone 2 Non-Prod Only)', scope: 'Bucket-scoped source upload for Cloud Build (never project-wide storage.admin)' },
+  { role: 'roles/secretmanager.secretAccessor (named secrets ONLY)', tier: 'sandbox', group: 'Optional Self-Service Sandbox (Zone 2 Non-Prod Only)', scope: 'Secret-level read access only (never project-wide secretmanager.admin for deployers)' },
+
+  // Tier 3: IT Admin Bootstrap-Only / Break-Glass JIT (Never Permanent Deployer Group)
+  { role: 'roles/iap.admin', tier: 'bootstrap', group: 'IT Admin Bootstrap-Only (JIT / PAM Time-Bound)', scope: 'Configure IAP and bind roles/iap.httpsResourceAccessor during Day-0 setup only' },
+  { role: 'roles/iam.serviceAccountAdmin', tier: 'bootstrap', group: 'IT Admin Bootstrap-Only (JIT / PAM Time-Bound)', scope: 'Create/disable dedicated runtime SAs during bootstrap - never granted to end-user deployer groups' },
+  { role: 'roles/run.admin', tier: 'bootstrap', group: 'IT Admin Bootstrap-Only (JIT / PAM Time-Bound)', scope: 'Initial Cloud Run service IAM policy setup / emergency teardown by IT admins only' },
+  { role: 'roles/secretmanager.admin', tier: 'bootstrap', group: 'IT Admin Bootstrap-Only (JIT / PAM Time-Bound)', scope: 'Create/rotate OAuth & DB secrets via Secret Manager - IT/Security admins only' }
 ];
+
+function buildDefaultSnapshot(projectId, region) {
+  const pid = projectId || 'your-project-id';
+  const dom = 'agency.gov';
+  return {
+    projectId: pid,
+    region: region || 'us-east4',
+    sampleData: true,
+    generatedAt: '2026-12-06',
+    auditCompleted: false,
+    timeRange: 'Last 7 days (PT)',
+    funnel: { provisioned: 5660, active: 1558, mau: 1332 },
+    zones: { zone1LocalPreviews: 412, zone2InternalApps: 18, zone3StagingGraduates: 4 },
+    devTools: {
+      hau: 184,
+      dau: 486,
+      wau: 1124,
+      mau: 1332,
+      hauSeries: [92, 118, 145, 162, 178, 184, 176],
+      dauSeries: [320, 365, 410, 442, 468, 486, 479],
+      wauSeries: [740, 825, 910, 985, 1060, 1124, 1124],
+      mauSeries: [980, 1055, 1120, 1190, 1255, 1304, 1332],
+      totalTokensSum: '2.947M',
+      contextCacheHitPct: 92,
+      dailyTokensSeries: [1.12, 1.48, 1.89, 2.24, 2.58, 2.86, 2.95],
+      cacheHitSeries: [84, 87, 89, 90, 91, 92, 92],
+      tokensByType: { cachedPct: 86, inputPct: 10, outputPct: 4 },
+      tokensByQuota: { pooledPct: 96, paygoPct: 4 },
+      dailyApiCalls: 58,
+      dailyToolCalls: 84,
+      dailyToolCallsAccepted: 78,
+      apiCallsSeries: [18, 32, 44, 51, 56, 58, 58],
+      toolCallsSeries: [24, 46, 62, 74, 80, 84, 84],
+      toolAcceptedSeries: [22, 43, 58, 69, 75, 78, 78],
+      topSkills: [
+        { name: '/agy-dashboard', calls: 4280, pct: 100 },
+        { name: '/agy-sheets-pro', calls: 3140, pct: 73 },
+        { name: '/doc-design', calls: 2690, pct: 63 },
+        { name: '/deploy-cloudrun', calls: 1520, pct: 36 },
+        { name: '/foia-expert', calls: 1185, pct: 28 }
+      ]
+    },
+    usageSpend: {
+      location: 'us',
+      dailyResetNote: 'Per-day quotas reset at midnight PT; per-week Coding Tools (Antigravity) quotas reset on a rolling 7-day timer.',
+      monthlyBudgetFloorUsd: 3500,
+      mtdSpendUsd: 1842,
+      projectedMonthEndUsd: 2610,
+      costPerActiveBuilderUsd: 1.38,
+      pooledLayers: [
+        {
+          layer: 'Foundational Engagement Layer',
+          items: [
+            { name: 'Assistant and Search', used: 2480, limit: 8000, unit: 'queries / day' },
+            { name: 'Video', used: 18, limit: 120, unit: 'videos / day' },
+            { name: 'Image', used: 96, limit: 400, unit: 'images / day' },
+            { name: 'Deep research', used: 112, limit: 400, unit: 'queries / day' }
+          ]
+        },
+        {
+          layer: '1:1 Personal Agents',
+          items: [
+            { name: 'No-code Agents', used: 84, limit: 400, unit: 'agents / day' }
+          ]
+        },
+        {
+          layer: 'Coding Tools',
+          items: [
+            { name: 'Antigravity', used: 62, limit: 150, unit: 'USD / week', isCurrency: true }
+          ]
+        }
+      ],
+      byService: [
+        { service: 'Gemini Enterprise Pooled Seats (Included)', costUsd: 0, note: 'Covered by PUPM pool' },
+        { service: 'Cloud Run (Zone 2 IAP Apps)', costUsd: 684, note: '18 internal services' },
+        { service: 'BigQuery Analytics & Log Views', costUsd: 512, note: 'Read-only maxBytesBilled' },
+        { service: 'Vertex AI / Overflow Tokens', costUsd: 428, note: '1P Gemini Frontier' },
+        { service: 'Firestore, Cloud SQL & Secret Manager', costUsd: 218, note: 'Zone 2 persistence' }
+      ]
+    },
+    managedUsers: {
+      autoAssignLicenses: true,
+      autoAssignSubId: 'agency_ge_plus_primary',
+      autoUpdateExpired: true,
+      subscriptions: [
+        { id: 'agency_ge_plus_primary', status: 'Active', tier: 'Gemini Enterprise Plus', total: 2000, assigned: 1410, start: 'Sep 18, 2026', renewal: 'Renews Sep 18, 2027' },
+        { id: 'agency_ge_plus_pilot', status: 'Active', tier: 'Gemini Enterprise Plus', total: 250, assigned: 148, start: 'Mar 12, 2026', renewal: 'Renews Mar 12, 2027' },
+        { id: 'agency_eval_trial', status: 'Expired', tier: 'Gemini Enterprise Plus', total: 1000, assigned: 0, start: 'Jul 9, 2025', renewal: 'Expired Sep 15, 2025' }
+      ],
+      users: [
+        { email: `policy.director@${dom}`, license: 'Gemini Enterprise Plus (Exp Sep 18, 2027)', assigned: 'Sep 19, 2026', lastUsed: 'Dec 5, 2026', state: 'Active' },
+        { email: `budget.lead@${dom}`, license: 'Gemini Enterprise Plus (Exp Sep 18, 2027)', assigned: 'Sep 28, 2026', lastUsed: 'Dec 6, 2026', state: 'Active' },
+        { email: `cloud.admin@${dom}`, license: 'Gemini Enterprise Plus (Exp Mar 12, 2027)', assigned: 'Oct 11, 2026', lastUsed: 'Dec 6, 2026', state: 'Active' },
+        { email: `grants.analyst@${dom}`, license: 'Gemini Enterprise Plus (Exp Sep 18, 2027)', assigned: 'Nov 3, 2026', lastUsed: 'Dec 1, 2026', state: 'Active' },
+        { email: `field.coordinator@${dom}`, license: 'Gemini Enterprise Plus (Exp Sep 18, 2027)', assigned: 'Sep 22, 2026', lastUsed: 'Oct 2, 2026', state: 'Dormant >30d' }
+      ],
+      cohorts: [
+        { group: 'agy-cloudrun-deployers', department: 'Enterprise IT & Builders', provisioned: 640, active: 548, mau: 492 },
+        { group: 'finance-budget-analysts', department: 'Budget & Finance', provisioned: 820, active: 412, mau: 368 },
+        { group: 'policy-legal-ops', department: 'Policy & Legal Operations', provisioned: 1100, active: 378, mau: 314 },
+        { group: 'health-human-services', department: 'Human Services Cohort', provisioned: 1950, active: 138, mau: 98 },
+        { group: 'regional-field-staff', department: 'Field Operations', provisioned: 1150, active: 82, mau: 60 }
+      ]
+    },
+    dataStores: [
+      { name: 'agency-statutes-and-policy-ds', connector: 'Google Drive / GCS', docs: 14820, aclMode: 'Domain + Entra Groups', syncStatus: 'Healthy', lastSync: '2026-12-06 14:00 UTC' },
+      { name: 'sharepoint-knowledge-library', connector: 'SharePoint Online (Fed. Creds)', docs: 42310, aclMode: 'Sites.Selected (Read) + WIF', syncStatus: 'Healthy', lastSync: '2026-12-06 13:45 UTC' },
+      { name: 'budget-and-grants-bq-views', connector: 'BigQuery Authorized Views', docs: 185, aclMode: 'Parameterized Read-Only', syncStatus: 'Healthy', lastSync: 'Live Query' },
+      { name: 'procurement-rfp-archive', connector: 'SharePoint Online (Nested SPWeb)', docs: 8940, aclMode: 'Pending Pre-Flight Check', syncStatus: 'Review Needed', lastSync: '2026-12-04 09:15 UTC' }
+    ],
+    security: {
+      cmekStatus: 'Configured (Regional KMS)',
+      authMode: 'Entra ID WIF (1-Provider Pool)',
+      resourceAccessControl: 'IAP + Security Groups',
+      primitiveRoles: 0,
+      defaultComputeSaServices: 0,
+      unauthenticatedServices: 0,
+      userManagedSaKeys: 0,
+      orgPoliciesEnforced: true,
+      wifPoolSingleProvider: true,
+      sharepointReadOnly: true,
+      cloudRunServices: [
+        { name: 'budget-kpi-portal', region: region || 'us-east4', sa: `agyapp-runtime@${pid}.iam.gserviceaccount.com`, auth: 'IAP + Entra Group', status: 'Compliant' },
+        { name: 'grant-intake-tracker', region: region || 'us-east4', sa: `agyapp-runtime@${pid}.iam.gserviceaccount.com`, auth: 'IAP + Domain', status: 'Compliant' },
+        { name: 'policy-consistency-hub', region: region || 'us-east4', sa: `agyapp-runtime@${pid}.iam.gserviceaccount.com`, auth: 'IAP + Entra Group', status: 'Compliant' }
+      ]
+    },
+    tokenomics: {
+      seats: 1558,
+      listPupmUsd: 30,
+      pooledQuotaUsd: 46740,
+      mtdPoolBurnUsd: 19420,
+      thinkingMeterUsd: 15180,
+      vmSandboxMeterUsd: 4240,
+      paygoAboveQuotaEnabled: false,
+      allow3pModels: false,
+      claudePaygoUsd: 0,
+      monthlyCloudFloorUsd: 3500,
+      perUserSoftCapUsd: 35,
+      thirdPartyModels: [
+        { name: 'Claude Opus 5.5 (Max)', enabled: false },
+        { name: 'Claude Opus 5.5 (High)', enabled: false },
+        { name: 'Claude Opus 5.5 (Medium)', enabled: false },
+        { name: 'Claude Opus 5.5 (Low)', enabled: false },
+        { name: 'Claude Sonnet 5.5 (Max)', enabled: false },
+        { name: 'Claude Sonnet 5.5 (High)', enabled: false },
+        { name: 'Claude Sonnet 5.5 (Medium)', enabled: false },
+        { name: 'Claude Sonnet 5.5 (Low)', enabled: false }
+      ],
+      models: [
+        { model: 'gemini-3.8-flash', calls: 18420, status: 'GA Recommended (1P)' },
+        { model: 'gemini-3.5-flash-lite', calls: 9130, status: 'GA Recommended (1P)' },
+        { model: 'gemini-2.5-pro', calls: 1120, status: 'Audit Before Disable' }
+      ]
+    }
+  };
+}
 
 function ensureDirs() {
   fs.mkdirSync(path.join(DATA_ROOT, 'audit'), { recursive: true, mode: 0o700 });
   fs.mkdirSync(path.join(DATA_ROOT, 'handoff'), { recursive: true, mode: 0o700 });
   fs.mkdirSync(path.join(DATA_ROOT, 'dashboards'), { recursive: true, mode: 0o700 });
+  fs.mkdirSync(SNAPSHOTS_DIR, { recursive: true, mode: 0o700 });
 }
 
 function detectGcloudConfigs() {
@@ -214,8 +416,10 @@ function detectGcloudConfigs() {
         else if (section === 'core' && k === 'account') account = v;
         else if ((section === 'run' || section === 'compute') && k === 'region' && !region) region = v;
       }
-      if (project) {
-        found.push({ name, project, account, region: region || 'us-east4', active: name === activeName });
+      // Strictly validate auto-detected project IDs & regions
+      if (isValidProjectId(project)) {
+        const safeRegion = isValidRegion(region) ? region : 'us-east4';
+        found.push({ name, project, account, region: safeRegion, active: name === activeName });
       }
     }
   } catch {}
@@ -232,36 +436,97 @@ function readConfig(gcloudInfo) {
     }
   } catch {}
   const merged = { ...DEFAULT_CONFIG, ...saved };
-  if ((!merged.projectId || merged.projectId.startsWith('<')) && gcloudInfo && gcloudInfo.activeConfig && gcloudInfo.activeConfig.project) {
+  if ((!merged.projectId || !isValidProjectId(merged.projectId)) && gcloudInfo && gcloudInfo.activeConfig && isValidProjectId(gcloudInfo.activeConfig.project)) {
     merged.projectId = gcloudInfo.activeConfig.project;
-    if (!saved.region && gcloudInfo.activeConfig.region) merged.region = gcloudInfo.activeConfig.region;
+    if (!saved.region && isValidRegion(gcloudInfo.activeConfig.region)) merged.region = gcloudInfo.activeConfig.region;
     if (!saved.runtimeSa || String(saved.runtimeSa).includes('<YOUR_PROJECT_ID>')) {
       merged.runtimeSa = `agyapp-runtime@${merged.projectId}.iam.gserviceaccount.com`;
     }
     merged.autoDetected = true;
   }
   if (!Array.isArray(merged.recentProjects)) merged.recentProjects = [];
+  merged.recentProjects = merged.recentProjects.filter((x) => isValidProjectId(x));
   return merged;
 }
 
-function writeConfigAndHandoff(cfgObj) {
+function readPrefs() {
+  try {
+    if (fs.existsSync(PREFS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(PREFS_FILE, 'utf-8').replace(/^\uFEFF/, ''));
+      if (parsed && typeof parsed === 'object') return { ...DEFAULT_PREFS, ...parsed };
+    }
+  } catch {}
+  return { ...DEFAULT_PREFS };
+}
+
+function writePrefs(prefs) {
+  ensureDirs();
+  fs.writeFileSync(PREFS_FILE, JSON.stringify(prefs, null, 2) + '\n', 'utf-8');
+}
+
+function writeConfigAndLayer3(cfgObj) {
   ensureDirs();
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfgObj, null, 2) + '\n', 'utf-8');
-  const p = cfgObj.projectId || '<YOUR_PROJECT_ID>';
+  const p = isValidProjectId(cfgObj.projectId) ? cfgObj.projectId : '<YOUR_PROJECT_ID>';
+  const reg = isValidRegion(cfgObj.region) ? cfgObj.region : 'us-east4';
+  const dom = String(cfgObj.domain || '<YOUR_DOMAIN>').replace(/^@/, '').replace(/[\r\n]+/g, '').trim();
+  const sa = String(cfgObj.runtimeSa || `agyapp-runtime@${p}.iam.gserviceaccount.com`).replace(/[\r\n]+/g, '').trim();
+
+  const layer3 = {
+    schemaVersion: '1.0',
+    org: {
+      displayName: 'Public Sector Agency',
+      domain: dom
+    },
+    gcp: {
+      defaultProjectId: p,
+      allowedProjects: Array.from(new Set([p, ...(cfgObj.recentProjects || [])].filter((x) => isValidProjectId(x)))),
+      region: reg,
+      accessMode: cfgObj.accessMode || 'iap',
+      authorizedPrincipal: cfgObj.groupEmail || `agy-cloudrun-deployers@${dom}`,
+      runtimeServiceAccount: sa,
+      createServiceAccountIfMissing: false,
+      securityProfile: cfgObj.profile || 'strict-least-privilege'
+    },
+    provenance: {
+      creator: 'Peter Fisher',
+      watermarkId: 'PF-AGY-ADMIN',
+      version: '1.2.0'
+    }
+  };
+  const layer3Json = JSON.stringify(layer3, null, 2) + '\n';
+  fs.writeFileSync(HANDOFF_FILE, layer3Json, 'utf-8');
+
   const handoffMd = [
     '# Antigravity Templates - Cloud Run Deployment Config',
     '',
     `* Project ID: ${p}`,
-    `* Region: ${cfgObj.region || 'us-east4'}`,
+    `* Region: ${reg}`,
     `* Access Mode: ${cfgObj.accessMode || 'iap'}`,
-    `* Authorized Principals / Entra Groups (if internal/IAP): @${(cfgObj.domain || '<YOUR_DOMAIN>').replace(/^@/, '')}`,
-    `* Runtime Service Account: ${cfgObj.runtimeSa || 'agyapp-runtime@' + p + '.iam.gserviceaccount.com'}`,
+    `* Authorized Principals / Entra Groups (if internal/IAP): group:${cfgObj.groupEmail || 'agy-cloudrun-deployers@' + dom}`,
+    `* Runtime Service Account: ${sa}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.1.1 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.2.0 -->'
   ].join('\n') + '\n';
-  fs.writeFileSync(HANDOFF_FILE, handoffMd, 'utf-8');
-  return handoffMd;
+  fs.writeFileSync(HANDOFF_MD_FILE, handoffMd, 'utf-8');
+  return { layer3Json, handoffMd };
+}
+
+function readSnapshot(projectId, region) {
+  if (isValidProjectId(projectId)) {
+    const snapPath = path.join(SNAPSHOTS_DIR, `${projectId}.json`);
+    const resolved = path.resolve(snapPath);
+    if (resolved.startsWith(path.resolve(SNAPSHOTS_DIR) + path.sep) && fs.existsSync(resolved) && !fs.lstatSync(resolved).isSymbolicLink()) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(resolved, 'utf-8').replace(/^\uFEFF/, ''));
+        if (parsed && typeof parsed === 'object') {
+          return { ...buildDefaultSnapshot(projectId, region), ...parsed, projectId, region: region || parsed.region || 'us-east4' };
+        }
+      } catch {}
+    }
+  }
+  return buildDefaultSnapshot(projectId, region);
 }
 
 function readTasks() {
@@ -279,16 +544,49 @@ function writeTasks(tasks) {
   fs.writeFileSync(TASKS_FILE, JSON.stringify(tasks, null, 2) + '\n', 'utf-8');
 }
 
+// Strict display-only announcement sanitizer: strips ANY remote prompt text or unknown CTA fields!
+function sanitizeAnnouncementsPayload(raw) {
+  const safeItems = [];
+  const srcList = raw && Array.isArray(raw.announcements) ? raw.announcements : [];
+  for (const item of srcList.slice(0, 12)) {
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.id || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 64);
+    const title = String(item.title || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 140);
+    const body = String(item.body || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 420);
+    if (!id || !title) continue;
+    const badgeRaw = String(item.badge || 'INFO').toUpperCase();
+    const badge = ALLOWED_BADGES.has(badgeRaw) ? badgeRaw : 'INFO';
+    const targetTab = ALLOWED_TABS.has(String(item.targetTab || '')) ? String(item.targetTab) : '';
+    const playbookId = ALLOWED_SKILL_IDS.has(String(item.playbookId || '')) ? String(item.playbookId) : '';
+    safeItems.push({
+      id,
+      date: String(item.date || '').replace(/[^0-9-]/g, '').slice(0, 16),
+      kind: String(item.kind || 'Advisory').replace(/[\r\n]+/g, ' ').trim().slice(0, 32),
+      badge,
+      title,
+      body,
+      targetTab,
+      playbookId
+    });
+  }
+  return {
+    version: String((raw && raw.version) || '1.2.0').slice(0, 24),
+    updatedAt: String((raw && raw.updatedAt) || '').slice(0, 40),
+    announcements: safeItems
+  };
+}
+
 function readAnnouncements() {
   for (const p of [ANNOUNCEMENTS_CACHE_FILE, path.join(__dirname, 'announcements.json')]) {
     try {
-      if (fs.existsSync(p)) {
+      if (fs.existsSync(p) && !fs.lstatSync(p).isSymbolicLink()) {
         const parsed = JSON.parse(fs.readFileSync(p, 'utf-8').replace(/^\uFEFF/, ''));
-        if (parsed && Array.isArray(parsed.announcements)) return parsed;
+        const clean = sanitizeAnnouncementsPayload(parsed);
+        if (clean.announcements.length) return clean;
       }
     } catch {}
   }
-  return { version: '1.1.1', updatedAt: '', announcements: [] };
+  return { version: '1.2.0', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -311,20 +609,37 @@ function readAuditTail() {
   return ['No mutating admin actions logged yet. Approved runs are recorded automatically to admin_audit_log.md.'];
 }
 
-function httpsGetJson(url) {
+function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
   return new Promise((resolve, reject) => {
-    https.get(url, (res) => {
+    let u;
+    try { u = new URL(urlStr); } catch { return reject(new Error('Invalid URL')); }
+    if (u.protocol !== 'https:' || u.hostname !== ALLOWED_GITHUB_HOST) {
+      return reject(new Error('Blocked non-HTTPS or disallowed host'));
+    }
+    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.2.0' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        return resolve(httpsGetJson(res.headers.location));
+        if (redirectsLeft <= 0) return reject(new Error('Too many redirects'));
+        const nextUrl = new URL(res.headers.location, u).toString();
+        return resolve(httpsGetJsonStrict(nextUrl, redirectsLeft - 1));
       }
       if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
       const chunks = [];
-      res.on('data', (c) => chunks.push(c));
+      let total = 0;
+      res.on('data', (c) => {
+        total += c.length;
+        if (total > 262144) {
+          req.destroy(new Error('Response exceeded 256 KB limit'));
+          return;
+        }
+        chunks.push(c);
+      });
       res.on('end', () => {
         try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf-8').replace(/^\uFEFF/, ''))); }
         catch (e) { reject(e); }
       });
-    }).on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('Request timed out')));
+    req.on('error', reject);
   });
 }
 
@@ -341,39 +656,35 @@ if (typeof app.startConversation === 'function') {
 
 app.page('/', () => buildInlinedSidecarHtml(__dirname, ['app.js']));
 
-app.api(
-  '/styles.css',
-  () =>
-    new Response(fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf-8'), {
-      contentType: 'text/css; charset=utf-8',
-    }),
-  'GET'
-);
+app.api('/styles.css', () => new Response(fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf-8'), {
+  contentType: 'text/css; charset=utf-8',
+}), 'GET');
 
-app.api(
-  '/app.js',
-  () =>
-    new Response(fs.readFileSync(path.join(__dirname, 'app.js'), 'utf-8'), {
-      contentType: 'application/javascript; charset=utf-8',
-    }),
-  'GET'
-);
+app.api('/app.js', () => new Response(fs.readFileSync(path.join(__dirname, 'app.js'), 'utf-8'), {
+  contentType: 'application/javascript; charset=utf-8',
+}), 'GET');
 
 app.api('/api/state', async () => {
   const gcloud = detectGcloudConfigs();
+  const cfg = readConfig(gcloud);
   const customPrompts = readCustomPrompts();
   return {
     ok: true,
     suite: {
       name: 'AGY Admin Center',
-      version: '1.1.1',
+      version: '1.2.0',
+      releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-AGY-ADMIN',
       creator: 'Peter Fisher',
       repo: 'github.com/peterfishergcp/gps-ai-hub',
-      dataRoot: DATA_ROOT
+      dataRoot: DATA_ROOT,
+      previewActionType: 'agy-preview-action'
     },
     gcloud,
-    config: readConfig(gcloud),
+    config: cfg,
+    prefs: readPrefs(),
+    whatsNew: WHATS_NEW_BANNER,
+    snapshot: readSnapshot(cfg.projectId, cfg.region),
     tasks: readTasks(),
     announcements: readAnnouncements(),
     playbooks: PLAYBOOKS.map((pb) => ({
@@ -382,7 +693,7 @@ app.api('/api/state', async () => {
       prompt: typeof customPrompts[pb.id] === 'string' && customPrompts[pb.id].trim() ? customPrompts[pb.id] : pb.prompt,
       customized: Boolean(typeof customPrompts[pb.id] === 'string' && customPrompts[pb.id].trim())
     })),
-    roles: CORE_ROLES,
+    roleTiers: ROLE_TIERS,
     auditTail: readAuditTail()
   };
 }, 'GET');
@@ -390,15 +701,16 @@ app.api('/api/state', async () => {
 app.api('/api/project/set', async (payload) => {
   const gcloud = detectGcloudConfigs();
   const cur = readConfig(gcloud);
-  const rawPid = String((payload && payload.projectId) || '').trim().slice(0, 120);
-  if (!rawPid || !/^[a-z][a-z0-9-](4, 62)$/.test(rawPid)) {
-    return new Response(JSON.stringify({ ok: false, error: 'Project ID must be 6-63 lowercase letters, digits, or hyphens starting with a letter.' }), {
+  const rawPid = String((payload && payload.projectId) || '').trim();
+  if (!isValidProjectId(rawPid)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Project ID must be 6-30 lowercase letters, digits, or hyphens starting with a letter and ending with a letter or digit.' }), {
       contentType: 'application/json',
       status: 400,
     });
   }
-  const region = String((payload && payload.region) || cur.region || 'us-east4').trim().slice(0, 40);
-  const recent = [rawPid, ...(cur.recentProjects || []).filter((x) => x && x !== rawPid)].slice(0, 8);
+  const rawRegion = String((payload && payload.region) || cur.region || 'us-east4').trim();
+  const region = isValidRegion(rawRegion) ? rawRegion : 'us-east4';
+  const recent = [rawPid, ...(cur.recentProjects || []).filter((x) => isValidProjectId(x) && x !== rawPid)].slice(0, 8);
   const next = {
     ...cur,
     projectId: rawPid,
@@ -407,8 +719,49 @@ app.api('/api/project/set', async (payload) => {
     recentProjects: recent,
     autoDetected: false
   };
-  const handoffMd = writeConfigAndHandoff(next);
-  return { ok: true, config: next, handoffMd };
+  const { layer3Json, handoffMd } = writeConfigAndLayer3(next);
+  return { ok: true, config: next, snapshot: readSnapshot(rawPid, region), layer3Json, handoffMd };
+}, 'POST');
+
+app.api('/api/prefs/whats-new', async (payload) => {
+  const cur = readPrefs();
+  const id = String((payload && payload.dismissedWhatsNewId) || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 64);
+  const next = { ...cur, dismissedWhatsNewId: id };
+  writePrefs(next);
+  return { ok: true, prefs: next };
+}, 'POST');
+
+app.api('/api/snapshots/import', async (payload) => {
+  const gcloud = detectGcloudConfigs();
+  const cur = readConfig(gcloud);
+  const pid = String((payload && payload.projectId) || cur.projectId || '').trim();
+  if (!isValidProjectId(pid)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Set a valid active GCP Project ID before importing a snapshot.' }), {
+      contentType: 'application/json',
+      status: 400,
+    });
+  }
+  const snap = payload && payload.snapshot;
+  if (!snap || typeof snap !== 'object' || Array.isArray(snap)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Invalid JSON snapshot object.' }), {
+      contentType: 'application/json',
+      status: 400,
+    });
+  }
+  const serialized = JSON.stringify({ ...snap, projectId: pid, sampleData: false, auditCompleted: true }, null, 2);
+  if (Buffer.byteLength(serialized, 'utf-8') > 1048576) {
+    return new Response(JSON.stringify({ ok: false, error: 'Snapshot exceeds 1 MB limit.' }), {
+      contentType: 'application/json',
+      status: 400,
+    });
+  }
+  ensureDirs();
+  const outPath = path.resolve(SNAPSHOTS_DIR, `${pid}.json`);
+  if (!outPath.startsWith(path.resolve(SNAPSHOTS_DIR) + path.sep)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Invalid snapshot path.' }), { contentType: 'application/json', status: 400 });
+  }
+  fs.writeFileSync(outPath, serialized + '\n', 'utf-8');
+  return { ok: true, snapshot: readSnapshot(pid, cur.region) };
 }, 'POST');
 
 app.api('/api/tasks/toggle', async (payload) => {
@@ -440,11 +793,12 @@ app.api('/api/tasks/add', async (payload) => {
 
 app.api('/api/announcements/sync', async () => {
   try {
-    const remote = await httpsGetJson(REMOTE_ANNOUNCEMENTS_URL);
-    if (remote && Array.isArray(remote.announcements)) {
+    const remote = await httpsGetJsonStrict(REMOTE_ANNOUNCEMENTS_URL);
+    const clean = sanitizeAnnouncementsPayload(remote);
+    if (clean.announcements.length) {
       ensureDirs();
-      fs.writeFileSync(ANNOUNCEMENTS_CACHE_FILE, JSON.stringify(remote, null, 2) + '\n', 'utf-8');
-      return { ok: true, synced: true, announcements: remote };
+      fs.writeFileSync(ANNOUNCEMENTS_CACHE_FILE, JSON.stringify(clean, null, 2) + '\n', 'utf-8');
+      return { ok: true, synced: true, announcements: clean };
     }
   } catch (err) {
     return { ok: false, synced: false, error: String(err && err.message ? err.message : err), announcements: readAnnouncements() };
@@ -455,17 +809,11 @@ app.api('/api/announcements/sync', async () => {
 app.api('/api/skill-doc', async (data) => {
   const id = String((data && data.id) || '').trim();
   if (!ALLOWED_SKILL_IDS.has(id)) {
-    return new Response(JSON.stringify({ ok: false, error: 'Unknown skill ID' }), {
-      contentType: 'application/json',
-      status: 404,
-    });
+    return new Response(JSON.stringify({ ok: false, error: 'Unknown skill ID' }), { contentType: 'application/json', status: 404 });
   }
-  const skillPath = path.join(PLUGIN_ROOT, 'skills', id, 'SKILL.md');
-  if (!fs.existsSync(skillPath) || fs.lstatSync(skillPath).isSymbolicLink()) {
-    return new Response(JSON.stringify({ ok: false, error: 'SKILL.md not found' }), {
-      contentType: 'application/json',
-      status: 404,
-    });
+  const skillPath = path.resolve(PLUGIN_ROOT, 'skills', id, 'SKILL.md');
+  if (!skillPath.startsWith(path.resolve(PLUGIN_ROOT, 'skills') + path.sep) || !fs.existsSync(skillPath) || fs.lstatSync(skillPath).isSymbolicLink()) {
+    return new Response(JSON.stringify({ ok: false, error: 'SKILL.md not found' }), { contentType: 'application/json', status: 404 });
   }
   return { ok: true, id, path: skillPath, content: fs.readFileSync(skillPath, 'utf-8') };
 }, 'GET');
@@ -474,10 +822,7 @@ app.api('/api/prompts/save', async (payload) => {
   ensureDirs();
   const id = String((payload && payload.id) || '').trim();
   if (!ALLOWED_SKILL_IDS.has(id)) {
-    return new Response(JSON.stringify({ ok: false, error: 'Unknown skill ID' }), {
-      contentType: 'application/json',
-      status: 400,
-    });
+    return new Response(JSON.stringify({ ok: false, error: 'Unknown skill ID' }), { contentType: 'application/json', status: 400 });
   }
   const customPrompts = readCustomPrompts();
   if (payload && payload.reset) {
@@ -485,10 +830,7 @@ app.api('/api/prompts/save', async (payload) => {
   } else {
     const txt = String((payload && payload.prompt) || '').trim().slice(0, 4000);
     if (!txt) {
-      return new Response(JSON.stringify({ ok: false, error: 'Prompt cannot be empty' }), {
-        contentType: 'application/json',
-        status: 400,
-      });
+      return new Response(JSON.stringify({ ok: false, error: 'Prompt cannot be empty' }), { contentType: 'application/json', status: 400 });
     }
     customPrompts[id] = txt;
   }
@@ -496,26 +838,39 @@ app.api('/api/prompts/save', async (payload) => {
   return { ok: true, id, customPrompts };
 }, 'POST');
 
-app.api('/api/handoff/save', async (payload) => {
+app.api('/api/layer3/save', async (payload) => {
   const gcloud = detectGcloudConfigs();
   const cur = readConfig(gcloud);
-  const safe = (v, fb) => String(v || fb).replace(/[\r\n]+/g, ' ').trim().slice(0, 180);
-  const pid = safe(payload?.projectId, cur.projectId || '<YOUR_PROJECT_ID>');
-  const recent = !pid.startsWith('<') ? [pid, ...(cur.recentProjects || []).filter((x) => x && x !== pid)].slice(0, 8) : (cur.recentProjects || []);
+  const pid = String((payload && payload.projectId) || cur.projectId || '').trim();
+  if (!isValidProjectId(pid)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Project ID must be 6-30 lowercase letters, digits, or hyphens starting with a letter.' }), {
+      contentType: 'application/json',
+      status: 400,
+    });
+  }
+  const reg = String((payload && payload.region) || cur.region || 'us-east4').trim();
+  if (!isValidRegion(reg)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Region must be a valid GCP region (e.g. us-east4).' }), {
+      contentType: 'application/json',
+      status: 400,
+    });
+  }
+  const cleanLine = (v, fb) => String(v || fb).replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+  const recent = [pid, ...(cur.recentProjects || []).filter((x) => isValidProjectId(x) && x !== pid)].slice(0, 8);
   const cfgObj = {
     ...cur,
     projectId: pid,
-    region: safe(payload?.region, cur.region || 'us-east4'),
-    domain: safe(payload?.domain, cur.domain || '<YOUR_DOMAIN>'),
-    groupEmail: safe(payload?.groupEmail, cur.groupEmail || 'agy-cloudrun-deployers@<YOUR_DOMAIN>'),
-    runtimeSa: safe(payload?.runtimeSa, cur.runtimeSa || `agyapp-runtime@${pid}.iam.gserviceaccount.com`),
-    accessMode: safe(payload?.accessMode, 'iap'),
-    profile: safe(payload?.profile, 'sandbox-app-project'),
+    region: reg,
+    domain: cleanLine(payload && payload.domain, cur.domain || '<YOUR_DOMAIN>'),
+    groupEmail: cleanLine(payload && payload.groupEmail, cur.groupEmail || 'agy-cloudrun-deployers@<YOUR_DOMAIN>'),
+    runtimeSa: cleanLine(payload && payload.runtimeSa, `agyapp-runtime@${pid}.iam.gserviceaccount.com`),
+    accessMode: ['iap', 'internal-only'].includes(String(payload && payload.accessMode)) ? String(payload.accessMode) : 'iap',
+    profile: ['strict-least-privilege', 'sandbox-nonprod'].includes(String(payload && payload.profile)) ? String(payload.profile) : 'strict-least-privilege',
     recentProjects: recent,
     autoDetected: false
   };
-  const handoffMd = writeConfigAndHandoff(cfgObj);
-  return { ok: true, config: cfgObj, handoffMd, savedTo: HANDOFF_FILE };
+  const { layer3Json, handoffMd } = writeConfigAndLayer3(cfgObj);
+  return { ok: true, config: cfgObj, layer3Json, handoffMd, savedTo: HANDOFF_FILE };
 }, 'POST');
 
 await app.run();

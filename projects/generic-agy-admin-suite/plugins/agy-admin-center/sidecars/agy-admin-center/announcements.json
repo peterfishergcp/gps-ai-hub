@@ -1,17 +1,18 @@
 {
   "suite": "generic-agy-admin-suite",
-  "version": "1.1.1",
-  "updatedAt": "2026-12-05T20:10:00Z",
+  "version": "1.2.0",
+  "releaseTag": "agy-admin-v1.2.0",
+  "updatedAt": "2026-12-06T18:50:00Z",
   "announcements": [
     {
-      "id": "ann-v1-1-0",
-      "date": "2026-12-05",
+      "id": "ann-v1-2-0",
+      "date": "2026-12-06",
       "kind": "Release",
       "badge": "NEW",
-      "title": "AGY Admin Center v1.1.1 - Admin Info Center, 1-Click Run & Topbar Project Switcher",
-      "body": "Now matches the Antigravity My Hub color schema (light + dark), adds 1-click Run buttons on every playbook and task, detects saved gcloud projects automatically, and adds an interactive Admin Info Center home tab.",
-      "actionLabel": "Check Updates ->",
-      "actionPrompt": "/agy-admin-update Check for updates to AGY Admin Center via --dry-run first."
+      "title": "AGY Admin Center v1.2.0 - 6-Tab Analytics, GE Console Metrics & Hardened Tag Sync",
+      "body": "Embeds 5 project-scoped Dashboard sub-tabs (Adoption, Developer Tools & Metrics, Usage & Spend, Managed Users, Data Stores), dedicated Security & Tokenomics tabs, dismissible What's New banner, and pinned release-tag updates.",
+      "targetTab": "dashboards",
+      "playbookId": ""
     },
     {
       "id": "ann-model-lifecycle",
@@ -19,9 +20,9 @@
       "kind": "Advisory",
       "badge": "ACTION",
       "title": "Pre-Disable Check Required Before Turning Off Gemini Models",
-      "body": "Disabling a model in Gemini Enterprise Feature Management does not auto-migrate pinned agents. Always run the read-only Cloud Trace _AllSpans SQL report and give owners a 14-30 day window before toggling a model off.",
-      "actionLabel": "Run _AllSpans Check ->",
-      "actionPrompt": "/admin-model-lifecycle Run the read-only Cloud Trace _AllSpans SQL check to inventory active agents pinned to a Gemini model before disabling it."
+      "body": "Disabling a model in Gemini Enterprise Feature Management does not auto-migrate pinned agents. Run the read-only Cloud Trace _AllSpans SQL report and give owners a 14-30 day window before toggling a model off.",
+      "targetTab": "",
+      "playbookId": "admin-model-lifecycle"
     },
     {
       "id": "ann-wif-701",
@@ -29,9 +30,9 @@
       "kind": "Security",
       "badge": "GUARDRAIL",
       "title": "IAP + Microsoft Entra ID WIF: Dedicate a 1-Provider Workforce Pool",
-      "body": "Attaching a multi-provider Workforce Identity Pool to Identity-Aware Proxy (IAP) triggers HTTP 400 Error 701. Always dedicate a 1-provider pool using Authorization Code (CODE) flow via Secret Manager and lowercase google.subject mapping.",
-      "actionLabel": "Verify WIF Pools ->",
-      "actionPrompt": "/admin-wif-entra-setup List existing Workforce Identity Pools in my org read-only and verify provider counts to prevent IAP Error 701."
+      "body": "Attaching a multi-provider Workforce Identity Pool to Identity-Aware Proxy (IAP) triggers HTTP 400 Error 701. Dedicate a 1-provider pool using Authorization Code (CODE) flow via Secret Manager and lowercase google.subject mapping.",
+      "targetTab": "",
+      "playbookId": "admin-wif-entra-setup"
     },
     {
       "id": "ann-sync-cadence",
@@ -40,8 +41,8 @@
       "badge": "INFO",
       "title": "Public Sector Agency Suite Separation & Sync Cadence",
       "body": "End-user Generic Antigravity Suite updates via /agy-update; run /agy-admin-update separately for IT Admin playbooks.",
-      "actionLabel": "Review Bootstrap ->",
-      "actionPrompt": "/admin-project-bootstrap Inspect my active GCP project read-only and print the dry-run provisioning plan."
+      "targetTab": "permissions",
+      "playbookId": ""
     }
   ]
 }

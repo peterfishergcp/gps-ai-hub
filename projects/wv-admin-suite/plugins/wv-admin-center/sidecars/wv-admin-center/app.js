@@ -1,891 +1,1458 @@
-// WV Admin Center Frontend v1.1.1 (Strict Safe DOM Construction, Info Center, Project Switcher & 1-Click Run)
-'use strict';
+// WV Admin Center Frontend v1.2.0 (Strict Safe DOM Construction, 6-Tab Project-Scoped Governance & Embedded GE Analytics)
+(function () {
+  'use strict';
 
-let STATE = null;
-let ACTIVE_TAB = 'home';
-let ACTIVE_CAT = 'All';
-let SEARCH_QUERY = '';
-let PROJECT_DRAWER_OPEN = false;
-let EDIT_CARD_ID = null;
-let DOC_CARD_ID = null;
-let DOC_CACHE = {};
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  let STATE = null;
+  let ACTIVE_TAB = 'admin';
+  let ACTIVE_DASH_SUBTAB = 'adoption';
+  let ACTIVE_CAT = 'All';
+  let ACTIVE_ROLE_TIER = 'strict';
+  let SEARCH_QUERY = '';
+  let USER_FILTER = '';
+  let USER_STATE_FILTER = 'all';
+  let TIME_RANGE = '7d';
+  let PROJECT_DRAWER_OPEN = false;
+  let EDIT_CARD_ID = null;
+  let VIEW_DOC_ID = null;
+  let VIEW_DOC_CONTENT = '';
+  let CONFIRM_PLAYBOOK_ID = null;
+  let LAYER3_OPEN = false;
+  let IMPORT_OPEN = false;
 
-const REGIONS = ['us-east4', 'us-central1', 'us-east1', 'us-west1', 'us-south1'];
+  // Interactive Tokenomics estimator state (initialized from active project snapshot)
+  let SIM = { seats: 1558, activePct: 28, pupm: 30, cloudFloor: 3500, softCap: 35 };
 
-function el(tag, attrs, children) {
-  const node = document.createElement(tag);
-  if (attrs) {
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === 'className') node.className = v;
-      else if (k === 'text') node.textContent = v;
-      else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
-      else node.setAttribute(k, String(v));
-    }
-  }
-  if (children) {
-    for (const c of children) {
-      if (typeof c === 'string') node.appendChild(document.createTextNode(c));
-      else if (c) node.appendChild(c);
-    }
-  }
-  return node;
-}
-
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  if (!t) return;
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2400);
-}
-
-async function copyText(txt, label) {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(txt);
-      showToast('Copied: ' + label);
-      return true;
-    }
-  } catch {}
-  showToast('Clipboard unavailable - copy prompt manually');
-  return false;
-}
-
-function hasActiveProject() {
-  const pid = STATE && STATE.config && STATE.config.projectId;
-  return Boolean(pid && !String(pid).startsWith('<'));
-}
-
-function interpolatePrompt(rawPrompt) {
-  const cfg = (STATE && STATE.config) || {};
-  let out = String(rawPrompt || '');
-  if (hasActiveProject()) {
-    out = out.replace(/<YOUR_PROJECT_ID>/g, cfg.projectId);
-  }
-  if (cfg.region && !String(cfg.region).startsWith('<')) {
-    out = out.replace(/<YOUR_REGION>/g, cfg.region);
-  }
-  return out;
-}
-
-async function dispatchPrompt(promptText, title) {
-  const finalPrompt = interpolatePrompt(promptText);
-  try {
-    if (window.sidecar && window.sidecar.agent) {
-      if (window.sidecar.conversationId) {
-        await window.sidecar.agent.sendMessage(finalPrompt);
-        showToast('Sent to active conversation: ' + (title || 'Playbook'));
-      } else {
-        const created = await window.sidecar.agent.startConversation(finalPrompt, title || 'WV Admin Center');
-        if (created && created.conversationId && window.sidecar.ui && window.sidecar.ui.toggleConversation) {
-          window.sidecar.ui.toggleConversation(created.conversationId);
-        }
-        showToast('Launched 1-click run: ' + (title || 'Playbook'));
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'className') node.className = v;
+        else if (k === 'text') node.textContent = String(v);
+        else if (k === 'style' && typeof v === 'string') node.setAttribute('style', v);
+        else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+        else if (k === 'value') node.value = String(v);
+        else if (k === 'checked') node.checked = Boolean(v);
+        else node.setAttribute(k, String(v));
       }
-      return;
     }
-    await copyText(finalPrompt, (title || 'Prompt') + ' (copied - paste into chat)');
-  } catch (err) {
-    showToast('Error launching prompt: ' + (err && err.message ? err.message : String(err)));
-  }
-}
-
-async function setActiveProject(projectId, region) {
-  const pid = String(projectId || '').trim();
-  if (!pid) {
-    showToast('Enter a GCP Project ID first');
-    return;
-  }
-  try {
-    const res = await fetch('/api/project/set', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId: pid, region: region || (STATE.config && STATE.config.region) || 'us-east4' })
-    });
-    const out = await res.json();
-    if (!out.ok) {
-      showToast(out.error || 'Invalid Project ID');
-      return;
+    if (Array.isArray(children)) {
+      for (const c of children) {
+        if (c === undefined || c === null || c === false) continue;
+        if (typeof c === 'string' || typeof c === 'number') node.appendChild(document.createTextNode(String(c)));
+        else node.appendChild(c);
+      }
     }
-    STATE.config = out.config;
-    PROJECT_DRAWER_OPEN = false;
-    showToast('Active project set to ' + out.config.projectId);
-    render();
-  } catch {
-    STATE.config = {
-      ...(STATE.config || {}),
-      projectId: pid,
-      region: region || 'us-east4',
-      runtimeSa: 'wvapp-runtime@' + pid + '.iam.gserviceaccount.com'
-    };
-    PROJECT_DRAWER_OPEN = false;
-    showToast('Active project set to ' + pid);
-    render();
-  }
-}
-
-async function loadState() {
-  try {
-    const res = await fetch('/api/state');
-    STATE = await res.json();
-  } catch {
-    STATE = { ok: false, config: {}, gcloud: { configs: [] }, tasks: [], announcements: { announcements: [] }, playbooks: [], roles: [], auditTail: [] };
-  }
-  render();
-}
-
-function makeWaveSvg() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 1200 24');
-  svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('width', '100%');
-  svg.setAttribute('height', '16');
-  const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', 'M0,16 Q150,0 300,12 T600,12 T900,12 T1200,12 L1200,24 L0,24 Z');
-  path.setAttribute('fill', 'currentColor');
-  svg.appendChild(path);
-  return el('div', { className: 'ai-wave-sep', 'aria-hidden': 'true' }, [svg]);
-}
-
-function renderProjectHeader() {
-  const pill = document.getElementById('btn-project-pill');
-  const label = document.getElementById('project-pill-label');
-  const drawer = document.getElementById('project-drawer');
-  if (!pill || !label || !drawer || !STATE) return;
-
-  const cfg = STATE.config || {};
-  if (hasActiveProject()) {
-    pill.classList.remove('unset');
-    label.textContent = cfg.projectId + ' (' + (cfg.region || 'us-east4') + ')';
-  } else {
-    pill.classList.add('unset');
-    label.textContent = 'Set Project ID';
+    return node;
   }
 
-  drawer.classList.toggle('hidden', !PROJECT_DRAWER_OPEN);
-  if (!PROJECT_DRAWER_OPEN) return;
-
-  drawer.replaceChildren();
-  const inp = el('input', {
-    type: 'text',
-    placeholder: 'e.g. wv-admin-prod-01',
-    value: hasActiveProject() ? cfg.projectId : ''
-  });
-  const regSel = el('select', null, REGIONS.map((r) => {
-    const opt = el('option', { value: r, text: r });
-    if ((cfg.region || 'us-east4') === r) opt.selected = true;
-    return opt;
-  }));
-  const btnSave = el('button', {
-    type: 'button',
-    className: 'ai-sky-pill',
-    text: 'Set Active Project',
-    onClick: () => setActiveProject(inp.value, regSel.value)
-  });
-  inp.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') setActiveProject(inp.value, regSel.value);
-  });
-  const btnClose = el('button', {
-    type: 'button',
-    className: 'link-btn',
-    text: 'Close',
-    onClick: () => { PROJECT_DRAWER_OPEN = false; renderProjectHeader(); }
-  });
-
-  drawer.appendChild(el('div', { className: 'card-header', style: 'margin-bottom:0;' }, [
-    el('strong', { text: 'Active GCP Project Switcher (Auto-Injected Into All 1-Click Playbooks & Handoff)' }),
-    btnClose
-  ]));
-  drawer.appendChild(el('div', { className: 'project-drawer-row' }, [inp, regSel, btnSave]));
-
-  // 1-click chips from local gcloud configs + recent projects
-  const gcloudConfigs = (STATE.gcloud && STATE.gcloud.configs) || [];
-  const recents = (cfg.recentProjects || []).filter((p) => !gcloudConfigs.some((g) => g.project === p));
-  if (gcloudConfigs.length || recents.length) {
-    const chipWrap = el('div', { className: 'skills-chip-row', style: 'margin-bottom:0;' });
-    gcloudConfigs.forEach((g) => {
-      chipWrap.appendChild(el('button', {
-        type: 'button',
-        className: 'skill-chip' + (cfg.projectId === g.project ? ' active' : ''),
-        text: 'gcloud (' + g.name + '): ' + g.project,
-        onClick: () => setActiveProject(g.project, g.region)
-      }));
-    });
-    recents.forEach((pid) => {
-      chipWrap.appendChild(el('button', {
-        type: 'button',
-        className: 'skill-chip' + (cfg.projectId === pid ? ' active' : ''),
-        text: 'Recent: ' + pid,
-        onClick: () => setActiveProject(pid, cfg.region)
-      }));
-    });
-    drawer.appendChild(chipWrap);
-  }
-}
-
-function renderHome(root) {
-  const cfg = STATE.config || {};
-  const tasks = STATE.tasks || [];
-  const openTasks = tasks.filter((t) => !t.done);
-  const doneCount = tasks.length - openTasks.length;
-  const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
-  const anns = (STATE.announcements && STATE.announcements.announcements) || [];
-
-  const hero = el('h1', { className: 'skills-hero-title' }, [
-    hasActiveProject() ? 'Admin Info Center for ' : 'Welcome to ',
-    el('span', { className: 'ai-blue-count', text: hasActiveProject() ? cfg.projectId : 'WV Admin Center' }),
-    ' - ',
-    el('span', { className: 'ai-blue-count', text: openTasks.length + (openTasks.length === 1 ? ' action' : ' actions') }),
-    ' open.'
-  ]);
-  root.appendChild(hero);
-
-  // Ask Admin Assistant bar (1-click launch)
-  const askInp = el('input', {
-    type: 'text',
-    placeholder: hasActiveProject()
-      ? 'Ask anything about ' + cfg.projectId + ' (IAM, WIF, Cloud Run, model retirement, SharePoint)...'
-      : 'Ask an admin question or paste a task to run with dry-run guardrails...'
-  });
-  const runAsk = () => {
-    const q = askInp.value.trim();
-    if (!q) return showToast('Type an admin question or command first');
-    const prefix = hasActiveProject() ? '[Target GCP Project: ' + cfg.projectId + ' | Region: ' + (cfg.region || 'us-east4') + '] ' : '';
-    dispatchPrompt(prefix + q, 'WV Admin Center Ask');
-    askInp.value = '';
-  };
-  askInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') runAsk(); });
-  root.appendChild(el('div', { className: 'ai-search-bar' }, [
-    el('span', { className: 'muted', text: '\u2315' }),
-    askInp,
-    el('button', { type: 'button', className: 'ai-sky-pill', text: 'Ask \u2192', onClick: runAsk })
-  ]));
-
-  // Quick-set banner if Project ID is not yet set
-  if (!hasActiveProject()) {
-    root.appendChild(el('div', { className: 'card-white', style: 'border-color:rgba(245,158,11,0.5);background:var(--tv-amber-bg);' }, [
-      el('div', { className: 'card-header', style: 'margin-bottom:4px;' }, [
-        el('strong', { text: 'Step 1: Set Your Active GCP Project ID' }),
-        el('button', {
-          type: 'button',
-          className: 'ai-sky-pill',
-          text: 'Set Project ID Now',
-          onClick: () => { PROJECT_DRAWER_OPEN = true; renderProjectHeader(); }
-        })
-      ]),
-      el('div', { className: 'muted', text: 'Set it once in the topbar switcher (or click a detected gcloud config) and every 1-click playbook, audit query, and Antigravity Templates handoff auto-fills automatically.' })
-    ]));
+  function svgEl(tag, attrs, children) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+      }
+    }
+    if (Array.isArray(children)) {
+      for (const c of children) {
+        if (c) node.appendChild(c);
+      }
+    }
+    return node;
   }
 
-  // How Things Are Going (4 Status KPIs)
-  const kpiGrid = el('div', { className: 'kpi-grid' }, [
-    el('div', { className: 'kpi-card', style: 'cursor:pointer;', onClick: () => { PROJECT_DRAWER_OPEN = !PROJECT_DRAWER_OPEN; renderProjectHeader(); } }, [
-      el('div', { className: 'kpi-label', text: 'Active Project (Click to Switch)' }),
-      el('div', { className: 'kpi-val', text: hasActiveProject() ? cfg.projectId : 'Not Set' }),
-      el('div', { className: 'kpi-note', text: 'Region: ' + (cfg.region || 'us-east4') + (cfg.autoDetected ? ' · Auto-detected from gcloud' : '') })
-    ]),
-    el('div', { className: 'kpi-card' }, [
-      el('div', { className: 'kpi-label', text: 'Admin Readiness Checklist' }),
-      el('div', { className: 'kpi-val', text: doneCount + ' / ' + tasks.length + ' Done (' + pct + '%)' }),
-      el('div', { className: 'progress-bar' }, [el('div', { className: 'progress-fill', style: 'width:' + pct + '%;' })])
-    ]),
-    el('div', { className: 'kpi-card' }, [
-      el('div', { className: 'kpi-label', text: 'Security Posture Baseline' }),
-      el('div', { className: 'kpi-val', text: 'IAP + 0 Owner' }),
-      el('div', { className: 'kpi-note', text: '15 least-privilege roles · Dry-run first' })
-    ]),
-    el('div', { className: 'kpi-card' }, [
-      el('div', { className: 'kpi-label', text: 'Admin Suite & Advisories' }),
-      el('div', { className: 'kpi-val', text: 'v' + ((STATE.suite && STATE.suite.version) || '1.1.1') }),
-      el('div', { className: 'kpi-note', text: (STATE.playbooks || []).length + ' playbooks · ' + anns.length + ' announcements' })
-    ])
-  ]);
-  root.appendChild(kpiGrid);
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
 
-  // What Needs to Get Done (Action Queue Stack)
-  const addInp = el('input', {
-    type: 'text',
-    placeholder: '+ Add an admin task or reminder...',
-    style: 'padding:5px 11px;border-radius:999px;border:1px solid var(--tv-border);background:var(--tv-card);color:var(--tv-fg);font-size:12px;width:230px;'
-  });
-  const addTaskFn = async () => {
-    const title = addInp.value.trim();
-    if (!title) return;
+  function fmtNum(n) {
+    return Number(n || 0).toLocaleString('en-US');
+  }
+
+  function fmtUsd(n) {
+    return '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  }
+
+  function pct(part, total) {
+    return total > 0 ? Math.max(0, Math.min(100, (part / total) * 100)) : 0;
+  }
+
+  function hasActiveProject() {
+    const pid = STATE && STATE.config && STATE.config.projectId;
+    return Boolean(pid && !String(pid).startsWith('<'));
+  }
+
+  function applyProjectContext(promptText) {
+    let out = String(promptText || '');
+    const cfg = (STATE && STATE.config) || {};
+    if (hasActiveProject()) {
+      out = out.replace(/<YOUR_PROJECT_ID>/g, cfg.projectId);
+      out = out.replace(/<YOUR_REGION>/g, cfg.region || 'us-east4');
+    }
+    return out;
+  }
+
+  async function runInAgent(rawPrompt) {
+    const finalPrompt = applyProjectContext(rawPrompt);
     try {
-      const res = await fetch('/api/tasks/add', {
+      if (window.sidecar && window.sidecar.agent) {
+        if (typeof window.sidecar.agent.sendMessage === 'function') {
+          await window.sidecar.agent.sendMessage(finalPrompt);
+        } else if (typeof window.sidecar.agent.startConversation === 'function') {
+          await window.sidecar.agent.startConversation(finalPrompt);
+        }
+        if (window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+          window.sidecar.ui.toggleConversation();
+        }
+        showToast('Sent to Antigravity chat');
+        return;
+      }
+    } catch {}
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(finalPrompt);
+        showToast('Copied prompt to clipboard');
+        return;
+      }
+    } catch {}
+    showToast('Ready: paste prompt into Antigravity chat');
+  }
+
+  function buildLineChart(series, opts) {
+    const vals = Array.isArray(series) && series.length ? series.map(Number) : [0, 0];
+    const w = 320;
+    const h = 104;
+    const padL = 8;
+    const padR = 32;
+    const padT = 10;
+    const padB = 18;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const maxVal = Math.max(opts && opts.max ? opts.max : 1, ...vals);
+    const minVal = opts && typeof opts.min === 'number' ? opts.min : 0;
+    const span = Math.max(0.0001, maxVal - minVal);
+    const strokeColor = (opts && opts.color) || '#1a73e8';
+
+    const gridLines = [];
+    for (let i = 0; i <= 2; i++) {
+      const y = padT + (plotH * i) / 2;
+      const tickVal = maxVal - (span * i) / 2;
+      gridLines.push(svgEl('line', { x1: padL, y1: y, x2: padL + plotW, y2: y, stroke: 'var(--border)', 'stroke-width': '1' }));
+      const lbl = svgEl('text', { x: padL + plotW + 4, y: y + 3, fill: 'var(--text-muted)', 'font-size': '9' });
+      lbl.textContent = (opts && opts.suffix) ? Math.round(tickVal) + opts.suffix : (tickVal >= 10 ? Math.round(tickVal) : tickVal.toFixed(1));
+      gridLines.push(lbl);
+    }
+
+    const pts = vals.map((v, idx) => {
+      const x = padL + (vals.length > 1 ? (plotW * idx) / (vals.length - 1) : plotW / 2);
+      const y = padT + plotH - ((v - minVal) / span) * plotH;
+      return [x, y];
+    });
+    const polyPts = pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const areaPts = `${padL},${padT + plotH} ${polyPts} ${pts[pts.length - 1][0].toFixed(1)},${padT + plotH}`;
+
+    const children = [
+      ...gridLines,
+      svgEl('polygon', { points: areaPts, fill: strokeColor, 'fill-opacity': '0.09' }),
+      svgEl('polyline', { points: polyPts, fill: 'none', stroke: strokeColor, 'stroke-width': '2', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+      svgEl('circle', { cx: pts[pts.length - 1][0].toFixed(1), cy: pts[pts.length - 1][1].toFixed(1), r: '3.2', fill: strokeColor })
+    ];
+
+    const svg = svgEl('svg', { class: 'chart-svg', viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': (opts && opts.label) || 'Trend chart' }, children);
+    return el('div', { className: 'chart-box' }, [
+      svg,
+      el('div', { className: 'chart-legend' }, [
+        el('span', { text: (opts && opts.legend) || '' }),
+        el('span', { text: 'Latest: ' + vals[vals.length - 1] + ((opts && opts.suffix) || '') })
+      ])
+    ]);
+  }
+
+  async function setActiveProject(projectId, region) {
+    const pid = String(projectId || '').trim();
+    if (!pid) { showToast('Enter a valid GCP Project ID'); return; }
+    try {
+      const res = await fetch('/api/project/set', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, prio: 'P1' })
+        body: JSON.stringify({ projectId: pid, region: region || 'us-east4' })
       });
       const out = await res.json();
-      if (out.ok) STATE.tasks = out.tasks;
-    } catch {
-      STATE.tasks.unshift({ id: 't-' + Date.now(), prio: 'P1', title, desc: 'Custom admin task.', done: false });
-    }
-    addInp.value = '';
-    showToast('Added admin task');
-    render();
-  };
-  addInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTaskFn(); });
-
-  root.appendChild(el('div', { className: 'ai-section-head' }, [
-    el('h2', { className: 'ai-section-label', text: 'What Needs to Get Done (' + openTasks.length + ' open)' }),
-    el('div', { className: 'topbar-actions' }, [
-      addInp,
-      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', text: '+ Add', onClick: addTaskFn })
-    ])
-  ]));
-
-  const stack = el('div', { className: 'ai-todos-stack' }, tasks.map((t) => {
-    const checkBtn = el('button', {
-      type: 'button',
-      className: 'ai-circle-btn' + (t.done ? ' done' : ''),
-      text: t.done ? '\u2713' : '',
-      title: t.done ? 'Mark open' : 'Mark complete',
-      onClick: async () => {
-        try {
-          const res = await fetch('/api/tasks/toggle', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: t.id })
-          });
-          const out = await res.json();
-          if (out.ok) STATE.tasks = out.tasks;
-        } catch {
-          t.done = !t.done;
-        }
-        render();
+      if (!out.ok) { showToast(out.error || 'Invalid Project ID'); return; }
+      STATE.config = out.config;
+      if (out.snapshot) {
+        STATE.snapshot = out.snapshot;
+        syncSimFromSnapshot();
       }
-    });
-    const rightBtns = [
-      el('span', { className: t.prio === 'P0' ? 'badge badge-amber' : 'badge badge-blue', text: t.prio || 'P1' })
-    ];
-    if (t.prompt) {
-      rightBtns.push(el('button', {
-        type: 'button',
-        className: 'ai-sky-pill',
-        text: (t.actionLabel || 'Run \u2192').replace('->', '\u2192'),
-        onClick: () => dispatchPrompt(t.prompt, t.title)
-      }));
-    } else if (t.tabTarget) {
-      rightBtns.push(el('button', {
-        type: 'button',
-        className: 'btn btn-secondary btn-sm',
-        text: t.actionLabel || 'Open',
-        onClick: () => { ACTIVE_TAB = t.tabTarget; render(); }
-      }));
-    }
-    return el('div', { className: 'ai-todo-row' }, [
-      checkBtn,
-      el('div', { className: 'ai-todo-main' }, [
-        el('div', { className: 'ai-todo-title' + (t.done ? ' done' : ''), text: t.title }),
-        el('div', { className: 'ai-todo-desc', text: t.desc || '' })
-      ]),
-      el('div', { className: 'ai-todo-actions' }, rightBtns)
-    ]);
-  }));
-  root.appendChild(stack);
-
-  // Announcements & Governance Advisories below wave separator
-  root.appendChild(makeWaveSvg());
-  const btnSyncAnn = el('button', {
-    type: 'button',
-    className: 'btn btn-secondary btn-sm',
-    text: 'Check Announcements',
-    onClick: async () => {
-      try {
-        const res = await fetch('/api/announcements/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-        const out = await res.json();
-        if (out.announcements) STATE.announcements = out.announcements;
-        showToast(out.synced ? 'Announcements synced from GitHub' : 'Using latest cached announcements');
-        render();
-      } catch {
-        showToast('Showing bundled announcements');
-      }
-    }
-  });
-
-  const annGrid = el('div', { className: 'ann-grid' }, anns.map((a) => {
-    const badgeCls = a.badge === 'ACTION' || a.badge === 'GUARDRAIL' ? 'badge badge-amber' : a.badge === 'NEW' ? 'badge badge-green' : 'badge badge-blue';
-    return el('div', { className: 'ann-card' }, [
-      el('div', null, [
-        el('div', { className: 'seed-card-top', style: 'margin-bottom:6px;' }, [
-          el('span', { className: badgeCls, text: (a.badge || a.kind || 'INFO') }),
-          el('span', { className: 'muted', text: a.date || '' })
-        ]),
-        el('div', { className: 'seed-card-title', text: a.title }),
-        el('p', { className: 'seed-card-sub', text: a.body })
-      ]),
-      a.actionPrompt ? el('div', { style: 'margin-top:4px;' }, [
-        el('button', {
-          type: 'button',
-          className: 'ai-sky-pill',
-          text: (a.actionLabel || 'Run \u2192').replace('->', '\u2192'),
-          onClick: () => dispatchPrompt(a.actionPrompt, a.title)
-        })
-      ]) : null
-    ]);
-  }));
-
-  const auditCard = el('div', { className: 'card-white', style: 'margin-bottom:0;' }, [
-    el('div', { className: 'card-header' }, [
-      el('h3', { className: 'card-title', text: 'Recent Change-Control Ledger (admin_audit_log.md)' }),
-      el('span', { className: 'badge badge-green', text: 'Zero-Telemetry Local Log' })
-    ]),
-    el('div', { className: 'code-box', text: (STATE.auditTail || []).join('\n') })
-  ]);
-
-  root.appendChild(el('div', { className: 'ai-topics-section' }, [
-    el('div', { className: 'card-header', style: 'margin-bottom:0;' }, [
-      el('h3', { className: 'card-title', text: 'Admin Announcements & Advisories' }),
-      btnSyncAnn
-    ]),
-    annGrid,
-    auditCard
-  ]));
-}
-
-function riskBadgeClass(risk) {
-  if (String(risk).includes('Confirm')) return 'badge badge-amber';
-  if (String(risk).includes('Sync')) return 'badge badge-blue';
-  return 'badge badge-green';
-}
-
-function buildEditDrawer(pb) {
-  const ta = el('textarea', { className: 'seed-edit-textarea' });
-  ta.value = pb.prompt;
-  const btnSaveRun = el('button', {
-    type: 'button',
-    className: 'ai-sky-pill',
-    text: 'Save & Run \u2192',
-    onClick: async () => {
-      const txt = ta.value.trim();
-      if (!txt) return showToast('Prompt cannot be empty');
-      try {
-        await fetch('/api/prompts/save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: pb.id, prompt: txt })
-        });
-        pb.prompt = txt;
-        pb.customized = true;
-        EDIT_CARD_ID = null;
-        render();
-        await dispatchPrompt(txt, '/' + pb.id);
-      } catch {
-        await dispatchPrompt(txt, '/' + pb.id);
-      }
-    }
-  });
-  const btnSave = el('button', {
-    type: 'button',
-    className: 'btn btn-secondary btn-sm',
-    text: 'Save',
-    onClick: async () => {
-      const txt = ta.value.trim();
-      if (!txt) return showToast('Prompt cannot be empty');
-      try {
-        await fetch('/api/prompts/save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: pb.id, prompt: txt })
-        });
-        pb.prompt = txt;
-        pb.customized = true;
-        EDIT_CARD_ID = null;
-        showToast('Saved custom prompt for /' + pb.id);
-        render();
-      } catch {
-        showToast('Could not save prompt');
-      }
-    }
-  });
-  const btnReset = el('button', {
-    type: 'button',
-    className: 'link-btn',
-    text: 'Reset Default',
-    onClick: async () => {
-      try {
-        await fetch('/api/prompts/save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: pb.id, reset: true })
-        });
-      } catch {}
-      pb.prompt = pb.defaultPrompt || pb.prompt;
-      pb.customized = false;
-      EDIT_CARD_ID = null;
-      showToast('Restored default prompt');
+      PROJECT_DRAWER_OPEN = false;
+      renderProjectHeader();
       render();
+      showToast('Active project switched to ' + pid);
+    } catch {
+      showToast('Could not update project');
     }
-  });
-  const btnCancel = el('button', {
-    type: 'button',
-    className: 'link-btn',
-    text: 'Close',
-    onClick: () => { EDIT_CARD_ID = null; render(); }
-  });
-  return el('div', { className: 'fork-drawer' }, [
-    el('div', { className: 'prompt-box-label', text: 'Customize prompt (saved locally across updates):' }),
-    ta,
-    el('div', { className: 'seed-card-actions' }, [
-      el('div', { className: 'topbar-actions' }, [btnReset, btnCancel]),
-      el('div', { className: 'topbar-actions' }, [btnSave, btnSaveRun])
-    ])
-  ]);
-}
+  }
 
-function buildDocDrawer(pb) {
-  const content = DOC_CACHE[pb.id] || 'Loading SKILL.md...';
-  return el('div', { className: 'fork-drawer' }, [
-    el('div', { className: 'prompt-box-head' }, [
-      el('span', { className: 'prompt-box-label', text: 'skills/' + pb.id + '/SKILL.md (Read-Only)' }),
-      el('button', {
-        type: 'button',
-        className: 'link-btn',
-        text: 'Close',
-        onClick: () => { DOC_CARD_ID = null; render(); }
-      })
-    ]),
-    el('div', { className: 'code-box', text: content })
-  ]);
-}
+  function syncSimFromSnapshot() {
+    const snap = STATE && STATE.snapshot;
+    if (!snap) return;
+    const f = snap.funnel || {};
+    const tk = snap.tokenomics || {};
+    SIM = {
+      seats: Number(tk.seats || f.active || 1558),
+      activePct: Math.round(pct(f.active || 1558, f.provisioned || 5660)) || 28,
+      pupm: Number(tk.listPupmUsd || 30),
+      cloudFloor: Number(tk.monthlyCloudFloorUsd || 3500),
+      softCap: Number(tk.perUserSoftCapUsd || 35)
+    };
+  }
 
-function renderPlaybooks(root) {
-  const pbs = STATE.playbooks || [];
-  const customCount = pbs.filter((p) => p.customized).length;
+  async function loadState() {
+    try {
+      const res = await fetch('/api/state');
+      STATE = await res.json();
+      syncSimFromSnapshot();
+    } catch {
+      STATE = { ok: false, config: {}, prefs: {}, gcloud: { configs: [] }, tasks: [], announcements: { announcements: [] }, playbooks: [], roleTiers: [], auditTail: [] };
+    }
+    renderProjectHeader();
+    render();
+  }
 
-  const hero = el('h1', { className: 'skills-hero-title' }, [
-    'Explore ',
-    el('span', { className: 'ai-blue-count', text: pbs.length + ' admin playbooks' }),
-    ' ready to run',
-    customCount > 0 ? ' (' + customCount + ' customized).' : '.'
-  ]);
-  root.appendChild(hero);
-
-  const searchInp = el('input', {
-    type: 'text',
-    placeholder: 'Search admin playbooks by name, /command, or prompt...',
-    value: SEARCH_QUERY
-  });
-  searchInp.addEventListener('input', (e) => {
-    SEARCH_QUERY = e.target.value || '';
-    renderPlaybookResults();
-  });
-  root.appendChild(el('div', { className: 'ai-search-bar' }, [
-    el('span', { className: 'muted', text: '\u2315' }),
-    searchInp
-  ]));
-
-  const catCounts = new Map();
-  pbs.forEach((p) => catCounts.set(p.category, (catCounts.get(p.category) || 0) + 1));
-  const cats = ['All', ...Array.from(catCounts.keys())];
-  const chipRow = el('div', { className: 'skills-chip-row' }, cats.map((c) => {
-    const count = c === 'All' ? pbs.length : (catCounts.get(c) || 0);
-    return el('button', {
-      type: 'button',
-      className: 'skill-chip' + (ACTIVE_CAT === c ? ' active' : ''),
-      text: c + ' (' + count + ')',
-      onClick: () => { ACTIVE_CAT = c; render(); }
-    });
-  }));
-  root.appendChild(chipRow);
-
-  root.appendChild(makeWaveSvg());
-  const resultsWrap = el('div', { className: 'ai-topics-section', id: 'playbook-results' });
-  root.appendChild(resultsWrap);
-
-  function renderPlaybookResults() {
-    resultsWrap.replaceChildren();
-    const q = SEARCH_QUERY.trim().toLowerCase();
-    const filtered = pbs.filter((p) => {
-      if (ACTIVE_CAT !== 'All' && p.category !== ACTIVE_CAT) return false;
-      if (!q) return true;
-      return (
-        p.id.toLowerCase().includes(q) ||
-        (p.title || '').toLowerCase().includes(q) ||
-        (p.summary || '').toLowerCase().includes(q) ||
-        (p.prompt || '').toLowerCase().includes(q) ||
-        (p.category || '').toLowerCase().includes(q)
-      );
-    });
-
-    if (!filtered.length) {
-      resultsWrap.appendChild(el('div', { className: 'card-white', text: 'No admin playbooks match "' + SEARCH_QUERY + '".' }));
+  function renderProjectHeader() {
+    const pill = document.getElementById('project-pill-label');
+    const dot = document.getElementById('project-dot');
+    const drawer = document.getElementById('project-drawer');
+    if (!pill || !dot || !drawer) return;
+    const cfg = (STATE && STATE.config) || {};
+    if (hasActiveProject()) {
+      pill.textContent = cfg.projectId + ' (' + (cfg.region || 'us-east4') + ')';
+      dot.classList.add('active');
+    } else {
+      pill.textContent = 'Set Project ID';
+      dot.classList.remove('active');
+    }
+    drawer.textContent = '';
+    if (!PROJECT_DRAWER_OPEN) {
+      drawer.classList.add('hidden');
       return;
     }
+    drawer.classList.remove('hidden');
 
-    const groups = new Map();
-    filtered.forEach((p) => {
-      if (!groups.has(p.category)) groups.set(p.category, []);
-      groups.get(p.category).push(p);
-    });
+    const inp = el('input', { className: 'input', style: 'max-width:260px;', placeholder: 'my-agency-project-id', value: hasActiveProject() ? cfg.projectId : '' });
+    const regSel = el('select', { className: 'select', style: 'max-width:150px;' }, ['us-east4', 'us-central1', 'us-west1', 'us-east1', 'us-south1'].map((r) => {
+      const o = el('option', { value: r, text: r });
+      if ((cfg.region || 'us-east4') === r) o.selected = true;
+      return o;
+    }));
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') setActiveProject(inp.value, regSel.value); });
 
-    for (const [catName, list] of groups.entries()) {
-      const grid = el('div', { className: 'skills-seed-grid' }, list.map((pb) => {
-        const topRow = el('div', { className: 'seed-card-top' }, [
-          el('div', null, [
-            el('div', { className: 'seed-card-title', text: pb.title || pb.id })
-          ]),
-          el('div', { className: 'topbar-actions' }, [
-            el('span', { className: 'prompt-cmd', text: '/' + pb.id }),
-            el('span', { className: riskBadgeClass(pb.risk), text: pb.risk })
-          ])
-        ]);
+    drawer.appendChild(el('div', { className: 'project-drawer-row' }, [
+      el('strong', { style: 'font-size:12px;', text: 'Active GCP Project Scope:' }),
+      inp,
+      regSel,
+      el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Apply Project', onClick: () => setActiveProject(inp.value, regSel.value) }),
+      el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Close', onClick: () => { PROJECT_DRAWER_OPEN = false; renderProjectHeader(); } })
+    ]));
 
-        const bodyBlock = el('div', null, [
-          topRow,
-          el('p', { className: 'seed-card-sub', text: pb.summary })
-        ]);
-
-        const promptBox = el('div', { className: 'prompt-box' }, [
-          el('div', { className: 'prompt-box-head' }, [
-            el('span', { className: 'prompt-box-label', text: 'Prompt' }),
-            el('div', { className: 'topbar-actions' }, [
-              el('button', {
-                type: 'button',
-                className: 'btn btn-secondary btn-sm',
-                text: 'Copy',
-                onClick: () => copyText(interpolatePrompt(pb.prompt), '/' + pb.id)
-              }),
-              el('button', {
-                type: 'button',
-                className: 'ai-sky-pill',
-                text: 'Run \u2192',
-                onClick: () => dispatchPrompt(pb.prompt, '/' + pb.id)
-              })
-            ])
-          ]),
-          el('button', {
-            type: 'button',
-            className: 'seed-prompt-btn',
-            text: interpolatePrompt(pb.prompt),
-            title: 'Click to launch this playbook with 1 click',
-            onClick: () => dispatchPrompt(pb.prompt, '/' + pb.id)
-          })
-        ]);
-
-        const actionRow = el('div', { className: 'seed-card-actions' }, [
-          el('div', { className: 'topbar-actions' }, [
-            el('button', {
-              type: 'button',
-              className: 'link-btn',
-              text: EDIT_CARD_ID === pb.id ? 'Close Editor' : 'Edit Prompt',
-              onClick: () => {
-                DOC_CARD_ID = null;
-                EDIT_CARD_ID = EDIT_CARD_ID === pb.id ? null : pb.id;
-                renderPlaybookResults();
-              }
-            }),
-            el('span', { className: 'muted', text: pb.roles })
-          ]),
-          el('button', {
-            type: 'button',
-            className: 'link-btn',
-            text: DOC_CARD_ID === pb.id ? 'Hide SKILL.md' : 'SKILL.md',
-            onClick: async () => {
-              EDIT_CARD_ID = null;
-              if (DOC_CARD_ID === pb.id) {
-                DOC_CARD_ID = null;
-                renderPlaybookResults();
-                return;
-              }
-              DOC_CARD_ID = pb.id;
-              renderPlaybookResults();
-              if (!DOC_CACHE[pb.id]) {
-                try {
-                  const res = await fetch('/api/skill-doc?id=' + encodeURIComponent(pb.id));
-                  const out = await res.json();
-                  DOC_CACHE[pb.id] = out && out.content ? out.content : 'Unable to load SKILL.md';
-                } catch {
-                  DOC_CACHE[pb.id] = 'Preview mode: SKILL.md loads automatically inside Antigravity.';
-                }
-                renderPlaybookResults();
-              }
-            }
-          })
-        ]);
-
-        const drawer = EDIT_CARD_ID === pb.id ? buildEditDrawer(pb) : DOC_CARD_ID === pb.id ? buildDocDrawer(pb) : null;
-        return el('div', { className: 'seed-skill-card' + (pb.customized ? ' is-customized' : '') }, [
-          bodyBlock,
-          promptBox,
-          actionRow,
-          drawer
-        ]);
-      }));
-
-      resultsWrap.appendChild(el('div', null, [
-        el('div', { className: 'card-header' }, [
-          el('h3', { className: 'card-title', text: catName }),
-          el('span', { className: 'muted', text: list.length + (list.length === 1 ? ' skill' : ' skills') })
-        ]),
-        grid
+    const gcloudConfigs = (STATE && STATE.gcloud && STATE.gcloud.configs) || [];
+    const recents = (cfg.recentProjects || []).filter((p) => !gcloudConfigs.some((g) => g.project === p));
+    if (gcloudConfigs.length || recents.length) {
+      const chips = el('div', { className: 'chip-row' });
+      gcloudConfigs.forEach((g) => {
+        chips.appendChild(el('button', {
+          type: 'button',
+          className: 'chip' + (cfg.projectId === g.project ? ' active' : ''),
+          text: g.project + ' (' + g.name + ')',
+          onClick: () => setActiveProject(g.project, g.region)
+        }));
+      });
+      recents.forEach((pid) => {
+        chips.appendChild(el('button', {
+          type: 'button',
+          className: 'chip' + (cfg.projectId === pid ? ' active' : ''),
+          text: pid,
+          onClick: () => setActiveProject(pid, cfg.region)
+        }));
+      });
+      drawer.appendChild(el('div', { className: 'project-drawer-row' }, [
+        el('span', { style: 'font-size:11.5px;color:var(--text-muted);', text: 'Detected / Recent:' }),
+        chips
       ]));
     }
   }
 
-  renderPlaybookResults();
-}
-
-function renderPermissions(root) {
-  const cfg = STATE.config || {};
-  root.appendChild(el('div', { className: 'card-white' }, [
-    el('div', { className: 'card-header' }, [
-      el('h3', { className: 'card-title', text: 'Least-Privilege Security Group & Shared Runtime SA' }),
-      el('button', {
-        type: 'button',
-        className: 'ai-sky-pill',
-        text: 'Run Dry-Run Bootstrap \u2192',
-        onClick: () => dispatchPrompt('/admin-project-bootstrap Inspect project <YOUR_PROJECT_ID> (region <YOUR_REGION>) read-only and print the dry-run provisioning plan.', '/admin-project-bootstrap')
-      })
-    ]),
-    el('div', { className: 'muted', text: 'Security Group: ' + (cfg.groupEmail || '') + '  |  Runtime SA: ' + (cfg.runtimeSa || '') + '  |  Zero roles/owner or roles/editor' })
-  ]));
-
-  const tbody = el('tbody', null, (STATE.roles || []).map((r) =>
-    el('tr', null, [
-      el('td', { className: 'prompt-cmd', text: r.role }),
-      el('td', null, [el('span', { className: r.group.includes('Core') ? 'badge badge-blue' : 'badge badge-green', text: r.group })]),
-      el('td', { text: r.scope })
-    ])
-  ));
-  root.appendChild(el('div', { className: 'card-white' }, [
-    el('table', null, [
-      el('thead', null, [el('tr', null, [el('th', { text: 'IAM Role' }), el('th', { text: 'Bundle' }), el('th', { text: 'Scope & Lifecycle Coverage' })])]),
-      tbody
-    ])
-  ]));
-}
-
-function renderDashboards(root) {
-  root.appendChild(el('div', { className: 'card-white' }, [
-    el('div', { className: 'card-header' }, [
-      el('h3', { className: 'card-title', text: 'Project-Wide Adoption, IAM & Model Lifecycle Dashboards' }),
-      el('span', { className: 'badge badge-green', text: '100% Serverless HTML' })
-    ]),
-    el('p', { className: 'seed-card-sub', style: 'margin-bottom:12px;', text: 'Launch with 1 click to build an interactive standalone HTML dashboard from live read-only gcloud/BigQuery snapshots or CSV exports - renders directly in Antigravity with 1-click Chrome/Edge download.' }),
-    el('div', { className: 'topbar-actions' }, [
-      el('button', {
-        type: 'button',
-        className: 'ai-sky-pill',
-        text: 'Run Adoption Dashboard \u2192',
-        onClick: () => dispatchPrompt('/admin-adoption-dashboard Build a project-wide serverless HTML Adoption Funnel, IAM Hygiene & Cloud Run IAP dashboard for project <YOUR_PROJECT_ID>.', '/admin-adoption-dashboard')
-      }),
-      el('button', {
-        type: 'button',
-        className: 'ai-sky-pill',
-        text: 'Run _AllSpans Model Report \u2192',
-        onClick: () => dispatchPrompt('/admin-model-lifecycle Run the read-only _AllSpans SQL check for project <YOUR_PROJECT_ID> to list active agents by Gemini model.', '/admin-model-lifecycle')
-      }),
-      el('button', {
-        type: 'button',
-        className: 'btn btn-secondary btn-sm',
-        text: 'Copy Dashboard Prompt',
-        onClick: () => copyText(interpolatePrompt('/admin-adoption-dashboard Build a project-wide serverless HTML Adoption Funnel, IAM Hygiene & Cloud Run IAP dashboard for project <YOUR_PROJECT_ID>.'), 'Adoption Dashboard')
-      })
-    ])
-  ]));
-}
-
-function renderHandoff(root) {
-  const cfg = STATE.config || {};
-  const pidDefault = hasActiveProject() ? cfg.projectId : '<YOUR_PROJECT_ID>';
-  const fields = [
-    { id: 'f-project', label: 'Project ID', val: pidDefault },
-    { id: 'f-region', label: 'Region', val: cfg.region || 'us-east4' },
-    { id: 'f-domain', label: 'Identity Domain', val: cfg.domain || '<YOUR_DOMAIN>' },
-    { id: 'f-group', label: 'Deployers Security Group', val: cfg.groupEmail || 'wv-cloudrun-deployers@<YOUR_DOMAIN>' },
-    { id: 'f-sa', label: 'Pre-Bound Runtime SA', val: cfg.runtimeSa || ('wvapp-runtime@' + pidDefault + '.iam.gserviceaccount.com') }
-  ];
-  const inputs = {};
-  const form = el('div', { className: 'form-grid' }, fields.map((f) => {
-    const inp = el('input', { id: f.id, value: f.val, type: 'text' });
-    inputs[f.id] = inp;
-    return el('div', { className: 'field' }, [el('label', { for: f.id, text: f.label }), inp]);
-  }));
-
-  const preview = el('div', { className: 'code-box', style: 'margin-top:12px;' });
-  function updatePreview() {
-    const p = inputs['f-project'].value.trim() || '<YOUR_PROJECT_ID>';
-    const r = inputs['f-region'].value.trim() || 'us-east4';
-    const d = (inputs['f-domain'].value.trim() || '<YOUR_DOMAIN>').replace(/^@/, '');
-    const sa = inputs['f-sa'].value.trim() || ('wvapp-runtime@' + p + '.iam.gserviceaccount.com');
-    preview.textContent = [
-      '* Project ID: ' + p,
-      '* Region: ' + r,
-      '* Access Mode: iap',
-      '* Authorized Principals / Entra Groups (if internal/IAP): @' + d,
-      '* Runtime Service Account: ' + sa,
-      '* Create Service Account if Missing?: no'
-    ].join('\n');
-  }
-  Object.values(inputs).forEach((i) => i.addEventListener('input', updatePreview));
-  updatePreview();
-
-  const btnSave = el('button', {
-    type: 'button',
-    className: 'ai-sky-pill',
-    text: 'Save Config & Copy Handoff',
-    onClick: async () => {
-      const payload = {
-        projectId: inputs['f-project'].value,
-        region: inputs['f-region'].value,
-        domain: inputs['f-domain'].value,
-        groupEmail: inputs['f-group'].value,
-        runtimeSa: inputs['f-sa'].value,
-        accessMode: 'iap'
-      };
-      try {
-        const res = await fetch('/api/handoff/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        const out = await res.json();
-        if (out.ok) STATE.config = out.config;
-      } catch {}
-      renderProjectHeader();
-      await copyText(preview.textContent, 'Antigravity Templates Config');
+  function buildWhatsNewBanner() {
+    const wn = STATE && STATE.whatsNew;
+    if (!wn || !wn.id) return null;
+    const dismissedId = (STATE && STATE.prefs && STATE.prefs.dismissedWhatsNewId) || '';
+    if (dismissedId === wn.id) {
+      return el('div', { className: 'whats-new-restore-row' }, [
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          text: "Show What's New (" + wn.badge + ')',
+          onClick: async () => {
+            STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
+            render();
+            await fetch('/api/prefs/whats-new', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ dismissedWhatsNewId: '' })
+            }).catch(() => {});
+          }
+        })
+      ]);
     }
-  });
+    const actions = [];
+    if (wn.targetTab) {
+      actions.push(el('button', {
+        type: 'button',
+        className: 'btn btn-sky btn-sm',
+        text: wn.ctaLabel || 'Explore',
+        onClick: () => switchTab(wn.targetTab)
+      }));
+    }
+    actions.push(el('button', {
+      type: 'button',
+      className: 'btn btn-ghost btn-sm',
+      title: "Dismiss What's New alert until the next release drop",
+      text: 'Dismiss \u00D7',
+      onClick: async () => {
+        STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: wn.id };
+        render();
+        await fetch('/api/prefs/whats-new', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dismissedWhatsNewId: wn.id })
+        }).catch(() => {});
+      }
+    }));
 
-  root.appendChild(el('div', { className: 'card-white' }, [
-    el('div', { className: 'card-header' }, [
-      el('h3', { className: 'card-title', text: 'End-User Handoff: Antigravity Templates Google Drive Config' }),
-      el('span', { className: 'badge badge-blue', text: 'Closed-Loop /deploy-cloudrun' })
-    ]),
-    el('p', { className: 'seed-card-sub', style: 'margin-bottom:12px;', text: 'Share this config doc into the Google Drive "Antigravity Templates" folder so authorized deployers can run /deploy-cloudrun with zero manual IAM edits.' }),
-    form,
-    preview,
-    el('div', { style: 'margin-top:12px;' }, [btnSave])
-  ]));
-}
+    return el('div', { className: 'whats-new-banner', id: 'whats-new-banner' }, [
+      el('div', { className: 'whats-new-left' }, [
+        el('span', { className: 'whats-new-pill', text: "What's New" }),
+        el('span', { className: 'badge badge-amber', text: wn.badge }),
+        el('span', { className: 'whats-new-title', text: wn.title }),
+        el('span', { className: 'whats-new-body', text: wn.body })
+      ]),
+      el('div', { className: 'whats-new-actions' }, actions)
+    ]);
+  }
 
-function render() {
-  renderProjectHeader();
-  document.querySelectorAll('.tab-btn').forEach((b) => {
-    b.classList.toggle('active', b.getAttribute('data-tab') === ACTIVE_TAB);
-  });
-  const root = document.getElementById('view-root');
-  if (!root || !STATE) return;
-  root.replaceChildren();
-  if (ACTIVE_TAB === 'home') renderHome(root);
-  else if (ACTIVE_TAB === 'playbooks') renderPlaybooks(root);
-  else if (ACTIVE_TAB === 'permissions') renderPermissions(root);
-  else if (ACTIVE_TAB === 'dashboards') renderDashboards(root);
-  else if (ACTIVE_TAB === 'handoff') renderHandoff(root);
-}
+  function buildConfirmPlaybookDrawer(playbookId) {
+    const pbs = (STATE && STATE.playbooks) || [];
+    const pb = pbs.find((p) => p.id === playbookId);
+    if (!pb) return null;
+    const resolvedPrompt = applyProjectContext(pb.prompt);
+    return el('div', { className: 'confirm-drawer' }, [
+      el('div', { className: 'card-head', style: 'margin-bottom:0;' }, [
+        el('strong', { style: 'font-size:12px;', text: 'Review Local Playbook Prompt Before Running: ' + pb.title }),
+        el('span', { className: 'badge badge-blue', text: pb.risk })
+      ]),
+      el('pre', { className: 'pre-code', text: resolvedPrompt }),
+      el('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' }, [
+        el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Cancel', onClick: () => { CONFIRM_PLAYBOOK_ID = null; render(); } }),
+        el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Confirm & Send to Chat', onClick: () => { CONFIRM_PLAYBOOK_ID = null; render(); runInAgent(pb.prompt); } })
+      ])
+    ]);
+  }
 
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    ACTIVE_TAB = btn.getAttribute('data-tab') || 'home';
+  function renderAdminHome(root) {
+    const wnBanner = buildWhatsNewBanner();
+    if (wnBanner) root.appendChild(wnBanner);
+
+    const cfg = (STATE && STATE.config) || {};
+    const snap = (STATE && STATE.snapshot) || {};
+    const tasks = (STATE && STATE.tasks) || [];
+    const openTasks = tasks.filter((t) => !t.done);
+
+    // Quick Ask Bar
+    const askInp = el('input', {
+      className: 'input',
+      placeholder: hasActiveProject()
+        ? 'Ask Admin Center about project ' + cfg.projectId + ' (e.g., audit IAM drift, check _AllSpans models, bootstrap IAP)...'
+        : 'Set a Project ID above or ask an IT Admin question...'
+    });
+    const sendAsk = () => {
+      const q = askInp.value.trim();
+      if (!q) return;
+      const prefix = hasActiveProject() ? '[Target GCP Project: ' + cfg.projectId + ' | Region: ' + (cfg.region || 'us-east4') + '] ' : '';
+      askInp.value = '';
+      runInAgent(prefix + q);
+    };
+    askInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendAsk(); });
+
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'ask-bar' }, [
+        askInp,
+        el('button', { type: 'button', className: 'btn btn-primary', text: 'Ask Agent', onClick: sendAsk })
+      ])
+    ]));
+
+    // Honest Computed KPI Strip (no static green posture claim before audit)
+    const sec = snap.security || {};
+    const auditDone = Boolean(snap.auditCompleted);
+    const totalViolations = Number(sec.primitiveRoles || 0) + Number(sec.defaultComputeSaServices || 0) + Number(sec.unauthenticatedServices || 0) + Number(sec.userManagedSaKeys || 0);
+    const postureVal = !auditDone ? 'Pending Audit' : (totalViolations === 0 ? 'Compliant' : totalViolations + ' Findings');
+    const postureNote = !auditDone
+      ? 'Run /admin-iam-drift-audit or import a live JSON snapshot'
+      : (sec.primitiveRoles + ' primitive · ' + sec.unauthenticatedServices + ' public · ' + sec.userManagedSaKeys + ' SA keys');
+
+    root.appendChild(el('section', { className: 'grid-3' }, [
+      el('div', { className: 'kpi-card', style: 'cursor:pointer;', onClick: () => { PROJECT_DRAWER_OPEN = !PROJECT_DRAWER_OPEN; renderProjectHeader(); } }, [
+        el('div', { className: 'kpi-label', text: 'Active GCP Project' }),
+        el('div', { className: 'kpi-val', style: 'font-size:16px;', text: hasActiveProject() ? cfg.projectId : 'Not Configured' }),
+        el('div', { className: 'kpi-note', text: hasActiveProject() ? 'Region: ' + (cfg.region || 'us-east4') + ' · Click to switch' : 'Click topbar dropdown to select' })
+      ]),
+      el('div', { className: 'kpi-card', style: 'cursor:pointer;', onClick: () => switchTab('security') }, [
+        el('div', { className: 'kpi-label', text: 'Security Posture (Computed)' }),
+        el('div', { className: 'kpi-val', style: 'font-size:16px;color:' + (!auditDone ? 'var(--amber)' : totalViolations === 0 ? 'var(--green)' : 'var(--red)') + ';', text: postureVal }),
+        el('div', { className: 'kpi-note', text: postureNote })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'Open Admin Actions' }),
+        el('div', { className: 'kpi-val', style: 'font-size:16px;', text: openTasks.length + ' of ' + tasks.length + ' Open' }),
+        el('div', { className: 'kpi-note', text: 'All mutating actions require dry-run & confirm' })
+      ])
+    ]));
+
+    // Action Queue + Advisories side by side
+    const addInp = el('input', { className: 'input', style: 'max-width:260px;', placeholder: 'Add admin action item...' });
+    const addTask = async () => {
+      const title = addInp.value.trim();
+      if (!title) return;
+      const res = await fetch('/api/tasks/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, prio: 'P1' }) });
+      const out = await res.json();
+      if (out.ok) { STATE.tasks = out.tasks; addInp.value = ''; render(); }
+    };
+    addInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTask(); });
+
+    const taskList = el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, tasks.map((t) => {
+      const right = [el('span', { className: t.prio === 'P0' ? 'badge badge-amber' : 'badge badge-blue', text: t.prio || 'P1' })];
+      if (t.targetTab) {
+        right.push(el('button', { type: 'button', className: 'btn btn-sm', text: t.actionLabel || 'Open', onClick: () => switchTab(t.targetTab) }));
+      } else if (t.playbookId) {
+        right.push(el('button', { type: 'button', className: 'btn btn-sky btn-sm', text: t.actionLabel || 'Preview & Run', onClick: () => { CONFIRM_PLAYBOOK_ID = t.playbookId; render(); } }));
+      }
+      return el('div', { className: 'task-row' + (t.done ? ' done' : '') }, [
+        el('div', { className: 'task-left' }, [
+          el('button', {
+            type: 'button',
+            className: 'task-check',
+            text: t.done ? '\u2713' : '',
+            onClick: async () => {
+              const res = await fetch('/api/tasks/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: t.id }) });
+              const out = await res.json();
+              if (out.ok) { STATE.tasks = out.tasks; render(); }
+            }
+          }),
+          el('div', null, [
+            el('div', { style: 'font-weight:600;font-size:12.5px;', text: t.title }),
+            el('div', { style: 'font-size:11.5px;color:var(--text-muted);', text: t.desc || '' })
+          ])
+        ]),
+        el('div', { style: 'display:flex;align-items:center;gap:6px;flex-shrink:0;' }, right)
+      ]);
+    }));
+
+    const taskCard = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h2', { className: 'card-title', text: 'What Needs to Get Done' }),
+        el('div', { style: 'display:flex;gap:6px;align-items:center;' }, [
+          addInp,
+          el('button', { type: 'button', className: 'btn btn-sm', text: '+ Add', onClick: addTask })
+        ])
+      ]),
+      taskList
+    ]);
+    if (CONFIRM_PLAYBOOK_ID) {
+      const confirmBox = buildConfirmPlaybookDrawer(CONFIRM_PLAYBOOK_ID);
+      if (confirmBox) taskCard.appendChild(confirmBox);
+    }
+
+    // Advisories (Display-only remote metadata; buttons map strictly to local allowlisted tabs/playbooks with confirm preview)
+    const anns = (STATE && STATE.announcements && STATE.announcements.announcements) || [];
+    const annCard = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('div', null, [
+          el('h2', { className: 'card-title', text: 'Admin Advisories & Releases' }),
+          el('p', { className: 'card-sub', text: 'Pinned tag ' + ((STATE && STATE.suite && STATE.suite.releaseTag) || '') + ' · Display-only feed (zero remote prompt execution)' })
+        ]),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-sm',
+          text: 'Sync Tag Feed',
+          onClick: async () => {
+            const res = await fetch('/api/announcements/sync', { method: 'POST' });
+            const out = await res.json();
+            if (out.announcements) STATE.announcements = out.announcements;
+            render();
+            showToast(out.synced ? 'Synced advisories from pinned release tag' : (out.error || 'Using bundled advisories'));
+          }
+        })
+      ]),
+      el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, anns.map((a) => {
+        const badgeCls = a.badge === 'ACTION' || a.badge === 'GUARDRAIL' ? 'badge-amber' : a.badge === 'NEW' ? 'badge-green' : 'badge-blue';
+        const cta = [];
+        if (a.targetTab) {
+          cta.push(el('button', { type: 'button', className: 'btn btn-sm', text: 'Open ' + a.targetTab, onClick: () => switchTab(a.targetTab) }));
+        } else if (a.playbookId) {
+          cta.push(el('button', { type: 'button', className: 'btn btn-sky btn-sm', text: 'Review Local Playbook', onClick: () => { CONFIRM_PLAYBOOK_ID = a.playbookId; render(); } }));
+        }
+        return el('div', { className: 'task-row' }, [
+          el('div', null, [
+            el('div', { style: 'display:flex;gap:6px;align-items:center;margin-bottom:3px;flex-wrap:wrap;' }, [
+              el('span', { className: 'badge ' + badgeCls, text: a.badge || 'INFO' }),
+              el('strong', { style: 'font-size:12.5px;', text: a.title }),
+              el('span', { style: 'font-size:11px;color:var(--text-muted);', text: a.date || '' })
+            ]),
+            el('div', { style: 'font-size:11.5px;color:var(--text-muted);', text: a.body })
+          ]),
+          el('div', { style: 'flex-shrink:0;' }, cta)
+        ]);
+      }))
+    ]);
+
+    root.appendChild(el('div', { className: 'grid-2' }, [taskCard, annCard]));
+
+    // Local Change-Control Ledger
+    const auditTail = (STATE && STATE.auditTail) || [];
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h2', { className: 'card-title', text: 'Local Change-Control Ledger' }),
+        el('span', { className: 'badge badge-neutral', text: 'admin_audit_log.md' })
+      ]),
+      el('pre', { className: 'pre-code', text: auditTail.join('\n') })
+    ]));
+  }
+
+  function renderPlaybooks(root) {
+    const pbs = (STATE && STATE.playbooks) || [];
+    const cats = ['All', ...Array.from(new Set(pbs.map((p) => p.category)))];
+
+    const searchInp = el('input', {
+      className: 'input',
+      style: 'max-width:300px;',
+      placeholder: 'Filter playbooks by name, command, or risk...',
+      value: SEARCH_QUERY,
+      onInput: (e) => { SEARCH_QUERY = e.target.value || ''; render(); }
+    });
+
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head', style: 'margin-bottom:8px;' }, [
+        el('div', null, [
+          el('h2', { className: 'card-title', text: 'IT Admin Governance Playbooks (' + pbs.length + ')' }),
+          el('p', { className: 'card-sub', text: 'All prompts automatically inject active GCP Project ID & Region. Mutating playbooks enforce dry-run & confirm.' })
+        ]),
+        searchInp
+      ]),
+      el('div', { className: 'chip-row' }, cats.map((c) => el('button', {
+        type: 'button',
+        className: 'chip' + (ACTIVE_CAT === c ? ' active' : ''),
+        text: c,
+        onClick: () => { ACTIVE_CAT = c; render(); }
+      })))
+    ]));
+
+    const q = SEARCH_QUERY.trim().toLowerCase();
+    const filtered = pbs.filter((p) => {
+      if (ACTIVE_CAT !== 'All' && p.category !== ACTIVE_CAT) return false;
+      if (!q) return true;
+      return (p.title + ' ' + p.id + ' ' + p.summary + ' ' + p.category + ' ' + p.risk).toLowerCase().includes(q);
+    });
+
+    root.appendChild(el('div', { className: 'grid-2' }, filtered.map((pb) => {
+      const card = el('div', { className: 'card' }, [
+        el('div', { className: 'card-head', style: 'margin-bottom:6px;' }, [
+          el('div', null, [
+            el('div', { style: 'font-weight:700;font-size:13px;', text: pb.title }),
+            el('div', { className: 'mono', style: 'color:var(--accent);font-size:11px;', text: '/' + pb.id })
+          ]),
+          el('span', { className: 'badge ' + (pb.risk.includes('Dry-Run') ? 'badge-amber' : 'badge-green'), text: pb.risk })
+        ]),
+        el('p', { style: 'margin:0 0 10px 0;font-size:12px;color:var(--text-muted);', text: pb.summary }),
+        el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;' }, [
+          el('span', { style: 'font-size:11px;color:var(--text-muted);', text: pb.roles }),
+          el('div', { style: 'display:flex;gap:6px;' }, [
+            el('button', {
+              type: 'button',
+              className: 'btn btn-ghost btn-sm',
+              text: VIEW_DOC_ID === pb.id ? 'Hide SKILL.md' : 'SKILL.md',
+              onClick: async () => {
+                if (VIEW_DOC_ID === pb.id) { VIEW_DOC_ID = null; VIEW_DOC_CONTENT = ''; render(); return; }
+                const res = await fetch('/api/skill-doc?id=' + encodeURIComponent(pb.id));
+                const out = await res.json();
+                VIEW_DOC_ID = pb.id;
+                VIEW_DOC_CONTENT = out.ok ? out.content : (out.error || 'Unavailable');
+                render();
+              }
+            }),
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm',
+              text: EDIT_CARD_ID === pb.id ? 'Close Edit' : 'Edit Prompt',
+              onClick: () => { EDIT_CARD_ID = EDIT_CARD_ID === pb.id ? null : pb.id; render(); }
+            }),
+            el('button', {
+              type: 'button',
+              className: 'btn btn-primary btn-sm',
+              text: 'Run \u2192',
+              onClick: () => runInAgent(pb.prompt)
+            })
+          ])
+        ])
+      ]);
+
+      if (EDIT_CARD_ID === pb.id) {
+        const ta = el('textarea', { className: 'textarea', style: 'margin-top:8px;', value: pb.prompt });
+        card.appendChild(el('div', { style: 'margin-top:8px;display:flex;flex-direction:column;gap:6px;' }, [
+          ta,
+          el('div', { style: 'display:flex;gap:6px;justify-content:flex-end;' }, [
+            el('button', {
+              type: 'button',
+              className: 'btn btn-ghost btn-sm',
+              text: 'Reset Default',
+              onClick: async () => {
+                await fetch('/api/prompts/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pb.id, reset: true }) });
+                pb.prompt = pb.defaultPrompt || pb.prompt;
+                EDIT_CARD_ID = null;
+                render();
+                showToast('Reset prompt to default');
+              }
+            }),
+            el('button', {
+              type: 'button',
+              className: 'btn btn-primary btn-sm',
+              text: 'Save & Run',
+              onClick: async () => {
+                const txt = ta.value.trim();
+                if (!txt) return;
+                await fetch('/api/prompts/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pb.id, prompt: txt }) });
+                pb.prompt = txt;
+                EDIT_CARD_ID = null;
+                render();
+                runInAgent(txt);
+              }
+            })
+          ])
+        ]));
+      }
+
+      if (VIEW_DOC_ID === pb.id) {
+        card.appendChild(el('pre', { className: 'pre-code', style: 'margin-top:8px;', text: VIEW_DOC_CONTENT }));
+      }
+      return card;
+    })));
+  }
+
+  function triggerPrint() {
+    const actionType = (STATE && STATE.suite && STATE.suite.previewActionType) || 'agy-preview-action';
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: actionType, action: 'print' }, '*');
+    }
+    window.print();
+  }
+
+  function triggerDownloadHtml() {
+    const actionType = (STATE && STATE.suite && STATE.suite.previewActionType) || 'agy-preview-action';
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: actionType, action: 'open-or-save' }, '*');
+    }
+    const serialized = new XMLSerializer().serializeToString(document);
+    const blob = new Blob([serialized], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    const pid = (STATE && STATE.config && STATE.config.projectId) || 'admin-snapshot';
+    a.href = URL.createObjectURL(blob);
+    a.download = 'admin_dashboard_' + pid + '.html';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showToast('Downloaded standalone HTML dashboard');
+  }
+
+  function renderDashboards(root) {
+    const cfg = (STATE && STATE.config) || {};
+    const snap = (STATE && STATE.snapshot) || {};
+    const pidLabel = hasActiveProject() ? cfg.projectId : (snap.projectId || 'Set Project ID');
+
+    // Top Project-Scoped Dashboards Bar
+    const toolbarCard = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head', style: 'margin-bottom:10px;' }, [
+        el('div', null, [
+          el('h2', { className: 'card-title', text: 'Project Analytics & Dashboards · ' + pidLabel }),
+          el('p', { className: 'card-sub', text: (snap.sampleData ? 'Labeled Sample Baseline — import live project JSON or run read-only Agent refresh' : 'Live Project Snapshot (' + snap.generatedAt + ')') + ' · Region: ' + (cfg.region || snap.region || 'us-east4') })
+        ]),
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
+          el('button', { type: 'button', className: 'btn btn-sm', text: IMPORT_OPEN ? 'Close Import' : 'Import JSON', onClick: () => { IMPORT_OPEN = !IMPORT_OPEN; render(); } }),
+          el('button', { type: 'button', className: 'btn btn-sky btn-sm', text: 'Live Refresh via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect read-only adoption, developer metrics, Usage & Spend, Managed Users, Data Stores, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and return a JSON snapshot I can import.') }),
+          el('button', { id: 'printViewBtn', type: 'button', className: 'btn btn-sm', text: 'Print / Save as PDF', onClick: triggerPrint }),
+          el('button', { id: 'downloadHtmlBtn', type: 'button', className: 'btn btn-sm', text: 'Open / Download HTML \u2197', onClick: triggerDownloadHtml })
+        ])
+      ]),
+      el('div', { className: 'subtabs', role: 'tablist' }, [
+        { id: 'adoption', label: 'Adoption & Rollout' },
+        { id: 'devtools', label: 'Developer Tools & Metrics' },
+        { id: 'spend', label: 'Usage & Spend' },
+        { id: 'users', label: 'Managed Users' },
+        { id: 'datastores', label: 'Data Stores' }
+      ].map((st) => el('button', {
+        type: 'button',
+        className: 'subtab-btn' + (ACTIVE_DASH_SUBTAB === st.id ? ' active' : ''),
+        text: st.label,
+        onClick: () => { ACTIVE_DASH_SUBTAB = st.id; render(); }
+      })))
+    ]);
+
+    if (IMPORT_OPEN) {
+      const ta = el('textarea', { className: 'textarea', style: 'margin-top:10px;', placeholder: 'Paste read-only metrics JSON snapshot for project ' + pidLabel + '...' });
+      toolbarCard.appendChild(el('div', { style: 'margin-top:8px;display:flex;flex-direction:column;gap:8px;' }, [
+        ta,
+        el('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' }, [
+          el('button', {
+            type: 'button',
+            className: 'btn btn-primary btn-sm',
+            text: 'Save Snapshot for ' + pidLabel,
+            onClick: async () => {
+              let parsed;
+              try { parsed = JSON.parse(ta.value.trim()); } catch { showToast('Invalid JSON syntax'); return; }
+              const res = await fetch('/api/snapshots/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ projectId: cfg.projectId, snapshot: parsed })
+              });
+              const out = await res.json();
+              if (!out.ok) { showToast(out.error || 'Import failed'); return; }
+              STATE.snapshot = out.snapshot;
+              IMPORT_OPEN = false;
+              syncSimFromSnapshot();
+              render();
+              showToast('Imported live snapshot for ' + cfg.projectId);
+            }
+          })
+        ])
+      ]));
+    }
+    root.appendChild(toolbarCard);
+
+    if (ACTIVE_DASH_SUBTAB === 'adoption') renderDashAdoption(root, snap);
+    else if (ACTIVE_DASH_SUBTAB === 'devtools') renderDashDevTools(root, snap);
+    else if (ACTIVE_DASH_SUBTAB === 'spend') renderDashUsageSpend(root, snap);
+    else if (ACTIVE_DASH_SUBTAB === 'users') renderDashManagedUsers(root, snap);
+    else if (ACTIVE_DASH_SUBTAB === 'datastores') renderDashDataStores(root, snap);
+  }
+
+  function renderDashAdoption(root, snap) {
+    const f = snap.funnel || { provisioned: 0, active: 0, mau: 0 };
+    const z = snap.zones || { zone1LocalPreviews: 0, zone2InternalApps: 0, zone3StagingGraduates: 0 };
+    const actPct = pct(f.active, f.provisioned);
+    const mauProvPct = pct(f.mau, f.provisioned);
+    const mauActPct = pct(f.mau, f.active);
+
+    root.appendChild(el('section', { className: 'grid-4' }, [
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'Provisioned Seats' }),
+        el('div', { className: 'kpi-val', text: fmtNum(f.provisioned) }),
+        el('div', { className: 'kpi-note', text: 'Licensed agency baseline' })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'Assigned / Active Seats' }),
+        el('div', { className: 'kpi-val', text: fmtNum(f.active) }),
+        el('div', { className: 'kpi-note', text: actPct.toFixed(1) + '% of provisioned' })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'Monthly Active Users' }),
+        el('div', { className: 'kpi-val ge-green', style: 'font-size:22px;', text: fmtNum(f.mau) }),
+        el('div', { className: 'kpi-note', text: mauActPct.toFixed(1) + '% stickiness (MAU / Active)' })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'Zone 2 Live IAP Apps' }),
+        el('div', { className: 'kpi-val', text: fmtNum(z.zone2InternalApps) }),
+        el('div', { className: 'kpi-note', text: fmtNum(z.zone1LocalPreviews) + ' Zone 1 previews · ' + fmtNum(z.zone3StagingGraduates) + ' Zone 3 graduates' })
+      ])
+    ]));
+
+    // Zero-Clipping Horizontal Track Activation Funnel (Labels & Badges Outside Bars)
+    const stages = [
+      { name: 'Provisioned Seats', count: f.provisioned, barPct: 100, cls: 'navy', badge: '100.0% Baseline', bCls: 'badge-blue' },
+      { name: 'Assigned / Active Seats', count: f.active, barPct: actPct, cls: '', badge: actPct.toFixed(1) + '% of Provisioned', bCls: actPct < 20 ? 'badge-amber' : 'badge-blue' },
+      { name: 'Monthly Active Users (MAU)', count: f.mau, barPct: mauProvPct, cls: 'teal', badge: mauProvPct.toFixed(1) + '% Prov. | ' + mauActPct.toFixed(1) + '% of Active', bCls: mauActPct >= 75 ? 'badge-green' : 'badge-amber' }
+    ];
+
+    const cohorts = (snap.managedUsers && snap.managedUsers.cohorts) || [];
+    const blockers = cohorts.filter((c) => c.provisioned > 1000 && pct(c.active, c.provisioned) < 10);
+
+    const funnelCard = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Activation Funnel Conversion (Zero-Clipping)' }),
+        el('span', { className: 'badge badge-green', text: 'MAU / Active: ' + mauActPct.toFixed(1) + '%' })
+      ]),
+      el('div', { className: 'bar-list' }, stages.map((st) => el('div', { className: 'bar-row' }, [
+        el('div', { className: 'bar-meta' }, [
+          el('span', { className: 'bar-label', text: st.name }),
+          el('div', { className: 'bar-right' }, [
+            el('strong', { text: fmtNum(st.count) }),
+            el('span', { className: 'badge ' + st.bCls, text: st.badge })
+          ])
+        ]),
+        el('div', { className: 'bar-track' }, [
+          el('div', { className: 'bar-fill ' + st.cls, style: 'width:' + st.barPct.toFixed(1) + '%;' })
+        ])
+      ])))
+    ]);
+
+    if (blockers.length) {
+      funnelCard.appendChild(el('div', {
+        className: 'notice-box',
+        style: 'margin-top:12px;',
+        text: 'Activation Blocker (>1,000 seats & <10% active): ' + blockers.map((b) => b.department + ' (' + pct(b.active, b.provisioned).toFixed(1) + '% of ' + fmtNum(b.provisioned) + ')').join(' · ')
+      }));
+    }
+
+    const zoneCard = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Three-Zone Portfolio Progression' }),
+        el('span', { className: 'badge badge-blue', text: 'Governance Ladder' })
+      ]),
+      el('div', { className: 'bar-list' }, [
+        { label: 'Zone 1: Local Interactive Previews', val: z.zone1LocalPreviews, max: Math.max(1, z.zone1LocalPreviews), cls: '', note: 'Stage 1 Desktop' },
+        { label: 'Zone 2: Governed Cloud Run + IAP Micro-Apps', val: z.zone2InternalApps, max: Math.max(1, z.zone2InternalApps * 3), cls: 'teal', note: 'Team Sandbox' },
+        { label: 'Zone 3: Staging+ Production Graduates', val: z.zone3StagingGraduates, max: Math.max(1, z.zone2InternalApps), cls: 'gold', note: 'Hardened / SI' }
+      ].map((r) => el('div', { className: 'bar-row' }, [
+        el('div', { className: 'bar-meta' }, [
+          el('span', { className: 'bar-label', text: r.label }),
+          el('div', { className: 'bar-right' }, [
+            el('strong', { text: fmtNum(r.val) }),
+            el('span', { className: 'badge badge-neutral', text: r.note })
+          ])
+        ]),
+        el('div', { className: 'bar-track' }, [
+          el('div', { className: 'bar-fill ' + r.cls, style: 'width:' + Math.max(6, pct(r.val, r.max)).toFixed(1) + '%;' })
+        ])
+      ])))
+    ]);
+
+    root.appendChild(el('div', { className: 'grid-2' }, [funnelCard, zoneCard]));
+  }
+
+  function renderDashDevTools(root, snap) {
+    const dt = snap.devTools || {};
+    const acceptRate = pct(dt.dailyToolCallsAccepted || 0, dt.dailyToolCalls || 1);
+
+    // Time range selector mirroring GE Developer Tools Metrics console
+    root.appendChild(el('div', { style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;' }, [
+      el('strong', { style: 'font-size:13px;', text: 'Active Users (Adoption) — Gemini Enterprise & Antigravity' }),
+      el('div', { className: 'chip-row' }, ['1d', '7d', '30d'].map((r) => el('button', {
+        type: 'button',
+        className: 'chip' + (TIME_RANGE === r ? ' active' : ''),
+        text: 'Last ' + r + ' (PT)',
+        onClick: () => { TIME_RANGE = r; render(); }
+      })))
+    ]));
+
+    // 4 Big Green Active User Cards + Mini Time-Series Charts (matches Screenshot 5)
+    root.appendChild(el('section', { className: 'grid-4' }, [
+      { label: 'Hourly active users (avg)', val: dt.hau, series: dt.hauSeries, legend: 'Hourly Active Users' },
+      { label: 'Daily active users (avg)', val: dt.dau, series: dt.dauSeries, legend: 'Daily Active Users' },
+      { label: 'Weekly active users (avg)', val: dt.wau, series: dt.wauSeries, legend: 'Weekly Active Users' },
+      { label: 'Monthly active users (avg)', val: dt.mau, series: dt.mauSeries, legend: 'Monthly Active Users' }
+    ].map((c) => el('div', { className: 'card' }, [
+      el('div', { className: 'kpi-label', text: c.label }),
+      el('div', { className: 'kpi-val ge-green', text: fmtNum(c.val) }),
+      buildLineChart(c.series, { legend: c.legend, color: '#1a73e8' })
+    ]))));
+
+    // Token Usage & Context Caching (matches Screenshot 4)
+    root.appendChild(el('section', { className: 'grid-2' }, [
+      el('div', { className: 'card' }, [
+        el('div', { className: 'kpi-label', text: 'Total tokens (sum)' }),
+        el('div', { className: 'kpi-val ge-green', text: dt.totalTokensSum || '0' }),
+        buildLineChart(dt.dailyTokensSeries, { legend: 'Daily Token Usage (M)', suffix: 'M', color: '#1a73e8' }),
+        el('div', { style: 'margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;' }, [
+          el('span', { className: 'badge badge-green', text: 'Cached: ' + ((dt.tokensByType && dt.tokensByType.cachedPct) || 0) + '%' }),
+          el('span', { className: 'badge badge-blue', text: 'Input: ' + ((dt.tokensByType && dt.tokensByType.inputPct) || 0) + '%' }),
+          el('span', { className: 'badge badge-neutral', text: 'Output: ' + ((dt.tokensByType && dt.tokensByType.outputPct) || 0) + '%' })
+        ])
+      ]),
+      el('div', { className: 'card' }, [
+        el('div', { className: 'kpi-label', text: 'Context cache hit rate (average)' }),
+        el('div', { className: 'kpi-val ge-green', text: (dt.contextCacheHitPct || 0) + '%' }),
+        buildLineChart(dt.cacheHitSeries, { legend: 'Daily Context Cache Hit Rate (%)', min: 50, max: 100, suffix: '%', color: '#137333' }),
+        el('div', { style: 'margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;' }, [
+          el('span', { className: 'badge badge-blue', text: 'Pooled Quota: ' + ((dt.tokensByQuota && dt.tokensByQuota.pooledPct) || 0) + '%' }),
+          el('span', { className: 'badge badge-amber', text: 'PayGo Overflow: ' + ((dt.tokensByQuota && dt.tokensByQuota.paygoPct) || 0) + '%' })
+        ])
+      ])
+    ]));
+
+    // Tools & API Calls (matches Screenshot 3)
+    root.appendChild(el('section', { className: 'grid-3' }, [
+      el('div', { className: 'card' }, [
+        el('div', { className: 'card-head', style: 'margin-bottom:4px;' }, [
+          el('h3', { className: 'card-title', text: 'Daily API Calls' }),
+          el('span', { className: 'badge badge-blue', text: fmtNum(dt.dailyApiCalls) + ' / day' })
+        ]),
+        buildLineChart(dt.apiCallsSeries, { legend: 'Total Calls', color: '#1a73e8' })
+      ]),
+      el('div', { className: 'card' }, [
+        el('div', { className: 'card-head', style: 'margin-bottom:4px;' }, [
+          el('h3', { className: 'card-title', text: 'Daily Tool Calls' }),
+          el('span', { className: 'badge badge-blue', text: fmtNum(dt.dailyToolCalls) + ' / day' })
+        ]),
+        buildLineChart(dt.toolCallsSeries, { legend: 'Tool Calls Count', color: '#0f766e' })
+      ]),
+      el('div', { className: 'card' }, [
+        el('div', { className: 'card-head', style: 'margin-bottom:4px;' }, [
+          el('h3', { className: 'card-title', text: 'Daily Tool Calls Accepted' }),
+          el('span', { className: 'badge badge-green', text: acceptRate.toFixed(1) + '% accepted' })
+        ]),
+        buildLineChart(dt.toolAcceptedSeries, { legend: 'Tool Calls Accepted Count', color: '#137333' })
+      ])
+    ]));
+
+    // Top Skills Invoked
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Top Antigravity Skills & Slash Commands Invoked' }),
+        el('span', { className: 'badge badge-neutral', text: 'Project Scope' })
+      ]),
+      el('div', { className: 'bar-list' }, (dt.topSkills || []).map((sk) => el('div', { className: 'bar-row' }, [
+        el('div', { className: 'bar-meta' }, [
+          el('span', { className: 'mono', style: 'font-weight:600;', text: sk.name }),
+          el('span', { className: 'bar-right', text: fmtNum(sk.calls) + ' invocations' })
+        ]),
+        el('div', { className: 'bar-track' }, [
+          el('div', { className: 'bar-fill', style: 'width:' + Math.max(4, sk.pct) + '%;' })
+        ])
+      ])))
+    ]));
+  }
+
+  function renderDashUsageSpend(root, snap) {
+    const us = snap.usageSpend || {};
+    root.appendChild(el('div', { className: 'notice-box info' }, [
+      el('strong', { text: 'Pooled Quotas (Location: ' + (us.location || 'us') + '): ' }),
+      el('span', { text: 'Quotas are pooled per subscription tier and shared by all users in this project. ' + (us.dailyResetNote || '') })
+    ]));
+
+    // Pooled Quota Layers matching Screenshot 2
+    const layersCard = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Usage & Pooled Quota Utilization by Layer' }),
+        el('span', { className: 'badge badge-blue', text: 'Gemini Enterprise + Coding Tools' })
+      ]),
+      el('div', { style: 'display:flex;flex-direction:column;gap:14px;' }, (us.pooledLayers || []).map((grp) => el('div', null, [
+        el('div', { style: 'font-weight:700;font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(--border);', text: grp.layer }),
+        el('div', { className: 'bar-list' }, (grp.items || []).map((item) => {
+          const p = pct(item.used, item.limit);
+          const usedStr = item.isCurrency ? (fmtUsd(item.used) + ' of ' + fmtUsd(item.limit) + ' / week') : (fmtNum(item.used) + ' of ' + fmtNum(item.limit) + ' ' + item.unit);
+          return el('div', { className: 'bar-row' }, [
+            el('div', { className: 'bar-meta' }, [
+              el('span', { className: 'bar-label', text: item.name }),
+              el('div', { className: 'bar-right' }, [
+                el('span', { style: 'color:var(--text-muted);', text: usedStr }),
+                el('span', { className: 'badge ' + (p > 80 ? 'badge-amber' : 'badge-blue'), text: p.toFixed(0) + '%' })
+              ])
+            ]),
+            el('div', { className: 'bar-track' }, [
+              el('div', { className: 'bar-fill ' + (p > 80 ? 'amber' : ''), style: 'width:' + p.toFixed(1) + '%;' })
+            ])
+          ]);
+        }))
+      ])))
+    ]);
+    root.appendChild(layersCard);
+
+    // Zone 2 Cloud Floor Spend Breakdown
+    const budgetPct = pct(us.mtdSpendUsd || 0, us.monthlyBudgetFloorUsd || 1);
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Zone 2 Ring-Fenced Cloud Floor & Service Breakdown' }),
+        el('span', { className: 'badge ' + (budgetPct > 85 ? 'badge-amber' : 'badge-green'), text: fmtUsd(us.mtdSpendUsd) + ' / ' + fmtUsd(us.monthlyBudgetFloorUsd) + ' MTD (' + budgetPct.toFixed(0) + '%)' })
+      ]),
+      el('div', { className: 'table-wrap' }, [
+        el('table', null, [
+          el('thead', null, [el('tr', null, [el('th', { text: 'Service / Layer' }), el('th', { text: 'MTD Spend' }), el('th', { text: 'Notes' })])]),
+          el('tbody', null, (us.byService || []).map((s) => el('tr', null, [
+            el('td', { style: 'font-weight:600;', text: s.service }),
+            el('td', { className: 'mono', text: fmtUsd(s.costUsd) }),
+            el('td', { style: 'color:var(--text-muted);', text: s.note })
+          ])))
+        ])
+      ])
+    ]));
+  }
+
+  function renderDashManagedUsers(root, snap) {
+    const mu = snap.managedUsers || {};
+
+    // Gemini Enterprise Licenses Table (matches Screenshot 1)
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Gemini Enterprise Licenses' }),
+        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
+          el('span', { className: 'badge ' + (mu.autoAssignLicenses ? 'badge-green' : 'badge-neutral'), text: 'Auto-assign: ' + (mu.autoAssignLicenses ? 'ON (' + (mu.autoAssignSubId || '') + ')' : 'OFF') }),
+          el('span', { className: 'badge ' + (mu.autoUpdateExpired ? 'badge-blue' : 'badge-neutral'), text: 'Auto-update expired: ' + (mu.autoUpdateExpired ? 'ON' : 'OFF') })
+        ])
+      ]),
+      el('div', { className: 'table-wrap' }, [
+        el('table', null, [
+          el('thead', null, [el('tr', null, [
+            el('th', { text: 'Subscription ID' }), el('th', { text: 'Status' }), el('th', { text: 'Tier' }),
+            el('th', { text: 'Total' }), el('th', { text: 'Assigned' }), el('th', { text: 'Term Start' }), el('th', { text: 'Renewal' })
+          ])]),
+          el('tbody', null, (mu.subscriptions || []).map((s) => el('tr', null, [
+            el('td', { className: 'mono', text: s.id }),
+            el('td', null, [el('span', { className: 'badge ' + (s.status === 'Active' ? 'badge-green' : 'badge-neutral'), text: s.status })]),
+            el('td', { text: s.tier }),
+            el('td', { text: fmtNum(s.total) }),
+            el('td', { text: fmtNum(s.assigned) }),
+            el('td', { text: s.start }),
+            el('td', { style: 'color:var(--text-muted);', text: s.renewal })
+          ])))
+        ])
+      ])
+    ]));
+
+    // Users Filter & Roster (matches Screenshot 1 lower table)
+    const users = (mu.users || []).filter((u) => {
+      if (USER_STATE_FILTER !== 'all' && u.state.toLowerCase().indexOf(USER_STATE_FILTER) < 0) return false;
+      if (!USER_FILTER.trim()) return true;
+      return (u.email + ' ' + u.license + ' ' + u.state).toLowerCase().includes(USER_FILTER.trim().toLowerCase());
+    });
+
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Licensed Users & Activity' }),
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
+          el('input', {
+            className: 'input',
+            style: 'max-width:210px;',
+            placeholder: 'Filter email or license...',
+            value: USER_FILTER,
+            onInput: (e) => { USER_FILTER = e.target.value || ''; render(); }
+          }),
+          ...['all', 'active', 'dormant'].map((st) => el('button', {
+            type: 'button',
+            className: 'chip' + (USER_STATE_FILTER === st ? ' active' : ''),
+            text: st === 'all' ? 'All' : st === 'active' ? 'Active' : 'Dormant >30d',
+            onClick: () => { USER_STATE_FILTER = st; render(); }
+          }))
+        ])
+      ]),
+      el('div', { className: 'table-wrap' }, [
+        el('table', null, [
+          el('thead', null, [el('tr', null, [
+            el('th', { text: 'Email Address' }), el('th', { text: 'License' }),
+            el('th', { text: 'Date Assigned' }), el('th', { text: 'Last Used' }), el('th', { text: 'Status' })
+          ])]),
+          el('tbody', null, users.map((u) => el('tr', null, [
+            el('td', { className: 'mono', text: u.email }),
+            el('td', { text: u.license }),
+            el('td', { text: u.assigned }),
+            el('td', { text: u.lastUsed }),
+            el('td', null, [el('span', { className: 'badge ' + (u.state === 'Active' ? 'badge-green' : 'badge-amber'), text: u.state })])
+          ])))
+        ])
+      ])
+    ]));
+  }
+
+  function renderDashDataStores(root, snap) {
+    const stores = snap.dataStores || [];
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('div', null, [
+          el('h3', { className: 'card-title', text: 'Connected Data Stores & Grounding Connectors (' + stores.length + ')' }),
+          el('p', { className: 'card-sub', text: 'Audit SharePoint nested SPWeb subsites, Sites.Selected Read-first permissions, and WIF ACL sync before rollout.' })
+        ]),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-sky btn-sm',
+          text: 'Run SharePoint Pre-Flight \u2192',
+          onClick: () => runInAgent('/admin-sharepoint-preflight Generate the 5-section read-only Windows PowerShell Day-0 SharePoint Data Ingestion pre-flight script for project <YOUR_PROJECT_ID>.')
+        })
+      ]),
+      el('div', { className: 'table-wrap' }, [
+        el('table', null, [
+          el('thead', null, [el('tr', null, [
+            el('th', { text: 'Data Store' }), el('th', { text: 'Connector' }), el('th', { text: 'Indexed Items' }),
+            el('th', { text: 'ACL / Grounding Mode' }), el('th', { text: 'Status' }), el('th', { text: 'Last Sync' })
+          ])]),
+          el('tbody', null, stores.map((d) => el('tr', null, [
+            el('td', { className: 'mono', style: 'font-weight:600;', text: d.name }),
+            el('td', { text: d.connector }),
+            el('td', { text: fmtNum(d.docs) }),
+            el('td', { text: d.aclMode }),
+            el('td', null, [el('span', { className: 'badge ' + (d.syncStatus === 'Healthy' ? 'badge-green' : 'badge-amber'), text: d.syncStatus })]),
+            el('td', { style: 'color:var(--text-muted);', text: d.lastSync })
+          ])))
+        ])
+      ])
+    ]));
+  }
+
+  function renderSecurityTab(root) {
+    const cfg = (STATE && STATE.config) || {};
+    const snap = (STATE && STATE.snapshot) || {};
+    const sec = snap.security || {};
+    const auditDone = Boolean(snap.auditCompleted);
+    const pidLabel = hasActiveProject() ? cfg.projectId : (snap.projectId || 'Set Project ID');
+
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('div', null, [
+          el('h2', { className: 'card-title', text: 'Security & Compliance Posture · ' + pidLabel }),
+          el('p', { className: 'card-sub', text: auditDone ? 'Verified from live imported project audit snapshot.' : 'Showing baseline guardrails (Audit Pending) — run a read-only drift audit to verify live state.' })
+        ]),
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
+          el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Run 5-Point IAM Audit \u2192', onClick: () => runInAgent('/admin-iam-drift-audit Run a read-only 5-point IAM, Service Account key, and Cloud Run IAP posture audit on project <YOUR_PROJECT_ID>.') }),
+          el('button', { type: 'button', className: 'btn btn-sm', text: 'Check WIF Pools (Err 701) \u2192', onClick: () => runInAgent('/admin-wif-entra-setup List existing Workforce Identity Pools for project <YOUR_PROJECT_ID> org read-only and verify 1-provider IAP compliance.') })
+        ])
+      ]),
+      el('div', { className: 'grid-3' }, [
+        { k: 'CMEK Encryption', v: sec.cmekStatus || 'Pending Check', ok: auditDone },
+        { k: 'Authentication (WIF)', v: sec.authMode || 'Pending Check', ok: auditDone && sec.wifPoolSingleProvider },
+        { k: 'Resource Access Control', v: sec.resourceAccessControl || 'Pending Check', ok: auditDone && sec.orgPoliciesEnforced }
+      ].map((p) => el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: p.k }),
+        el('div', { style: 'font-weight:700;font-size:13.5px;margin:5px 0;', text: p.v }),
+        el('span', { className: 'badge ' + (p.ok ? 'badge-green' : 'badge-amber'), text: p.ok ? 'Verified' : 'Pending Live Audit' })
+      ])))
+    ]));
+
+    const checks = [
+      { name: 'Primitive Roles (roles/owner, roles/editor)', val: sec.primitiveRoles, ok: auditDone && sec.primitiveRoles === 0, target: '0 bindings' },
+      { name: 'Default Compute SA on Cloud Run', val: sec.defaultComputeSaServices, ok: auditDone && sec.defaultComputeSaServices === 0, target: '0 services' },
+      { name: 'Unauthenticated Cloud Run Endpoints', val: sec.unauthenticatedServices, ok: auditDone && sec.unauthenticatedServices === 0, target: '0 allUsers' },
+      { name: 'User-Managed SA JSON Keys', val: sec.userManagedSaKeys, ok: auditDone && sec.userManagedSaKeys === 0, target: '0 keys' },
+      { name: 'Org Policies (allowedIngress & Domain Sharing)', val: sec.orgPoliciesEnforced ? 'Configured' : 'Missing', ok: auditDone && sec.orgPoliciesEnforced, target: 'Enforced' },
+      { name: 'SharePoint Sites.Selected Least-Privilege', val: sec.sharepointReadOnly ? 'Read-Only Default' : 'Elevated', ok: auditDone && sec.sharepointReadOnly, target: 'Read-First' }
+    ];
+
+    root.appendChild(el('section', { className: 'grid-2' }, [
+      el('div', { className: 'card' }, [
+        el('div', { className: 'card-head' }, [
+          el('h3', { className: 'card-title', text: '6-Point Security Control Matrix' }),
+          el('span', { className: 'badge ' + (auditDone ? 'badge-green' : 'badge-amber'), text: auditDone ? 'Live Audit' : 'Pending Audit' })
+        ]),
+        el('div', { className: 'table-wrap' }, [
+          el('table', null, [
+            el('thead', null, [el('tr', null, [el('th', { text: 'Control' }), el('th', { text: 'Observed' }), el('th', { text: 'Status' })])]),
+            el('tbody', null, checks.map((c) => el('tr', null, [
+              el('td', { style: 'font-weight:600;', text: c.name }),
+              el('td', { className: 'mono', text: auditDone ? String(c.val) : 'Pending (' + c.target + ')' }),
+              el('td', null, [el('span', { className: 'badge ' + (!auditDone ? 'badge-amber' : c.ok ? 'badge-green' : 'badge-red'), text: !auditDone ? 'Pending' : c.ok ? 'PASS' : 'ACTION' })])
+            ])))
+          ])
+        ])
+      ]),
+      el('div', { className: 'card' }, [
+        el('div', { className: 'card-head' }, [
+          el('h3', { className: 'card-title', text: 'Zone 2 Cloud Run + IAP Service Inventory' }),
+          el('span', { className: 'badge badge-blue', text: (sec.cloudRunServices || []).length + ' Services' })
+        ]),
+        el('div', { className: 'table-wrap' }, [
+          el('table', null, [
+            el('thead', null, [el('tr', null, [el('th', { text: 'Service' }), el('th', { text: 'Runtime SA' }), el('th', { text: 'Auth' }), el('th', { text: 'Posture' })])]),
+            el('tbody', null, (sec.cloudRunServices || []).map((s) => el('tr', null, [
+              el('td', { className: 'mono', style: 'font-weight:600;', text: s.name }),
+              el('td', { className: 'mono', style: 'font-size:10.5px;', text: s.sa }),
+              el('td', { text: s.auth }),
+              el('td', null, [el('span', { className: 'badge badge-green', text: s.status })])
+            ])))
+          ])
+        ])
+      ])
+    ]));
+  }
+
+  function renderTokenomicsTab(root) {
+    const cfg = (STATE && STATE.config) || {};
+    const snap = (STATE && STATE.snapshot) || {};
+    const tk = snap.tokenomics || {};
+    const pidLabel = hasActiveProject() ? cfg.projectId : (snap.projectId || 'Set Project ID');
+
+    const simPoolUsd = SIM.seats * SIM.pupm;
+    const simActiveUsers = Math.max(1, Math.round(SIM.seats * (SIM.activePct / 100)));
+    const simCostPerActive = SIM.cloudFloor / simActiveUsers;
+    const poolBurnPct = pct(tk.mtdPoolBurnUsd || 0, tk.pooledQuotaUsd || 1);
+
+    // Billing & Quota Notice mirroring Screenshot 6
+    root.appendChild(el('div', { className: 'notice-box' }, [
+      el('strong', { text: 'Important Billing & Quota Rules (' + pidLabel + '): ' }),
+      el('span', { text: '1P Gemini Frontier models run inside pooled Gemini Enterprise seat quotas (2 meters: Thinking & Reasoning tokens + VM Sandbox). Third-party models (Anthropic Claude) are OFF by default, billed separately PayGo at list price outside pooled quota (0% FSP discount). Always configure Cloud Billing spend limits.' })
+    ]));
+
+    root.appendChild(el('section', { className: 'grid-4' }, [
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'Included Pooled Quota' }),
+        el('div', { className: 'kpi-val ge-green', style: 'font-size:22px;', text: fmtUsd(tk.pooledQuotaUsd) }),
+        el('div', { className: 'kpi-note', text: fmtNum(tk.seats) + ' seats \u00D7 ' + fmtUsd(tk.listPupmUsd) + ' list PUPM' })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'MTD Pool Utilization' }),
+        el('div', { className: 'kpi-val', text: poolBurnPct.toFixed(1) + '%' }),
+        el('div', { className: 'kpi-note', text: fmtUsd(tk.mtdPoolBurnUsd) + ' burned (Thinking ' + fmtUsd(tk.thinkingMeterUsd) + ' · VM ' + fmtUsd(tk.vmSandboxMeterUsd) + ')' })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: '3P Models (Anthropic)' }),
+        el('div', { className: 'kpi-val', style: 'font-size:18px;', text: tk.allow3pModels ? 'Enabled (PayGo)' : 'OFF (1P First)' }),
+        el('div', { className: 'kpi-note', text: '3P Spend MTD: ' + fmtUsd(tk.claudePaygoUsd || 0) })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'PayGo Above Quota' }),
+        el('div', { className: 'kpi-val', style: 'font-size:18px;', text: tk.paygoAboveQuotaEnabled ? 'Enabled' : 'Capped / OFF' }),
+        el('div', { className: 'kpi-note', text: 'Cloud Floor: ' + fmtUsd(tk.monthlyCloudFloorUsd) + ' / mo' })
+      ])
+    ]));
+
+    // Interactive What-If Floor & Quota Estimator + 3P Model Governance Matrix (Screenshot 6)
+    const simCard = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Floor-First Commercial & Quota Simulator' }),
+        el('span', { className: 'badge badge-blue', text: 'Interactive Estimate' })
+      ]),
+      el('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, [
+        el('div', { className: 'slider-row' }, [
+          el('div', { className: 'bar-meta' }, [el('span', { text: 'Licensed Seats' }), el('strong', { text: fmtNum(SIM.seats) })]),
+          el('input', { type: 'range', min: '50', max: '10000', step: '50', value: SIM.seats, onInput: (e) => { SIM.seats = Number(e.target.value); render(); } })
+        ]),
+        el('div', { className: 'slider-row' }, [
+          el('div', { className: 'bar-meta' }, [el('span', { text: 'Active Builder %' }), el('strong', { text: SIM.activePct + '% (' + fmtNum(simActiveUsers) + ' builders)' })]),
+          el('input', { type: 'range', min: '5', max: '100', step: '1', value: SIM.activePct, onInput: (e) => { SIM.activePct = Number(e.target.value); render(); } })
+        ]),
+        el('div', { className: 'slider-row' }, [
+          el('div', { className: 'bar-meta' }, [el('span', { text: 'Ring-Fenced Zone 2 Cloud Floor (Monthly)' }), el('strong', { text: fmtUsd(SIM.cloudFloor) + ' / mo' })]),
+          el('input', { type: 'range', min: '500', max: '25000', step: '250', value: SIM.cloudFloor, onInput: (e) => { SIM.cloudFloor = Number(e.target.value); render(); } })
+        ]),
+        el('div', { className: 'notice-box info' }, [
+          el('div', { style: 'font-weight:700;margin-bottom:3px;', text: 'Projected Pooled Quota: ' + fmtUsd(simPoolUsd) + ' / mo  |  Zone 2 Floor / Active Builder: $' + simCostPerActive.toFixed(2) }),
+          el('div', { style: 'font-size:11.5px;color:var(--text-muted);', text: 'Anchor Day-1 activation inside pooled seats + ring-fenced floor before expanding into multi-year FSP or GCP commits.' })
+        ])
+      ])
+    ]);
+
+    // Anthropic Models Read-Only Governance Posture (mirrors Screenshot 6)
+    const modelsCard = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('div', null, [
+          el('h3', { className: 'card-title', text: 'AI Developer Tools — 3P Model Posture (Read-Only)' }),
+          el('p', { className: 'card-sub', text: 'Default policy: 1P Gemini Frontier first; enable 3P models only on explicit budget approval.' })
+        ]),
+        el('button', { type: 'button', className: 'btn btn-sm', text: 'Run _AllSpans Check \u2192', onClick: () => runInAgent('/admin-model-lifecycle Run the read-only Cloud Trace _AllSpans SQL query on project <YOUR_PROJECT_ID> to inventory active models.') })
+      ]),
+      el('div', { style: 'border:1px solid var(--border);border-radius:9px;overflow:hidden;' }, (tk.thirdPartyModels || []).map((m) => el('div', { className: 'toggle-row' }, [
+        el('span', { text: m.name }),
+        el('div', { style: 'display:flex;align-items:center;gap:8px;' }, [
+          el('span', { style: 'font-size:11px;color:var(--text-muted);', text: m.enabled ? 'ON (PayGo)' : 'OFF' }),
+          el('span', { className: 'toggle-pill' + (m.enabled ? ' on' : '') })
+        ])
+      ])))
+    ]);
+
+    root.appendChild(el('div', { className: 'grid-2' }, [simCard, modelsCard]));
+
+    // Active 1P Model Utilization (_AllSpans)
+    const maxCalls = Math.max(1, ...(tk.models || []).map((m) => m.calls || 0));
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: '1P Model Utilization (_AllSpans Telemetry)' }),
+        el('span', { className: 'badge badge-green', text: 'Pre-Disable Impact Guard' })
+      ]),
+      el('div', { className: 'bar-list' }, (tk.models || []).map((m) => el('div', { className: 'bar-row' }, [
+        el('div', { className: 'bar-meta' }, [
+          el('span', { className: 'mono', style: 'font-weight:600;', text: m.model }),
+          el('div', { className: 'bar-right' }, [
+            el('strong', { text: fmtNum(m.calls) + ' calls' }),
+            el('span', { className: 'badge ' + (String(m.status).includes('GA') ? 'badge-green' : 'badge-amber'), text: m.status })
+          ])
+        ]),
+        el('div', { className: 'bar-track' }, [
+          el('div', { className: 'bar-fill', style: 'width:' + pct(m.calls, maxCalls).toFixed(1) + '%;' })
+        ])
+      ])))
+    ]));
+  }
+
+  function renderPermissionsTab(root) {
+    const cfg = (STATE && STATE.config) || {};
+    const tiers = (STATE && STATE.roleTiers) || [];
+    const filtered = tiers.filter((r) => ACTIVE_ROLE_TIER === 'all' || r.tier === ACTIVE_ROLE_TIER);
+    const pid = hasActiveProject() ? cfg.projectId : '<YOUR_PROJECT_ID>';
+
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('div', null, [
+          el('h2', { className: 'card-title', text: 'Permissions, Security Groups & Org Policy Guardrails' }),
+          el('p', { className: 'card-sub', text: 'Strict Least-Privilege is the default profile: resource-scoped actAs on wvapp-runtime only, zero permanent iam.serviceAccountAdmin for deployers, mandatory Org Policies.' })
+        ]),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-primary btn-sm',
+          text: 'Dry-Run Bootstrap Plan \u2192',
+          onClick: () => runInAgent('/admin-project-bootstrap Inspect project <YOUR_PROJECT_ID> (region <YOUR_REGION>) read-only and print the strict least-privilege dry-run provisioning plan.')
+        })
+      ]),
+      el('div', { className: 'chip-row', style: 'margin-bottom:10px;' }, [
+        { id: 'strict', label: 'Strict Least-Privilege (Default)' },
+        { id: 'sandbox', label: 'Zone 2 Sandbox (Non-Prod Only)' },
+        { id: 'bootstrap', label: 'IT Bootstrap-Only (JIT / PAM)' },
+        { id: 'all', label: 'All Tiers' }
+      ].map((t) => el('button', {
+        type: 'button',
+        className: 'chip' + (ACTIVE_ROLE_TIER === t.id ? ' active' : ''),
+        text: t.label,
+        onClick: () => { ACTIVE_ROLE_TIER = t.id; render(); }
+      }))),
+      el('div', { className: 'table-wrap' }, [
+        el('table', null, [
+          el('thead', null, [el('tr', null, [el('th', { text: 'Role / Org Policy' }), el('th', { text: 'Profile Tier' }), el('th', { text: 'Purpose & Scope Boundary' })])]),
+          el('tbody', null, filtered.map((r) => el('tr', null, [
+            el('td', { className: 'mono', style: 'font-weight:600;', text: r.role }),
+            el('td', null, [el('span', { className: 'badge ' + (r.tier === 'strict' ? 'badge-green' : r.tier === 'sandbox' ? 'badge-blue' : 'badge-amber'), text: r.group })]),
+            el('td', { style: 'color:var(--text-muted);', text: r.scope })
+          ])))
+        ])
+      ])
+    ]));
+
+    // Shared Runtime Service Account Card
+    root.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Pre-Bound Shared Runtime Service Account' }),
+        el('span', { className: 'badge badge-green', text: 'Replaces Default Compute SA' })
+      ]),
+      el('div', { className: 'mono', style: 'margin-bottom:6px;font-weight:600;', text: 'wvapp-runtime@' + pid + '.iam.gserviceaccount.com' }),
+      el('div', { style: 'font-size:12px;color:var(--text-muted);', text: 'Data-plane roles only: roles/datastore.user, roles/cloudsql.client, roles/cloudsql.instanceUser, roles/bigquery.jobUser, roles/bigquery.dataViewer. Deployer group receives roles/iam.serviceAccountUser scoped strictly to this single SA resource.' })
+    ]));
+
+    // Collapsible Layer 3 Zero-Code Customer Config Export (replaces removed User Handoff tab)
+    const l3Card = el('section', { className: 'card' }, [
+      el('div', { className: 'card-head', style: 'margin-bottom:' + (LAYER3_OPEN ? '10px' : '0') + ';' }, [
+        el('div', null, [
+          el('h3', { className: 'card-title', text: 'Layer 3 Zero-Code Customer Config (MDM / Drive Template)' }),
+          el('p', { className: 'card-sub', text: 'Export validated agency-config.json (Intune / Jamf / GPO) and Antigravity Templates config for /deploy-cloudrun.' })
+        ]),
+        el('button', { type: 'button', className: 'btn btn-sm', text: LAYER3_OPEN ? 'Hide Config Generator' : 'Configure & Export', onClick: () => { LAYER3_OPEN = !LAYER3_OPEN; render(); } })
+      ])
+    ]);
+
+    if (LAYER3_OPEN) {
+      const fProj = el('input', { className: 'input', value: hasActiveProject() ? cfg.projectId : '', placeholder: 'my-agency-project-id' });
+      const fReg = el('input', { className: 'input', value: cfg.region || 'us-east4', placeholder: 'us-east4' });
+      const fDom = el('input', { className: 'input', value: cfg.domain || '', placeholder: 'agency.gov' });
+      const fGrp = el('input', { className: 'input', value: cfg.groupEmail || '', placeholder: 'wv-cloudrun-deployers@agency.gov' });
+      const preview = el('pre', { className: 'pre-code' });
+
+      const refreshPreview = () => {
+        const pVal = fProj.value.trim() || '<YOUR_PROJECT_ID>';
+        const dVal = (fDom.value.trim() || '<YOUR_DOMAIN>').replace(/^@/, '');
+        preview.textContent = JSON.stringify({
+          schemaVersion: '1.0',
+          org: { displayName: 'State of West Virginia', domain: dVal },
+          gcp: {
+            defaultProjectId: pVal,
+            region: fReg.value.trim() || 'us-east4',
+            accessMode: 'iap',
+            authorizedPrincipal: 'group:' + (fGrp.value.trim() || 'wv-cloudrun-deployers@' + dVal),
+            runtimeServiceAccount: 'wvapp-runtime@' + pVal + '.iam.gserviceaccount.com',
+            createServiceAccountIfMissing: false,
+            securityProfile: 'strict-least-privilege'
+          }
+        }, null, 2);
+      };
+      [fProj, fReg, fDom, fGrp].forEach((i) => i.addEventListener('input', refreshPreview));
+      refreshPreview();
+
+      l3Card.appendChild(el('div', { className: 'grid-2', style: 'margin-bottom:10px;' }, [
+        el('label', null, [el('div', { className: 'kpi-label', text: 'GCP Project ID' }), fProj]),
+        el('label', null, [el('div', { className: 'kpi-label', text: 'Region' }), fReg]),
+        el('label', null, [el('div', { className: 'kpi-label', text: 'Identity Domain' }), fDom]),
+        el('label', null, [el('div', { className: 'kpi-label', text: 'Authorized Deployer Security Group' }), fGrp])
+      ]));
+      l3Card.appendChild(preview);
+      l3Card.appendChild(el('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:8px;' }, [
+        el('button', {
+          type: 'button',
+          className: 'btn btn-sm',
+          text: 'Copy JSON',
+          onClick: async () => {
+            if (navigator.clipboard) await navigator.clipboard.writeText(preview.textContent).catch(() => {});
+            showToast('Copied Layer 3 agency-config.json');
+          }
+        }),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-primary btn-sm',
+          text: 'Validate & Save Locally',
+          onClick: async () => {
+            const res = await fetch('/api/layer3/save', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                projectId: fProj.value.trim(),
+                region: fReg.value.trim(),
+                domain: fDom.value.trim(),
+                groupEmail: fGrp.value.trim(),
+                accessMode: 'iap',
+                profile: 'strict-least-privilege'
+              })
+            });
+            const out = await res.json();
+            if (!out.ok) { showToast(out.error || 'Validation failed'); return; }
+            STATE.config = out.config;
+            renderProjectHeader();
+            showToast('Saved validated Layer 3 config & Antigravity Templates');
+          }
+        })
+      ]));
+    }
+    root.appendChild(l3Card);
+  }
+
+  function switchTab(nextTab) {
+    ACTIVE_TAB = nextTab;
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-tab') === ACTIVE_TAB);
+    });
     render();
-  });
-});
-const pillBtn = document.getElementById('btn-project-pill');
-if (pillBtn) pillBtn.addEventListener('click', () => {
-  PROJECT_DRAWER_OPEN = !PROJECT_DRAWER_OPEN;
-  renderProjectHeader();
-});
-const refBtn = document.getElementById('btn-refresh');
-if (refBtn) refBtn.addEventListener('click', loadState);
+  }
 
-loadState();
+  function render() {
+    const root = document.getElementById('view-root');
+    if (!root || !STATE) return;
+    root.textContent = '';
+    if (ACTIVE_TAB === 'admin') renderAdminHome(root);
+    else if (ACTIVE_TAB === 'playbooks') renderPlaybooks(root);
+    else if (ACTIVE_TAB === 'dashboards') renderDashboards(root);
+    else if (ACTIVE_TAB === 'security') renderSecurityTab(root);
+    else if (ACTIVE_TAB === 'tokenomics') renderTokenomicsTab(root);
+    else if (ACTIVE_TAB === 'permissions') renderPermissionsTab(root);
+  }
+
+  function init() {
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab') || 'admin'));
+    });
+    const pillBtn = document.getElementById('btn-project-pill');
+    if (pillBtn) pillBtn.addEventListener('click', () => { PROJECT_DRAWER_OPEN = !PROJECT_DRAWER_OPEN; renderProjectHeader(); });
+    const themeBtn = document.getElementById('btn-theme');
+    if (themeBtn) themeBtn.addEventListener('click', () => {
+      const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    });
+    const refBtn = document.getElementById('btn-refresh');
+    if (refBtn) refBtn.addEventListener('click', () => { loadState(); showToast('Reloaded local state & gcloud configs'); });
+    loadState();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

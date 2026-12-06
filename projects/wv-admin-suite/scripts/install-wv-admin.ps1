@@ -1,10 +1,19 @@
-# Opt-in Windows PowerShell 5.1+ installer for West Virginia Antigravity Admin Suite (PF-WV-ADMIN) - strictly inside ~/.gemini/config/
+# Opt-in tag-pinned Windows PowerShell 5.1+ installer for West Virginia Antigravity Admin Suite (PF-WV-ADMIN v1.2.0)
+param([string]$Ref = "")
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$RepoRef = if ($Ref) { $Ref } elseif ($env:WV_ADMIN_REF) { $env:WV_ADMIN_REF } else { "wv-admin-v1.2.0" }
+if ($RepoRef -notmatch '^[a-zA-Z0-9._/-]{1,80}$' -or $RepoRef.Contains('..') -or $RepoRef.StartsWith('/')) {
+  throw "Invalid release tag/ref: $RepoRef"
+}
+
 $ConfigRoot = Join-Path $env:USERPROFILE ".gemini\config"
 $Stage = Join-Path $ConfigRoot ".install_stage_wv-admin-center"
 $PluginsDir = Join-Path $ConfigRoot "plugins"
-$ZipUrl = if ($env:AGY_ADMIN_ZIP_URL) { $env:AGY_ADMIN_ZIP_URL } else { "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/main/projects/wv-admin-suite/dist/wv-admin-suite.zip" }
-$ShaUrl = if ($env:AGY_ADMIN_SHA_URL) { $env:AGY_ADMIN_SHA_URL } else { "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/main/projects/wv-admin-suite/dist/wv-admin-suite.zip.sha256" }
+$BaseUrl = "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$RepoRef/projects/wv-admin-suite/dist"
+$ZipUrl = "$BaseUrl/wv-admin-suite.zip"
+$ShaUrl = "$BaseUrl/wv-admin-suite.zip.sha256"
 
 New-Item -ItemType Directory -Force -Path $PluginsDir, $Stage | Out-Null
 try {
@@ -14,13 +23,13 @@ try {
   Invoke-WebRequest -UseBasicParsing -Uri $ShaUrl -OutFile $ShaPath
   $Expected = (Get-Content -Raw $ShaPath).Trim().Split()[0].ToLowerInvariant()
   $Actual = (Get-FileHash -Algorithm SHA256 -Path $ZipPath).Hash.ToLowerInvariant()
-  if ($Expected -ne $Actual) { throw "SHA-256 mismatch: expected $Expected, got $Actual" }
+  if (-not $Expected -or $Expected -ne $Actual) { throw "SHA-256 mismatch: expected $Expected, got $Actual" }
   $Unpacked = Join-Path $Stage "unpacked"
   Expand-Archive -Path $ZipPath -DestinationPath $Unpacked -Force
   $Target = Join-Path $PluginsDir "wv-admin-center"
   if (Test-Path $Target) { Remove-Item -Recurse -Force $Target }
   Copy-Item -Recurse -Force (Join-Path $Unpacked "plugins\wv-admin-center") $Target
-  Write-Host "Installed WV Admin Center (PF-WV-ADMIN) cleanly into $Target."
+  Write-Host "Installed WV Admin Center (PF-WV-ADMIN ref: $RepoRef) cleanly into $Target."
 } finally {
   if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
 }
