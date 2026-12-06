@@ -17,7 +17,9 @@
     badge: 'Monday Drop \u00B7 /wv-sheets-pro',
     summary:
       'Audit Excel & Sheets formulas for errors/hardcodes, clean messy exports, and build 4-tab WV budget models with /wv-sheets-pro.',
-    ctaLabel: 'Open WV Skills \u2192',
+    ctaLabel: 'Try /wv-sheets-pro \u2192',
+    ctaPrompt:
+      '/wv-sheets-pro Audit my agency budget export for broken formulas, hardcoded overrides, and subtotal double-counting, then build a clean 4-tab West Virginia budget & variance workbook with a plain-English CFO summary.',
   };
 
   function isWhatsNewDismissed(ctx) {
@@ -63,7 +65,12 @@
           id: 'btn-whats-new-cta',
           text: BUNDLED_WEEKLY_DROP.ctaLabel,
           onClick: function () {
-            if (typeof ctx.openSkillsExtension === 'function') {
+            if (typeof ctx.markMasteryStep === 'function') {
+              ctx.markMasteryStep('run-skill');
+            }
+            if (typeof ctx.dispatchPrompt === 'function') {
+              ctx.dispatchPrompt(BUNDLED_WEEKLY_DROP.ctaPrompt, '/wv-sheets-pro');
+            } else if (typeof ctx.openSkillsExtension === 'function') {
               ctx.openSkillsExtension();
             }
           },

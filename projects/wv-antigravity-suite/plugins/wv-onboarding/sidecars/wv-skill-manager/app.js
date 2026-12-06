@@ -2259,6 +2259,9 @@
           matching.map((skill) => {
             const cardKey = (skill.plugin || key) + ':' + skill.id;
             const badges = [];
+            if (skill.isNew && !skill.isPersonalCopy && !skill.overriddenByPersonal) {
+              badges.push(el('span', { className: 'badge badge-gold', text: skill.newBadge || 'NEW \u00B7 Monday Drop' }));
+            }
             if (skill.isPersonalCopy) {
               badges.push(
                 el('span', {

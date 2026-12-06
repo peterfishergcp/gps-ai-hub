@@ -1,5 +1,5 @@
 {
-  "suiteVersion": "2.4.1",
+  "suiteVersion": "2.4.2",
   "updatedAt": "2026-12-06T20:45:00Z",
   "skillCount": 43,
   "skillManifest": {
@@ -163,9 +163,9 @@
     "refresh-skills-automation": {
       "plugin": "wv-onboarding",
       "skill": "refresh-skills-automation",
-      "treeSha256": "049e60cfda70429f",
+      "treeSha256": "b6b849cf8638d886",
       "files": {
-        "SKILL.md": "84d22c35303a50a712201b58de6731b338d68d323153ac95af6ef7116db0c364"
+        "SKILL.md": "f3ae8a1e5bd1cf983876897dc3b980192dc727e49eb6060492d214de24036ff5"
       }
     },
     "token-usage": {
@@ -190,12 +190,12 @@
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "638d96f4e0449291",
+      "treeSha256": "1e8573ff73abb258",
       "files": {
-        "SKILL.md": "4678a98bb7c1b84a074e60da8e93dab6e09c638f2c5c9647d989259ab44cfbda",
-        "scripts/incremental-sync.mjs": "2de0c11f63a08181e9566eb44e4c12fdacb566cdaf16852d60ac762585a00c21",
-        "scripts/install-wv-suite.ps1": "45a867cd7d5e1787e08ee59b9f9dd880fa7c6989d8f9bcc9afae2fa755ff64b7",
-        "scripts/install-wv-suite.sh": "f83c2fda338c53c3b245054acb54f5da01377379d145e29347e86921067b18d6"
+        "SKILL.md": "b71f1861bb0823cf93921703cb4ea02250c66aa3af3c79716057826a0b970b79",
+        "scripts/incremental-sync.mjs": "8e38d12e1dfa9b55f5d5e59dda1c83a1e3b1bbb44ad616b04a12a5f570927860",
+        "scripts/install-wv-suite.ps1": "bb22c71ef6ceb6185d3e7184795ea12fb78507374554cd877199918d8099adc0",
+        "scripts/install-wv-suite.sh": "edb57c9550f211c2ab074b2faae8e2fe95d5cb1c129dc749619986b1fdeef79c"
       }
     },
     "deep-research": {
@@ -394,7 +394,7 @@
       "sidecar": "wv-design-preview",
       "files": {
         "app.js": "69dcab5b8817b3dcfb327f1d8879195c81868f86f7f7b0637b0fcd836855d904",
-        "index.html": "33b7c6e5b4c5b4cbf2954a3f659b9bcfb18848a80c9cc57ea76d9ed3446a2ffb",
+        "index.html": "b31b4ecfef665bd74a0df366723fb5990478ae29ed453351945e399d45440ac5",
         "main.mjs": "081ee1d3baf3bd99dec84526aa2477ca6142a41d57e145187c86a69f59754142",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "bf600d3d819920bedcf8f7ab983faf69d1300d9d2c6e47c3845bffb1a2f0a148",
@@ -408,14 +408,14 @@
       "plugin": "wv-onboarding",
       "sidecar": "wv-skill-manager",
       "files": {
-        "app.js": "8010e313bb82b8efd28ea0da3a24b4e07b488fc9d8275021729b64e449bcf061",
-        "index.html": "89bd261a7592cc946c8e0e03b027e655b85843fbf4b63ab3862f0989c9db1ed3",
+        "app.js": "c2f60dd5c8e6f1f0e7cec009ff5e5abe3c23d24dc8f707652a5ffa5d67584bba",
+        "index.html": "8552ea96b64ea0c057e826ebd4c6efdddc6629c43aca325e78643415b6ca8c18",
         "main.mjs": "9e2fd5139a88170aafd1ccbd2df061fa8040c49eb7069ab81737947ee0d91709",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "a822729bb64fbb3e21cff8b9e5261598b79da2685537ce03b22355f292a397e0",
+        "seed_prompts_catalog.mjs": "b043631268f2f6cc241b70f2e3e7d6aed9b4ecd9aae4e341392b3bbd2aabb0b6",
         "sidecar.json": "e94ac7b48fc28a64723f802cae24f09efefbb40a92b7d8af14bd2c3d3f0cbfd7",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "c05a985c1785ec648cdf9d2de287b1960f8333b289a2dcd8a6c110e650619d3f",
+        "styles.css": "1f6ef4e8d7b29661156eb867856c0ff23cf4f0761be876703925efa3d114d01e",
         "token_meter.mjs": "2501074e7715e7b2c9d52fa481eb7435a6eb594e5121facd5814eca681ef478b",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
         "vertex_live_bridge.mjs": "c84ef609d410cd5cb14b36aa09f3250f013583395bfcd02f09f45d4591da16c8",
@@ -434,8 +434,8 @@
       "sidecar": "wv-antigravity-ui",
       "files": {
         "antigravity_updates.mjs": "124c4a1f33b3015df47a80a3e5055eac287691837e6f493dd374eebcdcf4e3a4",
-        "app.js": "205d79647dd835fc911e85b680f44bca78c2ec4accdf697339a6757963b67cd6",
-        "index.html": "918310d67192518e18d4f4f204b003bd88d4394904cb82e07d9bcacf9f0a671e",
+        "app.js": "9cdc1a3d395f49416e558c029cbe53624215195498bf1af944b638528bfbf0c5",
+        "index.html": "8f671131ffdd1df91596993a399c73cf0c5f06334f601ba0be7c980b9af7dc93",
         "main.mjs": "bd80192cb47c228e872221d641f75807b8ff19d30bc6f1b16e193c982e6998e7",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "26399871e0f7fd6f0d5c3f7f77af06ad8b68078ea41859aa7e80e31cbadf41b4",
@@ -444,7 +444,7 @@
         "styles.css": "3b98e04bd47a540d0b79fa6deccad16c8cff99c552c4e82e76e30e8cc62ac46a",
         "token_meter.mjs": "2501074e7715e7b2c9d52fa481eb7435a6eb594e5121facd5814eca681ef478b",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
-        "tokeneconomics_and_updates_ui.js": "ddffe5951b5f518715bd4d5cc54cb674fe5d8588a7176297e79395fdc3b376c5",
+        "tokeneconomics_and_updates_ui.js": "5dd2b3d5c84472ef4c6884de8d157dfba99ac561ceb700f45afed612209609ad",
         "assets/emoji/1f30a.png": "2208a96a3aff677dbd44c036ee9eca6b5722476896e04bb26ce0ae25577382a9",
         "assets/emoji/1f36a.png": "805abcbda345abaad5fbb8ef825a7dcc3cf6a0d0431a76a166a825225e939214",
         "assets/emoji/1f48e.png": "b4ccf3e216b2e34b9bac35eebde66480f35f1d68a05f4d79096d4517e63167e9",
