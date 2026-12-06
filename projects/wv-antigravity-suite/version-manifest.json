@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.4.0",
-  "updatedAt": "2026-12-04T03:55:00Z",
+  "suiteVersion": "2.4.1",
+  "updatedAt": "2026-12-06T20:45:00Z",
   "skillCount": 43,
   "skillManifest": {
     "automations": {
@@ -163,9 +163,9 @@
     "refresh-skills-automation": {
       "plugin": "wv-onboarding",
       "skill": "refresh-skills-automation",
-      "treeSha256": "8c2acda9ec7e0f60",
+      "treeSha256": "049e60cfda70429f",
       "files": {
-        "SKILL.md": "91d946ef58610bdf4efbff6e59015f1a0ee7e2217eb8f70a2426953b0b4ed2f9"
+        "SKILL.md": "84d22c35303a50a712201b58de6731b338d68d323153ac95af6ef7116db0c364"
       }
     },
     "token-usage": {
@@ -190,12 +190,12 @@
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "3c6e9ccf5e65653e",
+      "treeSha256": "638d96f4e0449291",
       "files": {
-        "SKILL.md": "e823d39ce16bd2e7f1f4bdde494c232bca62d7d9ff8a99a2001a4d595b271ce6",
-        "scripts/incremental-sync.mjs": "6201de27484e8e682a6ea90695d9d161630ae3a86dc3be11e3c5eaa02ae6a95e",
-        "scripts/install-wv-suite.ps1": "a0701bab356ae07296fc40f36c6c941cd1c968c40b65dc492e3a23d82d0c47ae",
-        "scripts/install-wv-suite.sh": "78a20539775a563e382bca9c8ca5e804c09365b5b54c04ebb14713d0ecaa02b6"
+        "SKILL.md": "4678a98bb7c1b84a074e60da8e93dab6e09c638f2c5c9647d989259ab44cfbda",
+        "scripts/incremental-sync.mjs": "2de0c11f63a08181e9566eb44e4c12fdacb566cdaf16852d60ac762585a00c21",
+        "scripts/install-wv-suite.ps1": "45a867cd7d5e1787e08ee59b9f9dd880fa7c6989d8f9bcc9afae2fa755ff64b7",
+        "scripts/install-wv-suite.sh": "f83c2fda338c53c3b245054acb54f5da01377379d145e29347e86921067b18d6"
       }
     },
     "deep-research": {
@@ -394,7 +394,7 @@
       "sidecar": "wv-design-preview",
       "files": {
         "app.js": "69dcab5b8817b3dcfb327f1d8879195c81868f86f7f7b0637b0fcd836855d904",
-        "index.html": "7ce8639ab70c7976674008f33be84f155b12f568b22c21a9541384ade7a0f474",
+        "index.html": "33b7c6e5b4c5b4cbf2954a3f659b9bcfb18848a80c9cc57ea76d9ed3446a2ffb",
         "main.mjs": "081ee1d3baf3bd99dec84526aa2477ca6142a41d57e145187c86a69f59754142",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "bf600d3d819920bedcf8f7ab983faf69d1300d9d2c6e47c3845bffb1a2f0a148",
@@ -409,7 +409,7 @@
       "sidecar": "wv-skill-manager",
       "files": {
         "app.js": "8010e313bb82b8efd28ea0da3a24b4e07b488fc9d8275021729b64e449bcf061",
-        "index.html": "ae1b002aae760a1f962330de273ed02c182be8166febf3c145fd8b146ada21d5",
+        "index.html": "89bd261a7592cc946c8e0e03b027e655b85843fbf4b63ab3862f0989c9db1ed3",
         "main.mjs": "9e2fd5139a88170aafd1ccbd2df061fa8040c49eb7069ab81737947ee0d91709",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "a822729bb64fbb3e21cff8b9e5261598b79da2685537ce03b22355f292a397e0",
@@ -435,7 +435,7 @@
       "files": {
         "antigravity_updates.mjs": "124c4a1f33b3015df47a80a3e5055eac287691837e6f493dd374eebcdcf4e3a4",
         "app.js": "205d79647dd835fc911e85b680f44bca78c2ec4accdf697339a6757963b67cd6",
-        "index.html": "b2b719aefe634b68c7d8d193aed69055d635ad5e17fa7f0f68c70d6170420d85",
+        "index.html": "918310d67192518e18d4f4f204b003bd88d4394904cb82e07d9bcacf9f0a671e",
         "main.mjs": "bd80192cb47c228e872221d641f75807b8ff19d30bc6f1b16e193c982e6998e7",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "26399871e0f7fd6f0d5c3f7f77af06ad8b68078ea41859aa7e80e31cbadf41b4",
