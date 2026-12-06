@@ -473,7 +473,12 @@ async function checkHermeticLifecycleGates() {
       tokenMeter.writeTokenPrefs({ planTier: 'plus', rateProfile: 'orchestrator' });
       const tp = tokenMeter.readTokenPrefs();
 
-      const cat = catalogMod.buildSkillsCatalog({ pluginsRoot: plugins, personalSkillsRoot: path.join(cfg, 'skills') });
+      const cat = catalogMod.buildSkillsCatalog(plugins, { personalSkillsRoot: path.join(cfg, 'skills') });
+      const designCat = cat.find((c) => c.categoryId === 'agy-design-studio');
+      const sheetsSkill = designCat && Array.isArray(designCat.skills) ? designCat.skills.find((s) => s.id === 'agy-sheets-pro') : null;
+      if (!sheetsSkill || !sheetsSkill.enabled || !String(sheetsSkill.highlightBadge || '').includes('NEW')) {
+        throw new Error('agy-sheets-pro missing enabled state or NEW highlightBadge in catalog');
+      }
       const clawyPng = path.join(plugins, 'agy-onboarding', 'sidecars', 'agy-skill-manager', 'assets', 'clawy_mascot.png');
       const hasLegacyCat = cat.some((c) => c.categoryId === 'agy-connectors' || c.categoryId === 'agy-coordinator');
 

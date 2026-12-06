@@ -2275,8 +2275,13 @@
               );
             } else if (skill.overriddenByPersonal) {
               badges.push(el('span', { className: 'badge badge-amber', text: 'Overridden' }));
-            } else if (skill.hasCustomSeed) {
-              badges.push(el('span', { className: 'badge badge-neutral', text: 'Custom Prompt' }));
+            } else {
+              if (skill.highlightBadge) {
+                badges.push(el('span', { className: 'badge badge-gold', text: skill.highlightBadge }));
+              }
+              if (skill.hasCustomSeed) {
+                badges.push(el('span', { className: 'badge badge-neutral', text: 'Custom Prompt' }));
+              }
             }
 
             const toggleNode =
