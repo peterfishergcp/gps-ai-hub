@@ -2,7 +2,7 @@
   "suite": "generic-agy-admin-suite",
   "suiteVersion": "1.2.0",
   "releaseTag": "agy-admin-v1.2.0",
-  "updatedAt": "2026-12-06T18:51:56Z",
+  "updatedAt": "2026-12-06T20:34:18Z",
   "provenance": {
     "creator": "Peter Fisher",
     "watermarkId": "PF-AGY-ADMIN",
@@ -56,8 +56,8 @@
       "plugin": "agy-admin-center",
       "skill": "agy-admin-update",
       "files": {
-        "SKILL.md": "d00791a39bc4c031c998a786b06cf35a4fefcbfa818dc341fea3ae1c930f6289",
-        "scripts/incremental-sync.mjs": "bb02e7c6efb5f1f8772bf11271c575f519996ba9efe30bd087174253d054b716"
+        "SKILL.md": "8a27d596a3d6d79d3021b8ff15deb359030eba159f409feefef0b369da953263",
+        "scripts/incremental-sync.mjs": "e1ef230698657a5c69dc4f3b4d0564a1847f0d3d78f7d210d3fa32522bf3d69c"
       }
     }
   },

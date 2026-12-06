@@ -2,7 +2,7 @@
   "suite": "wv-admin-suite",
   "suiteVersion": "1.2.0",
   "releaseTag": "wv-admin-v1.2.0",
-  "updatedAt": "2026-12-06T18:51:56Z",
+  "updatedAt": "2026-12-06T20:34:18Z",
   "provenance": {
     "creator": "Peter Fisher",
     "watermarkId": "PF-WV-ADMIN",
@@ -56,8 +56,8 @@
       "plugin": "wv-admin-center",
       "skill": "wv-admin-update",
       "files": {
-        "SKILL.md": "02846f6154b39167344770022ed2d040e1c7de041812002590026acdf833e134",
-        "scripts/incremental-sync.mjs": "93e9a7de4115bd73c270b1eaaf1c74fab213d624840ac7882c5843a1473a5916"
+        "SKILL.md": "dc7a59d1fdc5bbf489bf7415b0027bf0697b08d2dd7a132714470625846364f9",
+        "scripts/incremental-sync.mjs": "d64d4904ce938ea192bbbcaeb65980b7c67cecc31c85235130b7a2823f4502d3"
       }
     }
   },

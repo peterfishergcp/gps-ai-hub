@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
+import tls from 'node:tls';
 
 const ALLOWED_HOST = 'raw.githubusercontent.com';
 const ALLOWED_REPO = 'peterfishergcp/gps-ai-hub';
@@ -20,6 +21,35 @@ const SAFE_SEG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 const MAX_REDIRECTS = 3;
 const TIMEOUT_MS = 15000;
 const MAX_BYTES = 10 * 1024 * 1024;
+
+function buildTlsAgent() {
+  const caCandidates = [
+    process.env.NODE_EXTRA_CA_CERTS,
+    process.env.SSL_CERT_FILE,
+    process.env.CURL_CA_BUNDLE,
+    path.join(os.homedir(), '.gemini', 'config', '.corp-ca.pem'),
+    '/etc/ssl/cert.pem',
+    '/etc/ssl/certs/ca-certificates.crt',
+    '/etc/pki/tls/certs/ca-bundle.crt'
+  ].filter(Boolean);
+  const extraPems = [];
+  for (const fp of caCandidates) {
+    try {
+      if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
+        const pem = fs.readFileSync(fp, 'utf-8');
+        if (pem.includes('-----BEGIN CERTIFICATE-----')) extraPems.push(pem);
+      }
+    } catch {}
+  }
+  if (!extraPems.length) return new https.Agent({ rejectUnauthorized: true, minVersion: 'TLSv1.2' });
+  return new https.Agent({
+    rejectUnauthorized: true,
+    minVersion: 'TLSv1.2',
+    ca: [...tls.rootCertificates, ...extraPems]
+  });
+}
+
+const HTTPS_AGENT = buildTlsAgent();
 
 function parseArgs(argv) {
   let dryRun = false;
@@ -53,7 +83,7 @@ function httpsGetBuffer(urlStr, redirectsLeft = MAX_REDIRECTS) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_HOST) {
       return reject(new Error(`Refusing disallowed URL host or protocol: ${urlStr}`));
     }
-    const req = https.get(u, { timeout: TIMEOUT_MS, headers: { 'User-Agent': `${ALLOWED_PLUGIN}-updater/1.2.0` } }, (res) => {
+    const req = https.get(u, { agent: HTTPS_AGENT, timeout: TIMEOUT_MS, headers: { 'User-Agent': `${ALLOWED_PLUGIN}-updater/1.2.0` } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error(`Exceeded redirect limit fetching ${urlStr}`));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -165,6 +195,10 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err.message || err);
+  const msg = String((err && err.message) || err);
+  console.error(msg);
+  if (/UNABLE_TO_GET_ISSUER_CERT|SELF_SIGNED_CERT|CERT_HAS_EXPIRED|local issuer certificate/i.test(msg)) {
+    console.error('TLS proxy CA hint (never disable TLS verification): export your OS/proxy root CA PEM to ~/.gemini/config/.corp-ca.pem (macOS: security find-certificate -a -p /Library/Keychains/System.keychain > ~/.gemini/config/.corp-ca.pem) or set NODE_EXTRA_CA_CERTS, then re-run.');
+  }
   process.exit(1);
 });

@@ -21,6 +21,7 @@ Execute the hardened, path-confined incremental SHA-256 updater (strictly confin
 
 - **Dry-run preview (no files modified):** append `--dry-run`.
 - **Single-skill refresh:** append `--skill <skill-name>`.
+- **Corporate TLS Proxy CA Support (Zero Weakened TLS):** `incremental-sync.mjs` enforces TLS 1.2+ (`rejectUnauthorized: true`) and automatically loads CA PEM bundles from `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `~/.gemini/config/.corp-ca.pem`, and standard OS CA paths. On macOS endpoints behind a TLS-inspecting proxy whose root CA lives only in System Keychain, run once: `security find-certificate -a -p /Library/Keychains/System.keychain > ~/.gemini/config/.corp-ca.pem` (or re-run the tag-pinned `install` script with `curl --proto '=https' --tlsv1.2`, which uses Apple Security.framework natively and verifies SHA-256).
 - **Pinned source manifest:** `https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/agy-admin-v1.2.0/projects/generic-agy-admin-suite/version-manifest.json` (SHA-256 verified before writing every file).
 
 ## Rollback Procedure
