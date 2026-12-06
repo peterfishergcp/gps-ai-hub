@@ -1474,6 +1474,50 @@ th {
   border: 1px solid rgba(213, 162, 69, 0.55);
 }
 
+/* Compact Dismissible What's New Banner */
+.whats-new-banner {
+  background: var(--tv-card);
+  border: 1px solid color-mix(in srgb, #2563eb 24%, var(--tv-border));
+  border-left: 3.5px solid #d5a245;
+  border-radius: 12px;
+  padding: 9px 14px;
+  margin: -6px 0 14px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.whats-new-main {
+  min-width: 0;
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.whats-new-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.whats-new-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--tv-fg);
+}
+
+.whats-new-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 /* Overview Spend & Quota Mini-Strip */
 .overview-spend-strip {
   display: flex;

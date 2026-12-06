@@ -11,6 +11,27 @@
   var activeUpdateTopic = 'all';
   var selectedSubTopics = new Set(['all']);
 
+  // Bundled static What's New drop announcement (never execute unvalidated remote prompt strings)
+  var CURRENT_WHATS_NEW = {
+    id: 'agy-2026-12-07-sheets-pro',
+    pill: "What's New",
+    dropBadge: 'Monday Drop · v2.1.0 · /agy-sheets-pro',
+    summary:
+      'Audit .xlsx, CSV & Google Sheets formulas (#REF!, double-counts), build 4-tab budgets, and export CFO previews with /agy-sheets-pro.',
+    ctaLabel: 'Try /agy-sheets-pro \u2192',
+    ctaPrompt:
+      '/agy-sheets-pro Audit my spreadsheet for broken formulas (#REF!, #DIV/0!, hardcoded overrides, subtotal double-counting), build a clean 4-tab Summary/Line Items/Variance/Assumptions copy, and render a CFO budget summary.',
+  };
+
+  async function setDismissedWhatsNew(ctx, nextId) {
+    if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
+      ctx.appState.updates.subscription.dismissedWhatsNewId = nextId;
+    }
+    ctx.rerender();
+    await ctx.apiPost('/api/updates/prefs', { dismissedWhatsNewId: nextId });
+    await ctx.reloadState();
+  }
+
   function fmtTok(n) {
     var v = Number(n) || 0;
     if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M';
@@ -263,6 +284,38 @@
     }).length;
 
     if (sub.dismissedMastery) {
+      var restoreButtons = [];
+      if (sub.dismissedWhatsNewId === CURRENT_WHATS_NEW.id) {
+        restoreButtons.push(
+          el('button', {
+            type: 'button',
+            className: 'btn btn-ghost btn-sm',
+            id: 'btn-show-whats-new-top',
+            title: "Restore What's New banner for " + CURRENT_WHATS_NEW.dropBadge,
+            text: "Show What's New",
+            onClick: function () {
+              return setDismissedWhatsNew(ctx, '');
+            },
+          })
+        );
+      }
+      restoreButtons.push(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          id: 'btn-show-checklist',
+          title: 'Show the ' + totalSteps + '-step Quick Adoption Checklist again',
+          text: 'Show Checklist (' + doneCount + '/' + totalSteps + ') \u25BE',
+          onClick: async function () {
+            if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
+              ctx.appState.updates.subscription.dismissedMastery = false;
+            }
+            ctx.rerender();
+            await ctx.apiPost('/api/updates/prefs', { dismissedMastery: false });
+            await ctx.reloadState();
+          },
+        })
+      );
       return el(
         'div',
         {
@@ -272,26 +325,11 @@
             display: 'flex',
             justifyContent: 'flex-end',
             alignItems: 'center',
+            gap: '6px',
             margin: '-4px 0 10px 0',
           },
         },
-        [
-          el('button', {
-            type: 'button',
-            className: 'btn btn-ghost btn-sm',
-            id: 'btn-show-checklist',
-            title: 'Show the ' + totalSteps + '-step Quick Adoption Checklist again',
-            text: 'Show Checklist (' + doneCount + '/' + totalSteps + ') \u25BE',
-            onClick: async function () {
-              if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
-                ctx.appState.updates.subscription.dismissedMastery = false;
-              }
-              ctx.rerender();
-              await ctx.apiPost('/api/updates/prefs', { dismissedMastery: false });
-              await ctx.reloadState();
-            },
-          }),
-        ]
+        restoreButtons
       );
     }
 
@@ -334,6 +372,47 @@
           });
         })
       ),
+    ]);
+  }
+
+  function buildWhatsNewBanner(ctx) {
+    var el = ctx.el;
+    var updatesState = (ctx.appState && ctx.appState.updates) || {};
+    var sub = updatesState.subscription || {};
+    if (sub.dismissedWhatsNewId === CURRENT_WHATS_NEW.id) {
+      return null;
+    }
+
+    return el('div', { className: 'whats-new-banner', id: 'whats-new-banner', role: 'region', 'aria-label': "What's New" }, [
+      el('div', { className: 'whats-new-main' }, [
+        el('div', { className: 'whats-new-badges' }, [
+          el('span', { className: 'badge badge-blue', text: CURRENT_WHATS_NEW.pill }),
+          el('span', { className: 'badge badge-gold', text: CURRENT_WHATS_NEW.dropBadge }),
+        ]),
+        el('p', { className: 'whats-new-text', text: CURRENT_WHATS_NEW.summary }),
+      ]),
+      el('div', { className: 'whats-new-actions' }, [
+        el('button', {
+          type: 'button',
+          className: 'ai-sky-pill',
+          id: 'btn-whats-new-cta',
+          title: 'Launch bundled /agy-sheets-pro starter workflow',
+          text: CURRENT_WHATS_NEW.ctaLabel,
+          onClick: function () {
+            ctx.dispatchPrompt(CURRENT_WHATS_NEW.ctaPrompt, '/agy-sheets-pro');
+          },
+        }),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          id: 'btn-dismiss-whats-new',
+          title: "Hide this What's New notice until the next drop",
+          text: 'Dismiss \u00D7',
+          onClick: function () {
+            return setDismissedWhatsNew(ctx, CURRENT_WHATS_NEW.id);
+          },
+        }),
+      ]),
     ]);
   }
 
@@ -601,6 +680,22 @@
       },
     });
 
+    var headerActions = [syncBtn];
+    if (sub.dismissedWhatsNewId === CURRENT_WHATS_NEW.id) {
+      headerActions.unshift(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          id: 'btn-restore-whats-new',
+          title: "Restore the What's New banner on Overview",
+          text: "Show What's New",
+          onClick: function () {
+            return setDismissedWhatsNew(ctx, '');
+          },
+        })
+      );
+    }
+
     return el('div', { className: 'ai-topics-section', id: 'agy-updates-section' }, [
       el('div', { className: 'card-header', style: { marginBottom: '10px' } }, [
         el('p', {
@@ -608,7 +703,7 @@
           style: { margin: '0' },
           text: 'What’s New in Antigravity & 3–4 Min Video Walkthroughs',
         }),
-        syncBtn,
+        el('div', { className: 'topbar-actions' }, headerActions),
       ]),
       topicFilterRow,
       cardsGrid,
@@ -1002,6 +1097,7 @@
   window.AGYTokenAndUpdatesUI = {
     wrapPromptForOrchestrator: wrapPromptForOrchestrator,
     buildMasteryOnboardingBar: buildMasteryOnboardingBar,
+    buildWhatsNewBanner: buildWhatsNewBanner,
     buildOverviewSpendMiniStrip: buildOverviewSpendMiniStrip,
     buildUpdatesAndSubscribeSection: buildUpdatesAndSubscribeSection,
     buildTokenEconomicsView: buildTokenEconomicsView,

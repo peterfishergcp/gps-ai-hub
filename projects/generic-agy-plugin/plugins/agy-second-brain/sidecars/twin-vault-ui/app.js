@@ -931,6 +931,10 @@
 
     const uiCtx = getUiBridgeContext();
     const masteryNode = window.AGYTokenAndUpdatesUI ? window.AGYTokenAndUpdatesUI.buildMasteryOnboardingBar(uiCtx) : null;
+    const whatsNewNode =
+      window.AGYTokenAndUpdatesUI && window.AGYTokenAndUpdatesUI.buildWhatsNewBanner
+        ? window.AGYTokenAndUpdatesUI.buildWhatsNewBanner(uiCtx)
+        : null;
     const spendStripNode = window.AGYTokenAndUpdatesUI ? window.AGYTokenAndUpdatesUI.buildOverviewSpendMiniStrip(uiCtx) : null;
     const updatesHubNode = window.AGYTokenAndUpdatesUI ? window.AGYTokenAndUpdatesUI.buildUpdatesAndSubscribeSection(uiCtx) : workflowsSection;
 
@@ -940,6 +944,7 @@
         headRow,
         searchSection,
         masteryNode,
+        whatsNewNode,
         el('p', { className: 'ai-section-label', text: 'Up next for you' }),
         topTodosStack,
         overviewFoot,
