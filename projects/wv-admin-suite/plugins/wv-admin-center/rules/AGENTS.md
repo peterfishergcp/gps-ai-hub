@@ -9,10 +9,10 @@ These rules apply whenever `wv-admin-center` is enabled. This is a **privileged 
 4. **Explicit Stop-and-Confirm:** Pause and wait for explicit human approval before running any mutating `gcloud` or PowerShell command.
 
 ## 2. Non-Negotiable Least-Privilege & Secret Hygiene
-- **Zero primitive roles:** Never grant `roles/owner` or `roles/editor` to users, groups, or service accounts. Bind least-privilege roles to Cloud Identity / Entra-synced **Security Groups** (`group:...`) instead of individual emails.
-- **Zero Default Compute SA on Cloud Run:** Always attach a dedicated least-privilege runtime service account (`wvapp-runtime@<PROJECT_ID>.iam.gserviceaccount.com` or per-app SA) and require `--no-allow-unauthenticated` with `--iap`.
-- **Zero raw secrets in chat or CLI flags:** Never ask admins to paste passwords, OAuth client secrets, or API keys into chat. Always instruct them to pipe secrets silently via `read -r -s` + `--data-file=-` into Google Cloud Secret Manager.
-- **Zero unsafe DOM sinks & read-only parameterized SQL:** All generated dashboards and sidecar views must use safe DOM nodes (`createElement`, `textContent`; never `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`) and read-only `SELECT` / `WITH ... SELECT` BigQuery SQL with `maximumBytesBilled` cost caps.
+- **Strict Least-Privilege Default:** Never grant `roles/owner`, `roles/editor`, or permanent project-wide `roles/iam.serviceAccountAdmin` to end-user deployer groups. Scope `roles/iam.serviceAccountUser` strictly to the single pre-bound runtime SA (`wvapp-runtime@<PROJECT_ID>.iam.gserviceaccount.com`) and enforce Org Policies (`constraints/run.allowedIngress`, `constraints/iam.allowedPolicyMemberDomains`).
+- **Zero Default Compute SA on Cloud Run:** Always attach `wvapp-runtime` or a dedicated least-privilege runtime SA and require `--no-allow-unauthenticated` with `--iap`.
+- **Zero raw secrets in chat or CLI flags:** Instruct admins to pipe secrets silently via `read -r -s` + `--data-file=-` into Google Cloud Secret Manager.
+- **Zero unsafe DOM sinks & read-only parameterized SQL:** All generated dashboards and sidecar views use safe DOM nodes (`createElement`, `textContent`) and read-only `SELECT` / `WITH ... SELECT` BigQuery SQL with `maximumBytesBilled` cost caps.
 
 ## 3. Automatic Local Change-Control Ledger
 After any approved mutating admin run, append a concise entry (UTC timestamp, active `gcloud` account, target `PROJECT_ID`, playbook name, summary of changes, and rollback steps) to:

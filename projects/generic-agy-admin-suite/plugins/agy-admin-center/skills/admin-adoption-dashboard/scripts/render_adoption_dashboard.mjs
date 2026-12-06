@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AGY Admin Center — Deterministic Zero-Clipping Adoption, IAM & Model Dashboard Renderer (v1.1.1)
+ * AGY Admin Center — Deterministic Zero-Clipping Adoption, IAM & Model Dashboard Renderer (v1.2.0)
  * Zero npm dependencies, zero unsafe DOM sinks, works offline & opens directly in Chrome/Edge or Antigravity Side Pane.
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-AGY-ADMIN
  */
@@ -255,7 +255,7 @@ const html = `<!doctype html>
         id: 'printViewBtn', type: 'button', className: 'pill-btn', text: 'Print / Save as PDF',
         onClick: () => {
           if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'wv-preview-action', action: 'print' }, '*');
+            window.parent.postMessage({ type: 'agy-preview-action', action: 'print' }, '*');
             return;
           }
           window.print();
@@ -265,7 +265,7 @@ const html = `<!doctype html>
         id: 'downloadHtmlBtn', type: 'button', className: 'pill-btn sky', text: 'Open / Download HTML \u2197',
         onClick: () => {
           if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'wv-preview-action', action: 'open-or-save' }, '*');
+            window.parent.postMessage({ type: 'agy-preview-action', action: 'open-or-save' }, '*');
             return;
           }
           const serialized = new XMLSerializer().serializeToString(document);
@@ -393,7 +393,7 @@ const html = `<!doctype html>
 
       root.appendChild(el('footer', { className: 'footer' }, [
         el('span', { text: 'Created by Peter Fisher · github.com/peterfishergcp/gps-ai-hub' }),
-        el('span', { text: 'PF-AGY-ADMIN · v1.1.1' })
+        el('span', { text: 'PF-AGY-ADMIN · v1.2.0' })
       ]));
     }
 

@@ -10,46 +10,61 @@
   <div class="shell">
     <header class="topbar">
       <div class="brand">
-        <svg class="brand-logo" width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect width="64" height="64" rx="14" fill="#053254"/>
-          <path d="M32 10L50 18V31C50 43.2 42.3 53.3 32 57C21.7 53.3 14 43.2 14 31V18L32 10Z" fill="#0A4572" stroke="#D5A245" stroke-width="2.5"/>
-          <circle cx="32" cy="31" r="7" stroke="#FFFFFF" stroke-width="2.5"/>
+        <svg class="brand-logo" width="32" height="32" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="shieldBg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0E4F82"/>
+              <stop offset="55%" stop-color="#053254"/>
+              <stop offset="100%" stop-color="#021D33"/>
+            </linearGradient>
+            <linearGradient id="shieldRim" x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#F2CE7E"/>
+              <stop offset="50%" stop-color="#D5A245"/>
+              <stop offset="100%" stop-color="#A6741D"/>
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="15" fill="url(#shieldBg)"/>
+          <path d="M32 7L52 15.5V31.5C52 44.8 43.2 54.4 32 58.2C20.8 54.4 12 44.8 12 31.5V15.5L32 7Z" fill="#08385E" stroke="url(#shieldRim)" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M32 10.5L48.5 17.5V31.3C48.5 42.3 41.2 50.6 32 54.2V10.5Z" fill="#FFFFFF" fill-opacity="0.08"/>
+          <circle cx="32" cy="31" r="11" stroke="#D5A245" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+          <path d="M32 19L35.2 27.8L44 31L35.2 34.2L32 43L28.8 34.2L20 31L28.8 27.8L32 19Z" fill="#FFFFFF"/>
+          <circle cx="32" cy="31" r="3" fill="#D5A245"/>
         </svg>
         <div>
           <div class="brand-title">AGY Admin Center</div>
-          <div class="brand-sub" id="header-sub">v1.1.1 &middot; Admin Info Center &amp; 1-Click Playbooks</div>
+          <div class="brand-sub" id="header-sub">v1.2.0 &middot; Project-Scoped Governance &amp; Analytics</div>
         </div>
       </div>
       <div class="topbar-actions">
-        <button class="project-pill" id="btn-project-pill" type="button" title="Click to set or switch active GCP Project ID">
+        <button class="project-pill" id="btn-project-pill" type="button" title="Switch active GCP Project ID across all tabs">
           <span class="project-dot" id="project-dot"></span>
           <span id="project-pill-label">Set Project ID</span>
-          <span class="muted">&#9662;</span>
+          <span class="project-caret">&#9662;</span>
         </button>
-        <button class="btn btn-secondary btn-sm" id="btn-refresh" type="button">Refresh</button>
-        <button class="theme-toggle-btn" id="btn-theme-toggle" type="button" title="Toggle Light / Dark theme">&#9790;</button>
+        <button class="icon-btn" id="btn-theme" type="button" title="Toggle light / dark theme">&#9680;</button>
+        <button class="icon-btn" id="btn-refresh" type="button" title="Reload local state &amp; gcloud configs">&#8635;</button>
       </div>
     </header>
 
     <div class="project-drawer hidden" id="project-drawer"></div>
 
     <nav class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="home" type="button">Admin Home</button>
-      <button class="tab-btn" data-tab="playbooks" type="button">Playbooks (7)</button>
-      <button class="tab-btn" data-tab="permissions" type="button">Permissions &amp; Groups</button>
+      <button class="tab-btn active" data-tab="admin" type="button">Admin</button>
+      <button class="tab-btn" data-tab="playbooks" type="button">Playbooks</button>
       <button class="tab-btn" data-tab="dashboards" type="button">Dashboards</button>
-      <button class="tab-btn" data-tab="handoff" type="button">User Handoff</button>
+      <button class="tab-btn" data-tab="security" type="button">Security</button>
+      <button class="tab-btn" data-tab="tokenomics" type="button">Tokenomics</button>
+      <button class="tab-btn" data-tab="permissions" type="button">Permissions &amp; Groups</button>
     </nav>
 
     <main class="content" id="view-root"></main>
 
-    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="generic-agy-admin-suite" data-version="1.1.1" style="padding:6px 20px;font-size:11px;color:var(--tv-muted-fg,var(--muted-foreground,#6b7280));border-top:1px solid var(--tv-border,var(--border,rgba(148,163,184,0.22)));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
+    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="generic-agy-admin-suite" data-version="1.2.0" data-watermark="PF-AGY-ADMIN">
       <span>Created by Peter Fisher &middot; github.com/peterfishergcp/gps-ai-hub</span>
-      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-AGY-ADMIN &middot; v1.1.1</span>
+      <span class="pf-wm">PF-AGY-ADMIN &middot; v1.2.0</span>
     </footer>
   </div>
-
-  <div class="toast" id="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/preload.js"></script>
   <script src="/app.js"></script>
 </body>

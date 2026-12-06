@@ -1,6 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#053254"/>
-  <path d="M32 10L50 18V31C50 43.2 42.3 53.3 32 57C21.7 53.3 14 43.2 14 31V18L32 10Z" fill="#0A4572" stroke="#D5A245" stroke-width="2.5"/>
-  <circle cx="32" cy="31" r="7" stroke="#FFFFFF" stroke-width="2.5"/>
-  <path d="M32 20V23M32 39V42M21 31H24M40 31H43M24.2 23.2L26.4 25.4M37.6 36.6L39.8 38.8M39.8 23.2L37.6 25.4M26.4 36.6L24.2 38.8" stroke="#D5A245" stroke-width="2.2" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="shieldBg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E4F82"/>
+      <stop offset="55%" stop-color="#053254"/>
+      <stop offset="100%" stop-color="#021D33"/>
+    </linearGradient>
+    <linearGradient id="shieldRim" x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2CE7E"/>
+      <stop offset="50%" stop-color="#D5A245"/>
+      <stop offset="100%" stop-color="#A6741D"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#shieldBg)"/>
+  <path d="M32 7L52 15.5V31.5C52 44.8 43.2 54.4 32 58.2C20.8 54.4 12 44.8 12 31.5V15.5L32 7Z" fill="#08385E" stroke="url(#shieldRim)" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M32 10.5L48.5 17.5V31.3C48.5 42.3 41.2 50.6 32 54.2V10.5Z" fill="#FFFFFF" fill-opacity="0.08"/>
+  <circle cx="32" cy="31" r="11" stroke="#D5A245" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+  <path d="M32 19L35.2 27.8L44 31L35.2 34.2L32 43L28.8 34.2L20 31L28.8 27.8L32 19Z" fill="#FFFFFF"/>
+  <circle cx="32" cy="31" r="3" fill="#D5A245"/>
 </svg>
