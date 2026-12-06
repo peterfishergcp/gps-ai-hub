@@ -11,6 +11,82 @@
   var activeUpdateTopic = 'all';
   var selectedSubTopics = new Set(['all']);
 
+  var BUNDLED_WEEKLY_DROP = {
+    id: 'wv-2026-12-07-sheets-pro',
+    pill: "What's New",
+    badge: 'Monday Drop \u00B7 /wv-sheets-pro',
+    summary:
+      'Audit Excel & Sheets formulas for errors/hardcodes, clean messy exports, and build 4-tab WV budget models with /wv-sheets-pro.',
+    ctaLabel: 'Open WV Skills \u2192',
+  };
+
+  function isWhatsNewDismissed(ctx) {
+    var updates = (ctx.appState && ctx.appState.updates) || {};
+    var sub = updates.subscription || {};
+    return sub.dismissedWhatsNewId === BUNDLED_WEEKLY_DROP.id;
+  }
+
+  function makeRestoreWhatsNewBtn(ctx, idSuffix) {
+    if (!isWhatsNewDismissed(ctx)) return null;
+    return ctx.el('button', {
+      type: 'button',
+      className: 'btn btn-ghost btn-sm',
+      id: 'btn-show-whats-new-' + (idSuffix || 'overview'),
+      title: "Restore the What's New banner on Overview",
+      text: "Show What's New \u25BE",
+      onClick: async function () {
+        if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
+          ctx.appState.updates.subscription.dismissedWhatsNewId = '';
+        }
+        ctx.rerender();
+        await ctx.apiPost('/api/updates/prefs', { dismissedWhatsNewId: '' });
+        await ctx.reloadState();
+      },
+    });
+  }
+
+  function buildWhatsNewBanner(ctx) {
+    if (isWhatsNewDismissed(ctx)) return null;
+    var el = ctx.el;
+    return el('div', { className: 'whats-new-banner', id: 'whats-new-banner', role: 'region', 'aria-label': "What's New" }, [
+      el('div', { className: 'whats-new-main' }, [
+        el('div', { className: 'whats-new-badges' }, [
+          el('span', { className: 'whats-new-pill', text: BUNDLED_WEEKLY_DROP.pill }),
+          el('span', { className: 'badge badge-gold', text: BUNDLED_WEEKLY_DROP.badge }),
+        ]),
+        el('span', { className: 'whats-new-text', text: BUNDLED_WEEKLY_DROP.summary }),
+      ]),
+      el('div', { className: 'whats-new-actions' }, [
+        el('button', {
+          type: 'button',
+          className: 'ai-sky-pill whats-new-cta',
+          id: 'btn-whats-new-cta',
+          text: BUNDLED_WEEKLY_DROP.ctaLabel,
+          onClick: function () {
+            if (typeof ctx.openSkillsExtension === 'function') {
+              ctx.openSkillsExtension();
+            }
+          },
+        }),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm whats-new-dismiss',
+          id: 'btn-dismiss-whats-new',
+          title: "Dismiss this What's New notice until the next drop",
+          text: 'Dismiss \u00D7',
+          onClick: async function () {
+            if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
+              ctx.appState.updates.subscription.dismissedWhatsNewId = BUNDLED_WEEKLY_DROP.id;
+            }
+            ctx.rerender();
+            await ctx.apiPost('/api/updates/prefs', { dismissedWhatsNewId: BUNDLED_WEEKLY_DROP.id });
+            await ctx.reloadState();
+          },
+        }),
+      ]),
+    ]);
+  }
+
   function fmtTok(n) {
     var v = Number(n) || 0;
     if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M';
@@ -276,6 +352,7 @@
           },
         },
         [
+          makeRestoreWhatsNewBtn(ctx, 'checklist'),
           el('button', {
             type: 'button',
             className: 'btn btn-ghost btn-sm',
@@ -608,7 +685,10 @@
           style: { margin: '0' },
           text: 'What’s New in Antigravity & 3–4 Min Video Walkthroughs',
         }),
-        syncBtn,
+        el('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } }, [
+          makeRestoreWhatsNewBtn(ctx, 'updates'),
+          syncBtn,
+        ]),
       ]),
       topicFilterRow,
       cardsGrid,
@@ -1002,6 +1082,7 @@
   window.AGYTokenAndUpdatesUI = {
     wrapPromptForOrchestrator: wrapPromptForOrchestrator,
     buildMasteryOnboardingBar: buildMasteryOnboardingBar,
+    buildWhatsNewBanner: buildWhatsNewBanner,
     buildOverviewSpendMiniStrip: buildOverviewSpendMiniStrip,
     buildUpdatesAndSubscribeSection: buildUpdatesAndSubscribeSection,
     buildTokenEconomicsView: buildTokenEconomicsView,

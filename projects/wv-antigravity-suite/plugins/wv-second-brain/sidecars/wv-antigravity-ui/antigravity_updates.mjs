@@ -369,6 +369,7 @@ export function getUpdatesState(stateDir = '', videoManifestOverride = null) {
     topics: ['all'],
     subscribedYoutube: false,
     dismissedMastery: false,
+    dismissedWhatsNewId: '',
     completedMasterySteps: [],
   };
   try {
@@ -379,6 +380,7 @@ export function getUpdatesState(stateDir = '', videoManifestOverride = null) {
         topics: Array.isArray(s.topics) && s.topics.length > 0 ? s.topics.slice(0, 8) : ['all'],
         subscribedYoutube: Boolean(s.subscribedYoutube),
         dismissedMastery: Boolean(s.dismissedMastery),
+        dismissedWhatsNewId: typeof s.dismissedWhatsNewId === 'string' ? s.dismissedWhatsNewId.slice(0, 64) : '',
         completedMasterySteps: Array.isArray(s.completedMasterySteps) ? s.completedMasterySteps.slice(0, 10) : [],
       };
     }
@@ -423,11 +425,18 @@ export function saveUpdatesPreferences(prefs = {}, stateDir = '') {
     }
   }
 
+  let nextDismissedWhatsNewId = current.dismissedWhatsNewId;
+  if (prefs.dismissedWhatsNewId !== undefined) {
+    const rawId = typeof prefs.dismissedWhatsNewId === 'string' ? prefs.dismissedWhatsNewId.trim() : '';
+    nextDismissedWhatsNewId = !rawId ? '' : /^[a-z0-9._-]{1,64}$/i.test(rawId) ? rawId : current.dismissedWhatsNewId;
+  }
+
   const next = {
     emailHint: rawEmail,
     topics: nextTopics.length > 0 ? nextTopics : ['all'],
     subscribedYoutube: prefs.subscribedYoutube !== undefined ? Boolean(prefs.subscribedYoutube) : current.subscribedYoutube,
     dismissedMastery: prefs.dismissedMastery !== undefined ? Boolean(prefs.dismissedMastery) : current.dismissedMastery,
+    dismissedWhatsNewId: nextDismissedWhatsNewId,
     completedMasterySteps: Array.from(completedSet),
     updatedAt: new Date().toISOString(),
   };
