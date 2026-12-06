@@ -495,6 +495,156 @@ async function checkHermeticLifecycleGates() {
       if (!vs || !Array.isArray(up.items) || up.items.length < 5 || tp.planTier !== 'plus' || !Array.isArray(cat) || hasLegacyCat || !fs.existsSync(clawyPng) || legacyStillExists || pruned.length < 2) {
         throw new Error('Runtime state validation failed');
       }
+
+      // Node VM DOM smoke-test: execute My Hub client scripts (token_pill_ui + tokeneconomics_and_updates_ui + app)
+      const vm = await import('node:vm');
+      const uiRoot = path.join(plugins, 'agy-second-brain', 'sidecars', 'twin-vault-ui');
+      const tokenSummary = {
+        windows: { last5h: {}, last24h: {}, last7d: {}, last30d: { estSpend30dUsd: 1.5, turns: 2, cacheHitPct: '80%' } },
+        spendingCap: { estSpend30dUsd: 1.5, capUsd: 50, capUsedPct: 3, status: 'green' }
+      };
+      class FakeNode {
+        constructor(tag) {
+          this.tagName = String(tag || 'div').toUpperCase();
+          this.children = [];
+          this.style = {};
+          this.dataset = {};
+          this.attrs = {};
+          this.listeners = {};
+          this.id = '';
+          this.className = '';
+          this.textContent = '';
+          this.checked = false;
+          this.value = '';
+          this.hidden = false;
+          const self = this;
+          this.classList = {
+            toggle(c, force) {
+              const s = new Set(String(self.className || '').split(/\\s+/).filter(Boolean));
+              const add = force !== undefined ? Boolean(force) : !s.has(c);
+              if (add) s.add(c); else s.delete(c);
+              self.className = Array.from(s).join(' ');
+            },
+            add(c) { this.toggle(c, true); },
+            remove(c) { this.toggle(c, false); },
+            contains(c) { return String(self.className || '').split(/\\s+/).includes(c); }
+          };
+        }
+        setAttribute(k, v) { if (k === 'id') this.id = String(v); else this.attrs[k] = String(v); }
+        getAttribute(k) { return k === 'id' ? this.id : this.attrs[k]; }
+        appendChild(ch) { if (ch) this.children.push(ch); return ch; }
+        replaceChildren(...chs) { this.children = chs.filter(Boolean); }
+        addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
+        getBoundingClientRect() { return { top: 0, left: 0, right: 200, bottom: 30, width: 200, height: 30 }; }
+        contains() { return false; }
+        closest() { return null; }
+      }
+      function findById(node, id) {
+        if (!node) return null;
+        if (node.id === id) return node;
+        for (const c of (node.children || [])) {
+          const hit = findById(c, id);
+          if (hit) return hit;
+        }
+        return null;
+      }
+      function findByClass(node, cls, out = []) {
+        if (!node) return out;
+        if (String(node.className || '').split(/\\s+/).includes(cls)) out.push(node);
+        for (const c of (node.children || [])) findByClass(c, cls, out);
+        return out;
+      }
+      function collectText(node) {
+        if (!node) return '';
+        return (node.textContent || '') + ' ' + (node.children || []).map(collectText).join(' ');
+      }
+      const headEl = new FakeNode('head');
+      const bodyEl = new FakeNode('body');
+      const viewRoot = new FakeNode('main'); viewRoot.id = 'view-root';
+      const headerTitle = new FakeNode('div'); headerTitle.id = 'header-title';
+      const headerSub = new FakeNode('div'); headerSub.id = 'header-sub';
+      const toastEl = new FakeNode('div'); toastEl.id = 'toast';
+      const btnRefresh = new FakeNode('button'); btnRefresh.id = 'btn-refresh';
+      const btnCustomize = new FakeNode('button'); btnCustomize.id = 'btn-customize';
+      const btnSkills = new FakeNode('button'); btnSkills.id = 'btn-open-skills-ext';
+      const topbarActions = new FakeNode('div'); topbarActions.className = 'topbar-actions';
+      const ovTab = new FakeNode('button'); ovTab.className = 'tab-btn active'; ovTab.dataset.tab = 'overview';
+      [viewRoot, headerTitle, headerSub, toastEl, btnRefresh, btnCustomize, btnSkills, topbarActions, ovTab].forEach((n) => bodyEl.appendChild(n));
+      const fakeDoc = {
+        head: headEl,
+        body: bodyEl,
+        documentElement: new FakeNode('html'),
+        createElement: (t) => new FakeNode(t),
+        createElementNS: (_ns, t) => new FakeNode(t),
+        createTextNode: (t) => { const n = new FakeNode('#text'); n.textContent = String(t); return n; },
+        getElementById: (id) => findById(bodyEl, id) || findById(headEl, id),
+        querySelector: (sel) => (sel.startsWith('.') ? findByClass(bodyEl, sel.slice(1))[0] || null : null),
+        querySelectorAll: (sel) => (sel.startsWith('.') ? findByClass(bodyEl, sel.slice(1)) : []),
+        addEventListener: () => {}
+      };
+      const fakeWindow = {
+        location: { search: '' },
+        innerWidth: 1024,
+        innerHeight: 768,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        document: fakeDoc,
+        URLSearchParams,
+        fetch: async (url, opts) => {
+          const u = String(url || '');
+          if (u.includes('/api/token-meter')) return { ok: true, json: async () => ({ summary: tokenSummary }) };
+          if (u.includes('/api/updates/prefs')) {
+            const payload = opts && opts.body ? JSON.parse(opts.body) : {};
+            const sub = updatesMod.saveUpdatesPreferences(payload);
+            return { ok: true, json: async () => ({ ok: true, subscription: sub, updates: updatesMod.getUpdatesState() }) };
+          }
+          if (u.includes('/api/state')) {
+            return {
+              ok: true,
+              json: async () => ({
+                vaultRoot: migratedRoot,
+                profile: vs.profile || { role: 'Public Sector Analyst' },
+                gtd: vs.gtd || { items: [] },
+                initiatives: vs.initiatives || [],
+                contacts: vs.contacts || { contacts: [] },
+                tokenEconomics: tokenSummary,
+                updates: updatesMod.getUpdatesState(),
+                presets: vs.presets || []
+              })
+            };
+          }
+          return { ok: true, json: async () => ({ ok: true }) };
+        }
+      };
+      fakeWindow.window = fakeWindow;
+      fakeWindow.self = fakeWindow;
+      const vmCtx = vm.createContext({
+        window: fakeWindow, self: fakeWindow, document: fakeDoc, Node: FakeNode, HTMLElement: FakeNode,
+        URLSearchParams, Set, Array, Object, JSON, Promise, Date, Math, RegExp, Error, Number, String, Boolean,
+        encodeURIComponent, setTimeout, clearTimeout, console
+      });
+      for (const jsName of ['token_pill_ui.js', 'tokeneconomics_and_updates_ui.js', 'app.js']) {
+        vm.runInContext(fs.readFileSync(path.join(uiRoot, jsName), 'utf-8'), vmCtx, { filename: jsName });
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const ovText = collectText(viewRoot);
+      if (ovText.includes('Unable to load My Hub')) {
+        throw new Error('My Hub VM render crashed: ' + ovText.slice(0, 220));
+      }
+      if (!findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'agy-updates-section')) {
+        throw new Error('My Hub Overview VM render missing whats-new-banner or agy-updates-section');
+      }
+      // Exercise dismissed state as well
+      const dismissBtn = findById(viewRoot, 'btn-dismiss-whats-new');
+      if (!dismissBtn || !dismissBtn.listeners.click || !dismissBtn.listeners.click.length) {
+        throw new Error('Missing btn-dismiss-whats-new click handler');
+      }
+      await dismissBtn.listeners.click[0]({ target: dismissBtn, preventDefault() {} });
+      await new Promise((r) => setTimeout(r, 30));
+      const dismissedText = collectText(viewRoot);
+      if (dismissedText.includes('Unable to load My Hub') || findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'btn-restore-whats-new')) {
+        throw new Error('My Hub dismissed state VM render failed');
+      }
       console.log('RUNTIME_OK');
     `;
 
@@ -545,7 +695,7 @@ async function checkHermeticLifecycleGates() {
       g9Issues.length === 0,
       g9Issues.length
         ? g9Issues.join('; ')
-        : 'My Hub + legacy auto-migration + Skills (Ask Clawy) + TokenEconomics + Updates ran cleanly with PATH="" (0 /tmp writes, scoped strictly to ~/.gemini/{config,antigravity/plugin_data/my-antigravity})'
+        : 'My Hub + VM DOM render (whats-new-banner open & dismissed) + legacy auto-migration + Skills + Updates ran cleanly with PATH="" (0 /tmp writes)'
     );
 
     // --- Gate 10: Clean 1-Command Uninstall (`--purge-data`) Preserving User Personal Skills ---

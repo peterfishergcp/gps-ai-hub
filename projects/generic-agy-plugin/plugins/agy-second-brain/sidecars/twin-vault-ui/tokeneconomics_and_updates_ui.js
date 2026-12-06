@@ -465,6 +465,7 @@
   function buildUpdatesAndSubscribeSection(ctx) {
     var el = ctx.el;
     var updates = (ctx.appState && ctx.appState.updates) || { topics: [], items: [], subscription: {} };
+    var sub = updates.subscription || {};
     var topics = updates.topics || [
       { id: 'all', label: 'All Updates' },
       { id: 'videos', label: 'Video Walkthroughs' },
