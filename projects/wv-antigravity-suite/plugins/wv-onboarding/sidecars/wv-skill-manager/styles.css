@@ -356,6 +356,7 @@ html, body {
 .badge-red { background: var(--tv-red-bg); color: var(--tv-red-fg); }
 .badge-neutral { background: var(--tv-card); color: var(--tv-muted-fg); border: 1px solid var(--tv-border); }
 .badge-blue { background: var(--tv-primary); color: var(--tv-primary-fg); }
+.badge-gold { background: rgba(213, 162, 69, 0.16); color: #7a520b; border: 1px solid rgba(213, 162, 69, 0.45); font-weight: 600; }
 
 .form-row {
   display: flex;
@@ -1810,6 +1811,12 @@ svg.brand-logo {
   background: rgba(245, 158, 11, 0.22) !important;
   color: #fde68a !important;
   border: 1px solid rgba(251, 191, 36, 0.38) !important;
+}
+
+:root[data-theme="dark"] .badge-gold {
+  background: rgba(213, 162, 69, 0.18) !important;
+  color: #fde68a !important;
+  border: 1px solid rgba(213, 162, 69, 0.42) !important;
 }
 
 :root[data-theme="dark"] .prompt-cmd {

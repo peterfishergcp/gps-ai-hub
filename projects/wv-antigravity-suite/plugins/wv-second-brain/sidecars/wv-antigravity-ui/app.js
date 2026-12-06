@@ -140,6 +140,10 @@
 
   function openDedicatedSkillsHub() {
     try {
+      if (window.location && String(window.location.search || '').includes('entrypoint=sidebar')) {
+        showToast('Click "WV Skills" in the left sidebar to open the Skills hub!');
+        return;
+      }
       if (window.sidecar && window.sidecar.ui) {
         if (typeof window.sidecar.ui.toggleAuxPane === 'function') {
           window.sidecar.ui.toggleAuxPane({

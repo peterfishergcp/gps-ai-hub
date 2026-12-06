@@ -352,6 +352,8 @@ export const CURATED_SKILL_SEEDS = {
     title: 'WV Sheets Pro — Budget Builder & Formula Auditor',
     subtitle: 'Formula error & hardcode audit, 4-tab WV budget/variance model & .xlsx/CSV cleanup',
     badge: 'Budget & Audit',
+    isNew: true,
+    newBadge: 'NEW \u00B7 Monday Drop',
     seedPrompt:
       '/wv-sheets-pro Audit my agency budget export for broken formulas, hardcoded overrides, and subtotal double-counting, then build a clean 4-tab West Virginia budget & variance workbook with a plain-English CFO summary.',
   },
@@ -997,6 +999,8 @@ export function buildSkillsCatalog(pluginsSuiteRoot, options = {}) {
               : pluginDefaultDisabled
                 ? 'Opt-In'
                 : 'Skill',
+          isNew: Boolean(curated && curated.isNew),
+          newBadge: (curated && curated.newBadge) || '',
           enabled: hasActive && !pluginDisabled && !ledgerSkillDisabled,
           seedPrompt: activeSeedPrompt,
           defaultSeedPrompt,
