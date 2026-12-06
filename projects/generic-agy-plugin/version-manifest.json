@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.1.0",
-  "updatedAt": "2026-12-04T04:00:00Z",
+  "suiteVersion": "2.1.1",
+  "updatedAt": "2026-12-06T20:45:00Z",
   "skillCount": 43,
   "skillManifest": {
     "agy-dashboard": {
@@ -119,12 +119,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "648285a68dafde49",
+      "treeSha256": "8854c95de36db067",
       "files": {
-        "SKILL.md": "ed65ead8bbe49255eb9a9c579f365cb63ade4f5a5a54c4f0b10fe26d01d492d4",
-        "scripts/incremental-sync.mjs": "84e34197e9b4ee040695a45785d02feb0e6fe5692c409702349d33eb925d2121",
-        "scripts/install-agy-suite.ps1": "420511dfabcf5e1b6aaf6cf33a98b0d18b40dc3150c93462958a319e9ac84c90",
-        "scripts/install-agy-suite.sh": "a9cbe5cd233a99b6739e813c7f26b15c4498054331ee0ebf9a76df8460d1c2fe"
+        "SKILL.md": "fcdb13b0b74c0e477acb4ee1959ade1d1823a6cdd5b11ce42d7a5e6111f7a8ac",
+        "scripts/incremental-sync.mjs": "19b9bb3853e29546001862c22a18c913980472316375ae78aeff440faa518911",
+        "scripts/install-agy-suite.ps1": "de9f0b3d436758cbbc6447065cbe70796195053c36a82b37ca3a502d81aca02f",
+        "scripts/install-agy-suite.sh": "2751d2fed7788bea088610571e529cacb3051db4ccffe0c91f633bf786037578"
       }
     },
     "daily-brief": {
@@ -174,9 +174,9 @@
     "refresh-skills-automation": {
       "plugin": "agy-onboarding",
       "skill": "refresh-skills-automation",
-      "treeSha256": "ac8188c6560e096c",
+      "treeSha256": "559bcdabc6de4a26",
       "files": {
-        "SKILL.md": "eb5c486e0e1af5e27e528fe52206319d47b688a901e21c3fc4cd4eaf7b9ac0ea"
+        "SKILL.md": "29a4a0e05cdf57a4847a51703b254fec567643ab868cefe825b2917ba5371669"
       }
     },
     "token-usage": {
@@ -393,7 +393,7 @@
       "sidecar": "agy-design-preview",
       "files": {
         "app.js": "515c42361cd4aa63c02473308760ef639e2f3bd07ae941f2d74137f1bf91f50a",
-        "index.html": "378ae91005c251728e022c1e857766f57171428d8cc9cac9c440fbfab12dc9a3",
+        "index.html": "e8c15c9243928e552971e3cc48334c300dfd173d69ce2fa187ce63c72cafa7ef",
         "main.mjs": "f27f5b37ae4258f92a3cd556e75e366e6313bdaeaee79520ec1e68a0af95875c",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "c1491f66243361d6bc89d9c6d7ed094db41ab13b5b256e396f40683bbb02006f",
@@ -408,7 +408,7 @@
       "sidecar": "agy-skill-manager",
       "files": {
         "app.js": "75ad626d442c7ea4574322ea2d0278191189596ad7386e84052ee271c753d97d",
-        "index.html": "04c8513cd58dc8b1382b4b8f32f7aa7257495dd4743ce4c3ec05a8c6e1c2ad6b",
+        "index.html": "236bc248ee2521b5894ed487183212f48e257667abd01ce696762aa99abf1cbf",
         "main.mjs": "9b98fafe7c90b8fd56c6b2ac0ca4ab78c1189a429ecd72e94870d2e31a53f559",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "732d0bcccca62a5fd4c06c6818d74059f89b7dc038c2b781151a590b0705d0d2",
@@ -434,7 +434,7 @@
       "files": {
         "antigravity_updates.mjs": "2513a3269ad087219ad3246f55173e11cf43ba5d8b7d891ebec9e98cc7f0bd54",
         "app.js": "5035a07bc3418dc261349f6fe9b0972fa24f628e3acdf178b4256fe6c7d6cee1",
-        "index.html": "bf6475549d6c7ca8bd74512174106f396ce7c1467d39d9ecb3f76ba207ba483a",
+        "index.html": "b8f849d85e1b2bd70d1572317add6c8234b82e8d63fb4b699e42bba78d76aa29",
         "main.mjs": "53d01b21bf43b590934c615965dfe4c7574d09ce367b0cd33b39f4ce0df8c454",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "732d0bcccca62a5fd4c06c6818d74059f89b7dc038c2b781151a590b0705d0d2",
