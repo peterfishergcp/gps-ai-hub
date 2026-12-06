@@ -351,6 +351,7 @@ export const CURATED_SKILL_SEEDS = {
     title: 'Spreadsheet Formula Audit & Budget Modeler',
     subtitle: 'Catches broken formulas, builds 4-tab agency budgets, cleans .xlsx/CSV & exports CFO HTML summary',
     badge: 'Sheets + Excel',
+    highlightBadge: 'NEW \u00B7 Monday Drop',
     seedPrompt:
       '/agy-sheets-pro Audit my spreadsheet for broken formulas (#REF!, #DIV/0!, hardcoded overrides, subtotal double-counting), build a clean 4-tab Summary/Line Items/Variance/Assumptions copy, and render a CFO budget summary.',
   },
@@ -997,6 +998,7 @@ export function buildSkillsCatalog(pluginsSuiteRoot, options = {}) {
               : pluginDefaultDisabled
                 ? 'Opt-In'
                 : 'Skill',
+          highlightBadge: curated && curated.highlightBadge ? String(curated.highlightBadge) : '',
           enabled: hasActive && !pluginDisabled && !ledgerSkillDisabled,
           seedPrompt: activeSeedPrompt,
           defaultSeedPrompt,

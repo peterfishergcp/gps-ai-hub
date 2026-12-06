@@ -356,6 +356,24 @@ html, body {
 .badge-red { background: var(--tv-red-bg); color: var(--tv-red-fg); }
 .badge-neutral { background: var(--tv-card); color: var(--tv-muted-fg); border: 1px solid var(--tv-border); }
 .badge-blue { background: var(--tv-primary); color: var(--tv-primary-fg); }
+.badge-gold {
+  background: rgba(213, 162, 69, 0.2);
+  color: #8a5a05;
+  border: 1px solid rgba(213, 162, 69, 0.55);
+  font-weight: 600;
+}
+:root[data-theme="dark"] .badge-gold {
+  background: rgba(213, 162, 69, 0.22);
+  color: #fbbf24;
+  border-color: rgba(213, 162, 69, 0.55);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge-gold {
+    background: rgba(213, 162, 69, 0.22);
+    color: #fbbf24;
+    border-color: rgba(213, 162, 69, 0.55);
+  }
+}
 
 .form-row {
   display: flex;

@@ -139,6 +139,14 @@
   }
 
   function openDedicatedSkillsHub() {
+    const isSidebar =
+      typeof window !== 'undefined' &&
+      window.location &&
+      String(window.location.search || '').includes('entrypoint=sidebar');
+    if (isSidebar) {
+      showToast('Click "Skills" (Sparkles icon) in the left sidebar to open the Skills hub!');
+      return;
+    }
     try {
       if (window.sidecar && window.sidecar.ui) {
         if (typeof window.sidecar.ui.toggleAuxPane === 'function') {
