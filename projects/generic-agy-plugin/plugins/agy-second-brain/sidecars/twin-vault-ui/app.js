@@ -143,10 +143,7 @@
       typeof window !== 'undefined' &&
       window.location &&
       String(window.location.search || '').includes('entrypoint=sidebar');
-    if (isSidebar) {
-      showToast('Click "Skills" (Sparkles icon) in the left sidebar to open the Skills hub!');
-      return;
-    }
+    let invoked = false;
     try {
       if (window.sidecar && window.sidecar.ui) {
         if (typeof window.sidecar.ui.toggleAuxPane === 'function') {
@@ -154,19 +151,23 @@
             tabType: 'sidecarView',
             uri: 'sidecar://agy-onboarding/agy-skill-manager/',
           });
-          return;
-        }
-        if (typeof window.sidecar.ui.openSidecar === 'function') {
+          invoked = true;
+        } else if (typeof window.sidecar.ui.openSidecar === 'function') {
           window.sidecar.ui.openSidecar('agy-onboarding', 'agy-skill-manager');
-          return;
-        }
-        if (typeof window.sidecar.ui.toggleSidecar === 'function') {
+          invoked = true;
+        } else if (typeof window.sidecar.ui.toggleSidecar === 'function') {
           window.sidecar.ui.toggleSidecar('agy-onboarding', 'agy-skill-manager');
-          return;
+          invoked = true;
         }
       }
     } catch {}
-    showToast('Click "Skills" (Sparkles icon) in the left Plugins sidebar to browse skills, Personal Skills & Ask Clawy!');
+    if (isSidebar) {
+      showToast('Opening Skills \u2014 if full-page mode hides the side panel, click "Skills" (Sparkles icon) in the left sidebar.');
+      return;
+    }
+    if (!invoked) {
+      showToast('Click "Skills" (Sparkles icon) in the left Plugins sidebar to browse skills, Personal Skills & Ask Clawy!');
+    }
   }
 
   const optimisticMasterySteps = new Set();

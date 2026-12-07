@@ -650,6 +650,29 @@ async function checkHermeticLifecycleGates() {
       if (dismissedText.includes('Unable to load My Hub') || findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'btn-restore-whats-new')) {
         throw new Error('My Hub dismissed state VM render failed');
       }
+      // Exercise Skills launcher in both ?entrypoint=sidebar and non-sidebar modes
+      const toggleCalls = [];
+      fakeWindow.sidecar = {
+        ui: {
+          toggleAuxPane: (arg) => toggleCalls.push(arg),
+        },
+      };
+      fakeWindow.location.search = '?entrypoint=sidebar';
+      btnSkills.listeners.click[0]({ target: btnSkills, preventDefault() {} });
+      if (
+        toggleCalls.length !== 1 ||
+        toggleCalls[0].tabType !== 'sidecarView' ||
+        toggleCalls[0].uri !== 'sidecar://agy-onboarding/agy-skill-manager/' ||
+        !String(toastEl.textContent || '').includes('Opening Skills')
+      ) {
+        throw new Error('Sidebar Skills launcher did not call toggleAuxPane and show fallback toast: ' + toastEl.textContent);
+      }
+      toastEl.textContent = '';
+      fakeWindow.location.search = '';
+      btnSkills.listeners.click[0]({ target: btnSkills, preventDefault() {} });
+      if (toggleCalls.length !== 2 || toggleCalls[1].uri !== 'sidecar://agy-onboarding/agy-skill-manager/' || toastEl.textContent) {
+        throw new Error('Non-sidebar Skills launcher failed');
+      }
       console.log('RUNTIME_OK');
     `;
 
