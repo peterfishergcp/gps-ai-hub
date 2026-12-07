@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Fast (<2 second) Zero-Footprint installer & updater for the State of West Virginia Antigravity Suite (v2.4.2).
+# Fast (<2 second) Zero-Footprint installer & updater for the State of West Virginia Antigravity Suite (v2.4.3).
 # Stages strictly inside ~/.gemini/config/.install_stage_$$ — zero /tmp or /private/tmp writes,
 # zero home-directory clutter, zero local MCP subprocesses, and zero external runtime dependencies.
 # Verifies SHA-256 integrity of downloaded bundles (fail-closed) and removes deprecated legacy
 # plugins and credential directories (wv-connectors, wv-coordinator) on upgrade.
 set -euo pipefail
 
-SUITE_VERSION="2.4.2"
-REPO_REF="wv-v2.4.2"
+SUITE_VERSION="2.4.3"
+REPO_REF="wv-v2.4.3"
 ZIP_URL=""
 EXPECTED_SHA256=""
 TARGET_CONFIG_DIR="${HOME}/.gemini/config"

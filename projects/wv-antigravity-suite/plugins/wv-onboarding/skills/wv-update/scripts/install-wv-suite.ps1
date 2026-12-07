@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Fast (<2 second) Zero-Footprint installer & updater for the State of West Virginia Antigravity Suite (v2.4.2).
+  Fast (<2 second) Zero-Footprint installer & updater for the State of West Virginia Antigravity Suite (v2.4.3).
 .DESCRIPTION
   Adheres strictly to WV corporate laptop standards (Windows 11 / PowerShell 5.1, zero admin rights,
   zero standalone Node/Python/Git/Docker required, zero files created outside $HOME\.gemini\config\,
@@ -16,7 +16,7 @@ param(
   [string]$ZipUrl = "",
 
   [Parameter(Mandatory = $false)]
-  [string]$Ref = "wv-v2.4.2",
+  [string]$Ref = "wv-v2.4.3",
 
   [Parameter(Mandatory = $false)]
   [string]$ExpectedSha256 = "",
@@ -35,7 +35,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$SuiteVersion = "2.4.2"
+$SuiteVersion = "2.4.3"
 if ($Ref -notmatch '^[A-Za-z0-9._/-]+$' -or $Ref.Contains('..')) {
   throw "Refusing invalid -Ref value: $Ref"
 }

@@ -561,6 +561,7 @@ async function checkHermeticLifecycleGates() {
       };
       const dispatchedCalls = [];
       const toggledConvs = [];
+      const auxPaneCalls = [];
       const fakeWindow = {
         location: { search: '?entrypoint=sidebar' },
         innerWidth: 1024,
@@ -577,7 +578,8 @@ async function checkHermeticLifecycleGates() {
             }
           },
           ui: {
-            toggleConversation: (cid) => { toggledConvs.push(cid); }
+            toggleConversation: (cid) => { toggledConvs.push(cid); },
+            toggleAuxPane: (payload) => { auxPaneCalls.push(payload); }
           }
         },
         fetch: async (url, opts) => {
@@ -633,8 +635,11 @@ async function checkHermeticLifecycleGates() {
       if (!dispatchedCalls.length || !String(dispatchedCalls[0].promptText || '').startsWith('/wv-sheets-pro') || !toggledConvs.includes('conv-smoke-1')) {
         throw new Error('whats-new CTA failed to dispatch /wv-sheets-pro prompt via startConversation + toggleConversation');
       }
-      // Exercise sidebar openDedicatedSkillsHub toast fallback
+      // Exercise sidebar openDedicatedSkillsHub: calls toggleAuxPane AND shows fallback toast
       btnSkills.listeners.click[0]({ target: btnSkills, preventDefault() {} });
+      if (!auxPaneCalls.some((c) => c && c.tabType === 'sidecarView' && c.uri === 'sidecar://wv-onboarding/wv-skill-manager/')) {
+        throw new Error('openDedicatedSkillsHub failed to invoke toggleAuxPane in sidebar mode');
+      }
       if (!toastEl.textContent.includes('left sidebar')) {
         throw new Error('openDedicatedSkillsHub sidebar toast check failed: ' + toastEl.textContent);
       }

@@ -139,30 +139,32 @@
   }
 
   function openDedicatedSkillsHub() {
+    const isSidebar = Boolean(window.location && String(window.location.search || '').includes('entrypoint=sidebar'));
+    let invoked = false;
     try {
-      if (window.location && String(window.location.search || '').includes('entrypoint=sidebar')) {
-        showToast('Click "WV Skills" in the left sidebar to open the Skills hub!');
-        return;
-      }
       if (window.sidecar && window.sidecar.ui) {
         if (typeof window.sidecar.ui.toggleAuxPane === 'function') {
           window.sidecar.ui.toggleAuxPane({
             tabType: 'sidecarView',
             uri: 'sidecar://wv-onboarding/wv-skill-manager/',
           });
-          return;
-        }
-        if (typeof window.sidecar.ui.openSidecar === 'function') {
+          invoked = true;
+        } else if (typeof window.sidecar.ui.openSidecar === 'function') {
           window.sidecar.ui.openSidecar('wv-onboarding', 'wv-skill-manager');
-          return;
-        }
-        if (typeof window.sidecar.ui.toggleSidecar === 'function') {
+          invoked = true;
+        } else if (typeof window.sidecar.ui.toggleSidecar === 'function') {
           window.sidecar.ui.toggleSidecar('wv-onboarding', 'wv-skill-manager');
-          return;
+          invoked = true;
         }
       }
     } catch {}
-    showToast('Click "WV Skills" (Sparkles icon) in the left Plugins sidebar to browse skills, Personal Skills & Ask Clawy!');
+    if (isSidebar) {
+      showToast('Opening WV Skills \u2014 if full-page mode hides the side panel, click "WV Skills" in the left sidebar.');
+      return;
+    }
+    if (!invoked) {
+      showToast('Click "WV Skills" (Sparkles icon) in the left Plugins sidebar to browse skills, Personal Skills & Ask Clawy!');
+    }
   }
 
   const optimisticMasterySteps = new Set();
