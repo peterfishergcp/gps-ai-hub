@@ -562,10 +562,22 @@ async function checkHermeticLifecycleGates() {
       const dispatchedCalls = [];
       const toggledConvs = [];
       const auxPaneCalls = [];
+      const liveMod = await import(pathToFileURL(path.join(plugins, 'wv-second-brain', 'sidecars', 'wv-antigravity-ui', 'vertex_live_bridge.mjs')).href);
+      const liveCap = liveMod.getLiveCapabilityStatus(path.join(cfg, 'plugin_data', 'wv-onboarding'));
+      if (!liveCap || !liveCap.ok) {
+        throw new Error('WV My Hub vertex_live_bridge status check failed');
+      }
+      const memStore = new Map();
+      const fakeStorage = {
+        getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+        setItem: (k, v) => memStore.set(String(k), String(v)),
+        removeItem: (k) => memStore.delete(String(k)),
+      };
       const fakeWindow = {
         location: { search: '?entrypoint=sidebar' },
         innerWidth: 1024,
         innerHeight: 768,
+        localStorage: fakeStorage,
         addEventListener: () => {},
         removeEventListener: () => {},
         document: fakeDoc,
@@ -594,13 +606,16 @@ async function checkHermeticLifecycleGates() {
             return {
               ok: true,
               json: async () => ({
+                suiteVersion: '2.5.0',
                 vaultRoot: migratedRoot,
                 profile: vs.profile || { role: 'Public Sector Analyst' },
                 gtd: vs.gtd || { items: [] },
                 initiatives: vs.initiatives || [],
                 contacts: vs.contacts || { contacts: [] },
+                skillsCatalog: cat,
                 tokenEconomics: tokenSummary,
                 updates: updatesMod.getUpdatesState(),
+                liveStatus: liveCap,
                 presets: vs.presets || []
               })
             };
@@ -615,7 +630,7 @@ async function checkHermeticLifecycleGates() {
         URLSearchParams, Set, Array, Object, JSON, Promise, Date, Math, RegExp, Error, Number, String, Boolean,
         encodeURIComponent, setTimeout, clearTimeout, console
       });
-      for (const jsName of ['token_pill_ui.js', 'tokeneconomics_and_updates_ui.js', 'app.js']) {
+      for (const jsName of ['wv_showcase_ui.js', 'token_pill_ui.js', 'tokeneconomics_and_updates_ui.js', 'app.js']) {
         vm.runInContext(fs.readFileSync(path.join(uiRoot, jsName), 'utf-8'), vmCtx, { filename: jsName });
       }
       await new Promise((r) => setTimeout(r, 40));
@@ -624,16 +639,33 @@ async function checkHermeticLifecycleGates() {
         throw new Error('WV My Hub VM render crashed: ' + ovText.slice(0, 220));
       }
       const ctaBtn = findById(viewRoot, 'btn-whats-new-cta');
-      if (!findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'agy-updates-section') || !ctaBtn) {
-        throw new Error('WV My Hub Overview VM render missing whats-new-banner, btn-whats-new-cta, or agy-updates-section');
+      const hubClawyBtn = findById(viewRoot, 'btn-hub-ask-clawy');
+      const hubLiveBtn = findById(viewRoot, 'btn-clawy-live');
+      if (!findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'agy-updates-section') || !ctaBtn || !hubClawyBtn || !hubLiveBtn || findByClass(viewRoot, 'wv-mini-thumb').length < 6) {
+        throw new Error('WV My Hub Overview VM render missing whats-new-banner, Ask/Live buttons, or mini SVG thumbnails');
       }
-      if (!ctaBtn.textContent.includes('/wv-sheets-pro')) {
-        throw new Error('Unexpected whats-new CTA label: ' + ctaBtn.textContent);
+      // Exercise M-W-F switcher pills (WED -> back to MON)
+      const wedBtn = findById(viewRoot, 'btn-drop-day-wed');
+      const monBtn = findById(viewRoot, 'btn-drop-day-mon');
+      if (!wedBtn || !monBtn) throw new Error('Missing MON/WED switcher pills on What is New banner');
+      wedBtn.listeners.click[0]({ target: wedBtn, preventDefault() {} });
+      if (!findById(viewRoot, 'btn-whats-new-cta').textContent.includes('/grill-me')) {
+        throw new Error('WED drop switcher did not update CTA to /grill-me');
       }
-      await ctaBtn.listeners.click[0]({ target: ctaBtn, preventDefault() {} });
+      monBtn.listeners.click[0]({ target: monBtn, preventDefault() {} });
+      const restoredCta = findById(viewRoot, 'btn-whats-new-cta');
+      if (!restoredCta.textContent.includes('/wv-sheets-pro')) {
+        throw new Error('Unexpected whats-new CTA label after returning to MON: ' + restoredCta.textContent);
+      }
+      await restoredCta.listeners.click[0]({ target: restoredCta, preventDefault() {} });
       await new Promise((r) => setTimeout(r, 15));
       if (!dispatchedCalls.length || !String(dispatchedCalls[0].promptText || '').startsWith('/wv-sheets-pro') || !toggledConvs.includes('conv-smoke-1')) {
         throw new Error('whats-new CTA failed to dispatch /wv-sheets-pro prompt via startConversation + toggleConversation');
+      }
+      // Toggle inline Clawy drawer in Hub
+      hubClawyBtn.listeners.click[0]({ target: hubClawyBtn, preventDefault() {} });
+      if (!findById(viewRoot, 'hub-clawy-drawer')) {
+        throw new Error('Hub Clawy button did not open inline #hub-clawy-drawer');
       }
       // Exercise sidebar openDedicatedSkillsHub: calls toggleAuxPane AND shows fallback toast
       btnSkills.listeners.click[0]({ target: btnSkills, preventDefault() {} });
@@ -653,6 +685,87 @@ async function checkHermeticLifecycleGates() {
       const dismissedText = collectText(viewRoot);
       if (dismissedText.includes('Unable to load') || findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'btn-show-whats-new-updates')) {
         throw new Error('WV My Hub dismissed state VM render failed');
+      }
+
+      // Second VM DOM smoke-test: WV Skills sidecar (Grid + Detailed List toggle + Share/Edit/Prompt actions preserved)
+      const skillsRoot = path.join(plugins, 'wv-onboarding', 'sidecars', 'wv-skill-manager');
+      const sHead = new FakeNode('head');
+      const sBody = new FakeNode('body');
+      const sView = new FakeNode('main'); sView.id = 'view-root';
+      const sSub = new FakeNode('div'); sSub.id = 'header-sub';
+      const sToast = new FakeNode('div'); sToast.id = 'toast';
+      const sTop = new FakeNode('div'); sTop.id = 'topbar-actions'; sTop.className = 'topbar-actions';
+      const bNew = new FakeNode('button'); bNew.id = 'btn-new-skill';
+      const bSync = new FakeNode('button'); bSync.id = 'btn-sync-updates';
+      const bRef = new FakeNode('button'); bRef.id = 'btn-refresh';
+      [sView, sSub, sToast, sTop, bNew, bSync, bRef].forEach((n) => sBody.appendChild(n));
+      const sDoc = {
+        head: sHead,
+        body: sBody,
+        documentElement: new FakeNode('html'),
+        createElement: (t) => new FakeNode(t),
+        createElementNS: (_ns, t) => new FakeNode(t),
+        createTextNode: (t) => { const n = new FakeNode('#text'); n.textContent = String(t); return n; },
+        getElementById: (id) => findById(sBody, id) || findById(sHead, id),
+        querySelector: (sel) => (sel.startsWith('.') ? findByClass(sBody, sel.slice(1))[0] || null : null),
+        querySelectorAll: (sel) => (sel.startsWith('.') ? findByClass(sBody, sel.slice(1)) : []),
+        addEventListener: () => {}
+      };
+      const personalSeedCat = [
+        {
+          categoryId: 'my-skills',
+          plugin: 'my-skills',
+          scope: 'my',
+          categoryLabel: 'My Personal Skills',
+          chipLabel: 'My Personal Skills',
+          skills: [{ id: 'my-test-skill', plugin: 'my-skills', scope: 'my', isPersonalCopy: true, writable: true, command: '/my-test-skill', title: 'My Test', subtitle: 'Desc', seedPrompt: '/my-test-skill Go', skillMdPath: '/x/SKILL.md', enabled: true }]
+        },
+        ...cat.filter((c) => c.categoryId !== 'my-skills')
+      ];
+      const sWin = {
+        location: { search: '' },
+        localStorage: fakeStorage,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        document: sDoc,
+        URLSearchParams,
+        fetch: async (u) => {
+          if (String(u).includes('/api/state')) {
+            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.0', categories: personalSeedCat }) };
+          }
+          return { ok: true, json: async () => ({ ok: true }) };
+        }
+      };
+      sWin.window = sWin; sWin.self = sWin;
+      const sVm = vm.createContext({
+        window: sWin, self: sWin, document: sDoc, Node: FakeNode, HTMLElement: FakeNode,
+        URLSearchParams, Set, Array, Object, JSON, Promise, Date, Math, RegExp, Error, Number, String, Boolean,
+        encodeURIComponent, setTimeout, clearTimeout, console
+      });
+      for (const jsName of ['wv_showcase_ui.js', 'token_pill_ui.js', 'app.js']) {
+        vm.runInContext(fs.readFileSync(path.join(skillsRoot, jsName), 'utf-8'), sVm, { filename: jsName });
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const skillsGridText = collectText(sView);
+      for (const reqLabel of ['Save My Copy', 'Share / Export', 'Edit Prompt', 'SKILL.md', 'Run']) {
+        if (!skillsGridText.includes(reqLabel)) {
+          throw new Error('WV Skills Grid missing required action label: ' + reqLabel);
+        }
+      }
+      if (!findById(sView, 'skills-search-count') || findByClass(sView, 'wv-mini-thumb').length < 10) {
+        throw new Error('WV Skills Grid missing frosted count pill or SVG mini previews');
+      }
+      const layoutBtn = findById(sView, 'btn-toggle-layout');
+      if (!layoutBtn) throw new Error('WV Skills missing Grid/List toggle button');
+      layoutBtn.listeners.click[0]({ target: layoutBtn, preventDefault() {} });
+      const skillsListText = collectText(sView);
+      if (findByClass(sView, 'wv-cat-list').length === 0) {
+        throw new Error('WV Skills Detailed List mode failed to activate');
+      }
+      for (const reqLabel of ['Save My Copy', 'Share / Export', 'Edit Prompt', 'SKILL.md', 'Run']) {
+        if (!skillsListText.includes(reqLabel)) {
+          throw new Error('WV Skills Detailed List missing required action label: ' + reqLabel);
+        }
       }
       console.log('RUNTIME_OK');
     `;
