@@ -29,6 +29,15 @@ import {
 import { buildSkillsCatalog } from './seed_prompts_catalog.mjs';
 import { getTokenMeterSummary, writeTokenPrefs } from './token_meter.mjs';
 import { getUpdatesState, saveUpdatesPreferences, syncAntigravityUpdates } from './antigravity_updates.mjs';
+import {
+  closeLiveSession,
+  getLiveCapabilityStatus,
+  pollLiveSession,
+  pushLiveMicAudio,
+  sendLiveTextTurn,
+  startLiveSession,
+  writeLivePrefs,
+} from './vertex_live_bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
@@ -420,7 +429,45 @@ if (typeof app.startConversation === 'function') {
     });
 }
 
-app.page('/', () => buildInlinedSidecarHtml(__dirname, ['token_pill_ui.js', 'tokeneconomics_and_updates_ui.js', 'app.js']));
+app.page('/', () =>
+  buildInlinedSidecarHtml(__dirname, [
+    'agy_showcase_ui.js',
+    'token_pill_ui.js',
+    'tokeneconomics_and_updates_ui.js',
+    'clawy_live_ui.js',
+    'app.js',
+  ])
+);
+
+app.api(
+  '/agy_showcase_ui.js',
+  () =>
+    new Response(fs.readFileSync(path.join(__dirname, 'agy_showcase_ui.js'), 'utf-8'), {
+      contentType: 'application/javascript; charset=utf-8',
+    }),
+  'GET'
+);
+
+app.api(
+  '/clawy_live_ui.js',
+  () =>
+    new Response(fs.readFileSync(path.join(__dirname, 'clawy_live_ui.js'), 'utf-8'), {
+      contentType: 'application/javascript; charset=utf-8',
+    }),
+  'GET'
+);
+
+app.api(
+  '/api/clawy-mascot',
+  () => {
+    const pngPath = path.join(__dirname, 'assets', 'clawy_mascot.png');
+    if (!fs.existsSync(pngPath)) {
+      return new Response('Not found', { status: 404, contentType: 'text/plain; charset=utf-8' });
+    }
+    return new Response(fs.readFileSync(pngPath), { contentType: 'image/png' });
+  },
+  'GET'
+);
 
 app.api(
   '/styles.css',
@@ -521,6 +568,95 @@ function hasAnyPreviewDeliverable() {
   return false;
 }
 
+function getSharedLiveStateDir() {
+  const custom = process.env.ANTIGRAVITY_SHARED_LIVE_STATE_DIR;
+  const d =
+    custom && custom.trim()
+      ? path.resolve(custom.trim())
+      : path.join(os.homedir(), '.gemini', 'config', 'plugin_data', 'agy-onboarding');
+  fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+  return d;
+}
+
+let cachedMascotUri = null;
+function getMascotDataUri() {
+  if (cachedMascotUri !== null) return cachedMascotUri;
+  const candidates = [
+    path.join(__dirname, 'assets', 'clawy_mascot.png'),
+    path.join(PLUGINS_SUITE_ROOT, 'agy-onboarding', 'sidecars', 'agy-skill-manager', 'assets', 'clawy_mascot.png'),
+  ];
+  for (const p of candidates) {
+    const st = lstatOrNull(p);
+    if (st && st.isFile() && !st.isSymbolicLink()) {
+      cachedMascotUri = 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
+      return cachedMascotUri;
+    }
+  }
+  cachedMascotUri = '';
+  return cachedMascotUri;
+}
+
+function readSuiteVersion() {
+  try {
+    const pj = __parseJsonNoBom(fs.readFileSync(path.join(PLUGIN_ROOT, 'plugin.json'), 'utf-8'));
+    return (pj && pj.version) || '2.2.0';
+  } catch {
+    return '2.2.0';
+  }
+}
+
+function collectLiveSkillsPool(vaultRoot) {
+  try {
+    const cats = loadCatalogForState(vaultRoot);
+    const pool = [];
+    for (const c of cats || []) {
+      if (c.scope === 'other') continue;
+      for (const s of c.skills || []) {
+        if (s.enabled === false) continue;
+        pool.push({
+          id: s.id,
+          command: s.command,
+          title: s.title,
+          subtitle: s.subtitle || c.chipLabel || c.categoryLabel || '',
+          categoryLabel: c.chipLabel || c.categoryLabel || '',
+          seedPrompt: s.seedPrompt || '',
+        });
+      }
+    }
+    return pool;
+  } catch {
+    return [];
+  }
+}
+
+function matchLiveSkills(pool, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q || !Array.isArray(pool) || pool.length === 0) return [];
+  const stop = new Set(['the', 'and', 'for', 'with', 'how', 'can', 'what', 'which', 'help', 'helps', 'skill', 'skills', 'need', 'want', 'this', 'that', 'from']);
+  const tokens = q.replace(/[^a-z0-9/_-]+/g, ' ').split(/\s+/).filter((t) => t.length >= 2 && !stop.has(t));
+  return pool
+    .map((s) => {
+      const hay = [s.id, s.command, s.title, s.subtitle, s.categoryLabel, s.seedPrompt].join(' ').toLowerCase();
+      let score = hay.includes(q) ? 10 : 0;
+      for (const tok of tokens) {
+        if (String(s.id || '').toLowerCase().includes(tok) || String(s.command || '').toLowerCase().includes(tok)) score += 5;
+        else if (String(s.title || '').toLowerCase().includes(tok)) score += 3;
+        else if (hay.includes(tok)) score += 1;
+      }
+      return { skill: s, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((x) => ({
+      id: x.skill.id,
+      command: x.skill.command,
+      title: x.skill.title,
+      subtitle: x.skill.subtitle,
+      categoryLabel: x.skill.categoryLabel,
+    }));
+}
+
 app.api(
   '/api/state',
   async () => {
@@ -536,6 +672,9 @@ app.api(
     const hasPreviewDeliverables = hasAnyPreviewDeliverable();
     return {
       ok: true,
+      suiteVersion: readSuiteVersion(),
+      clawyMascotDataUri: getMascotDataUri(),
+      liveStatus: getLiveCapabilityStatus(getSharedLiveStateDir()),
       tokenEconomics,
       updates,
       hasPreviewDeliverables,
@@ -1024,6 +1163,60 @@ function pruneRetiredAgyPlugins(pluginsRoot) {
     } catch {}
   } catch {}
 }
+
+app.api('/api/clawy/live/status', async () => getLiveCapabilityStatus(getSharedLiveStateDir()), 'GET');
+
+app.api('/api/clawy/live/prefs', async (data) => {
+  try {
+    const saved = writeLivePrefs(getSharedLiveStateDir(), data || {});
+    return { ok: true, prefs: saved, status: getLiveCapabilityStatus(getSharedLiveStateDir()) };
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ ok: false, error: err && err.message ? err.message : 'Invalid Live preferences.' }),
+      { contentType: 'application/json', status: 400 }
+    );
+  }
+}, 'POST');
+
+app.api('/api/clawy/live/start', async (data) => {
+  const pool = collectLiveSkillsPool(resolveVault());
+  const skillsSummary = pool.map((s) => `- ${s.command}: ${s.title}`).join('\n');
+  return startLiveSession({
+    stateDir: getSharedLiveStateDir(),
+    skillsSummary,
+    matchSkillsFn: (q) => matchLiveSkills(pool, q),
+    overrides: data && typeof data === 'object' ? data : {},
+  });
+}, 'POST');
+
+app.api('/api/clawy/live/audio', async (data) => {
+  const res = pushLiveMicAudio(data && data.sessionId, data && data.audioBase64, data && data.sampleRate);
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: res.error }), {
+      contentType: 'application/json',
+      status: res.status || 400,
+    });
+  }
+  return { ok: true };
+}, 'POST');
+
+app.api('/api/clawy/live/text', async (data) => {
+  const res = sendLiveTextTurn(data && data.sessionId, data && data.text);
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: res.error }), {
+      contentType: 'application/json',
+      status: res.status || 400,
+    });
+  }
+  return { ok: true };
+}, 'POST');
+
+app.api('/api/clawy/live/poll', async (data) => pollLiveSession(data && data.sessionId), 'GET');
+
+app.api('/api/clawy/live/stop', async (data) => closeLiveSession(data && data.sessionId, 'user_stopped'), 'POST');
+
+process.on('SIGTERM', () => closeLiveSession(null, 'shutdown'));
+process.on('SIGINT', () => closeLiveSession(null, 'shutdown'));
 
 pruneRetiredAgyPlugins(PLUGINS_SUITE_ROOT);
 await app.run();

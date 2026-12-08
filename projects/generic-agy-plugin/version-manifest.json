@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.1.4",
-  "updatedAt": "2026-12-07T20:26:00Z",
+  "suiteVersion": "2.2.0",
+  "updatedAt": "2026-12-08T00:40:00Z",
   "skillCount": 43,
   "skillManifest": {
     "agy-dashboard": {
@@ -119,12 +119,12 @@
     "agy-update": {
       "plugin": "agy-onboarding",
       "skill": "agy-update",
-      "treeSha256": "a6db211a5f00e988",
+      "treeSha256": "3a14a4cb8dcb8670",
       "files": {
-        "SKILL.md": "f05afda752c87cb44f162a47448e242579d0580682f9daba1f14334386e77b7a",
+        "SKILL.md": "2d63f1efc91fe2fa5fb1145bbe834cdd5966daf8c01baf0114292681aafec1c3",
         "scripts/incremental-sync.mjs": "19b9bb3853e29546001862c22a18c913980472316375ae78aeff440faa518911",
-        "scripts/install-agy-suite.ps1": "6b5a8a2fd67c79f6ef2667ba4f88d6598cae56a4d8b07cf71488573932165655",
-        "scripts/install-agy-suite.sh": "c007865f04057569f24a2fa1b6f1b56a57d16a9eae6a236d93fcb14e9a1026eb"
+        "scripts/install-agy-suite.ps1": "46361ae6171fb2a1353b3d9c171d3c7d6c695c77e94b584869a6aaf3b377a18a",
+        "scripts/install-agy-suite.sh": "5f41a4388cd9fee344f714b601db2ce2d03585e3fe17da5322c8d239b07b21ac"
       }
     },
     "daily-brief": {
@@ -174,9 +174,9 @@
     "refresh-skills-automation": {
       "plugin": "agy-onboarding",
       "skill": "refresh-skills-automation",
-      "treeSha256": "42be7d3d0e111619",
+      "treeSha256": "fc077e6fad1e9dbd",
       "files": {
-        "SKILL.md": "2d0a12ed733c7b7a389d2a9735f523e31ea85e8e889f89d5bf1c077213a7080d"
+        "SKILL.md": "096e26b34e02c6f69b301e47efb2f797588309ea02df64eedaeeda6c500f9ad5"
       }
     },
     "token-usage": {
@@ -393,7 +393,7 @@
       "sidecar": "agy-design-preview",
       "files": {
         "app.js": "515c42361cd4aa63c02473308760ef639e2f3bd07ae941f2d74137f1bf91f50a",
-        "index.html": "37d8d104b81bccc66e2d0b8a354f6438f9766f310fa58d157c7b36f8ee198a57",
+        "index.html": "a733938a4c4189984f13b7e2d9e91ee2f5045d3193debf8717294c252b035f3f",
         "main.mjs": "f27f5b37ae4258f92a3cd556e75e366e6313bdaeaee79520ec1e68a0af95875c",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "c1491f66243361d6bc89d9c6d7ed094db41ab13b5b256e396f40683bbb02006f",
@@ -407,14 +407,15 @@
       "plugin": "agy-onboarding",
       "sidecar": "agy-skill-manager",
       "files": {
-        "app.js": "6ec025e02c2a995ed70d0aa3cc8eefccdc23b9af2cae0d45554091239e44efd0",
-        "index.html": "29567af289d412538a47a92dd1d4d54764f4c3d122f2a6c623a2681fd2feaad2",
-        "main.mjs": "9b98fafe7c90b8fd56c6b2ac0ca4ab78c1189a429ecd72e94870d2e31a53f559",
+        "agy_showcase_ui.js": "558902d6ef7e570df8228a06dfeda022cf9ee96bdfa271bde2c68add3a8f4df3",
+        "app.js": "a931218d2eacba50a6d49c52125185e1a09b227cd52e0f2b1183bb93fd7c3cfa",
+        "index.html": "82788fcc01c07afc0df862e38736bedae4cf00ab10088730003276e25cc00405",
+        "main.mjs": "8b82e08ea50aea45f975a4c9c4c571c50c0246d3b188e1a6df22a9dd1c54d13e",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "9560095a5a8da14211505aa49bd159195be0287f9e8727dab2a05b5d7692084a",
         "sidecar.json": "9d4b617898ff8680b6fbb83162d3d99143c015ef22be0c81049519c9a6860489",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "0c7fdf399b46061384bb8d09f2a1425f079c6a19b39aa055f9ec2a62a0e39a99",
+        "styles.css": "e3f3da84826256f8d8a8a1a16e06fb87f09ff30420e55ee7989ecab576fbffef",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
         "vertex_live_bridge.mjs": "c84ef609d410cd5cb14b36aa09f3250f013583395bfcd02f09f45d4591da16c8",
@@ -432,18 +433,22 @@
       "plugin": "agy-second-brain",
       "sidecar": "twin-vault-ui",
       "files": {
+        "agy_showcase_ui.js": "558902d6ef7e570df8228a06dfeda022cf9ee96bdfa271bde2c68add3a8f4df3",
         "antigravity_updates.mjs": "2513a3269ad087219ad3246f55173e11cf43ba5d8b7d891ebec9e98cc7f0bd54",
-        "app.js": "885815eee2365af939d182b5579875dbf5e64a756a6d10c8978b562beca1b638",
-        "index.html": "c66099103cbddd1970b086dc2a9757fe0119746d0528efea3cd848a4aa3b1d3b",
-        "main.mjs": "53d01b21bf43b590934c615965dfe4c7574d09ce367b0cd33b39f4ce0df8c454",
+        "app.js": "3914c864cac8918eb9e41f37e8e44e9e5e1e7c840d836694728371b8ec98dccd",
+        "clawy_live_ui.js": "6935eab8709e1e86a7c37b3075c1b2dc8fb360e27885ede439a161d20b67d499",
+        "index.html": "35aeedbf7ab64da238f07b9e941df24ea43f541b3e75d4b0d044a7fffeff2d65",
+        "main.mjs": "ea9b7376d05a1e8acab64046c6b2f82b214771c651cad3926c0c1714802d0fdd",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "9560095a5a8da14211505aa49bd159195be0287f9e8727dab2a05b5d7692084a",
         "sidecar.json": "b7b2ae2acaa7cd2cdea56dc5373dd36965fbbe5312b00b04e5d55e741a9a7bf5",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
-        "styles.css": "d251a81e3cebd4ddbb47fb30dd13a62f387aaab67efdd4658e101d2322cc3731",
+        "styles.css": "f71abd7e6cb7c2c332b1a2eea7213bb14881636f8908207f0aaaa052d994ba7c",
         "token_meter.mjs": "9a840ef5f8c127bb3e2c3c68a8a619f87ad5a69ecc64c0d505011598044b1b9a",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
-        "tokeneconomics_and_updates_ui.js": "c573214ecb644194f933d5fcde32151dc7b6486c7b6a5a2617d710c34c819e78",
+        "tokeneconomics_and_updates_ui.js": "1c5fab5edb998811bd41940c5b0577fd62b3d539f5ee1236b1754f65a50a14d2",
+        "vertex_live_bridge.mjs": "c84ef609d410cd5cb14b36aa09f3250f013583395bfcd02f09f45d4591da16c8",
+        "assets/clawy_mascot.png": "5e7c18d4a1fa045d580d2366e713dcf099f3c15963c33fb3ab98490d2f448b63",
         "assets/emoji/1f30a.png": "2208a96a3aff677dbd44c036ee9eca6b5722476896e04bb26ce0ae25577382a9",
         "assets/emoji/1f36a.png": "805abcbda345abaad5fbb8ef825a7dcc3cf6a0d0431a76a166a825225e939214",
         "assets/emoji/1f48e.png": "b4ccf3e216b2e34b9bac35eebde66480f35f1d68a05f4d79096d4517e63167e9",
