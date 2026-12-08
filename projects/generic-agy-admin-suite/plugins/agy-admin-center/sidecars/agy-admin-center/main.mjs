@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.2.0
- * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports, zero shell subprocesses).
+ * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.3.0
+ * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports; narrow gcloud ADC read-only helper in vertex_live_bridge).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-AGY-ADMIN
  */
 import fs from 'node:fs';
@@ -11,6 +11,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SidecarApp, Response } from 'sidecar_sdk';
 import { buildInlinedSidecarHtml } from './sidecar_html_inliner.mjs';
+import {
+  closeLiveSession,
+  getLiveCapabilityStatus,
+  pollLiveSession,
+  pushLiveMicAudio,
+  sendLiveTextTurn,
+  startLiveSession,
+  writeLivePrefs,
+} from './vertex_live_bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
@@ -25,7 +34,7 @@ const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
 const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
 const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
 
-const PINNED_RELEASE_TAG = 'agy-admin-v1.2.0';
+const PINNED_RELEASE_TAG = 'agy-admin-v1.3.0';
 const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
 const REMOTE_ANNOUNCEMENTS_URL =
   `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/generic-agy-admin-suite/admin-announcements.json`;
@@ -60,15 +69,45 @@ const DEFAULT_PREFS = {
 };
 
 const WHATS_NEW_BANNER = {
-  id: 'agy-admin-2026-12-07-v1-2-0',
-  badge: 'Monday Skill Drop',
-  date: '2026-12-07',
-  title: 'Monday Skill Drop (/agy-sheets-pro) & Admin Center v1.2.0',
-  body: 'End users receive /agy-sheets-pro on Monday. Admin Center now embeds 5 project-scoped Dashboard sub-tabs plus Security & Tokenomics.',
-  ctaLabel: 'Open Dashboards',
+  id: 'agy-admin-2026-12-08-v1-3-0',
+  badge: 'Monday Admin Drop',
+  date: '2026-12-08',
+  title: 'AGY Admin Center v1.3.0 — Frosted Clawy Live Bar, M-W-F Drops & SVG Playbooks',
+  body: 'Adds top frosted Clawy Ask & Gemini Live controls, numbered SVG governance Playbooks, and M-W-F dry-run drop reminders alongside embedded GE dashboards.',
+  ctaLabel: 'Review Dry-Run',
   targetTab: 'dashboards',
-  playbookId: ''
+  playbookId: 'admin-adoption-dashboard'
 };
+
+const MWF_DROPS = [
+  {
+    daySlot: 'MON',
+    publishDate: '2026-12-08',
+    badge: 'Monday Drop',
+    title: 'Project Adoption & /agy-sheets-pro Telemetry Snapshot',
+    summary: 'Collect read-only Adoption funnel, DevTools metrics, and IAM posture into Admin Center Dashboards before weekly rollout review.',
+    playbookId: 'admin-adoption-dashboard',
+    ctaLabel: 'Review Dry-Run'
+  },
+  {
+    daySlot: 'WED',
+    publishDate: '2026-12-10',
+    badge: 'Wednesday Guardrail',
+    title: '5-Point IAM, SA Key & Cloud Run IAP Drift Check',
+    summary: 'Scan read-only for roles/owner, default Compute SA, allUsers ingress, and user-managed SA JSON keys before approving deployments.',
+    playbookId: 'admin-iam-drift-audit',
+    ctaLabel: 'Review Dry-Run'
+  },
+  {
+    daySlot: 'FRI',
+    publishDate: '2026-12-12',
+    badge: 'Friday Lifecycle',
+    title: 'Cloud Trace _AllSpans Model Deprecation Pre-Check',
+    summary: 'Audit active agents pinned to retiring Gemini models read-only so owners get a 14-30 day migration window before toggling OFF.',
+    playbookId: 'admin-model-lifecycle',
+    ctaLabel: 'Review Dry-Run'
+  }
+];
 
 const DEFAULT_TASKS = [
   {
@@ -152,7 +191,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.2.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
+    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.3.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/agy-admin-update Check for updates to AGY Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -491,7 +530,7 @@ function writeConfigAndLayer3(cfgObj) {
     provenance: {
       creator: 'Peter Fisher',
       watermarkId: 'PF-AGY-ADMIN',
-      version: '1.2.0'
+      version: '1.3.0'
     }
   };
   const layer3Json = JSON.stringify(layer3, null, 2) + '\n';
@@ -507,7 +546,7 @@ function writeConfigAndLayer3(cfgObj) {
     `* Runtime Service Account: ${sa}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.2.0 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.3.0 -->'
   ].join('\n') + '\n';
   fs.writeFileSync(HANDOFF_MD_FILE, handoffMd, 'utf-8');
   return { layer3Json, handoffMd };
@@ -570,7 +609,7 @@ function sanitizeAnnouncementsPayload(raw) {
     });
   }
   return {
-    version: String((raw && raw.version) || '1.2.0').slice(0, 24),
+    version: String((raw && raw.version) || '1.3.0').slice(0, 24),
     updatedAt: String((raw && raw.updatedAt) || '').slice(0, 40),
     announcements: safeItems
   };
@@ -586,7 +625,7 @@ function readAnnouncements() {
       }
     } catch {}
   }
-  return { version: '1.2.0', updatedAt: '', announcements: [] };
+  return { version: '1.3.0', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -616,7 +655,7 @@ function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_GITHUB_HOST) {
       return reject(new Error('Blocked non-HTTPS or disallowed host'));
     }
-    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.2.0' } }, (res) => {
+    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.3.0' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error('Too many redirects'));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -654,7 +693,58 @@ if (typeof app.startConversation === 'function') {
     });
 }
 
-app.page('/', () => buildInlinedSidecarHtml(__dirname, ['app.js']));
+function getSharedLiveStateDir() {
+  return path.join(os.homedir(), '.gemini', 'config', 'plugin_data', 'agy-onboarding');
+}
+
+function getMascotDataUri() {
+  try {
+    const p = path.join(__dirname, 'assets', 'clawy_mascot.png');
+    if (fs.existsSync(p)) return 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
+  } catch {}
+  return '';
+}
+
+function collectAdminPlaybookPool() {
+  return PLAYBOOKS.map((p) => ({
+    id: p.id,
+    command: '/' + p.id,
+    title: p.title,
+    subtitle: p.summary,
+    categoryLabel: p.category,
+  }));
+}
+
+function matchAdminPlaybooks(pool, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const toks = q.replace(/[^a-z0-9/_-]+/g, ' ').split(/\s+/).filter((t) => t.length >= 2);
+  return pool
+    .map((sk) => {
+      const hay = [sk.id, sk.command, sk.title, sk.subtitle, sk.categoryLabel].join(' ').toLowerCase();
+      let score = hay.includes(q) ? 10 : 0;
+      for (const tok of toks) {
+        if (sk.id.toLowerCase().includes(tok) || sk.command.toLowerCase().includes(tok)) score += 5;
+        else if (sk.title.toLowerCase().includes(tok)) score += 3;
+        else if (hay.includes(tok)) score += 1;
+      }
+      return { sk, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((x) => x.sk);
+}
+
+app.page('/', () => buildInlinedSidecarHtml(__dirname, ['agy_showcase_ui.js', 'clawy_live_ui.js', 'app.js']));
+
+app.api('/agy_showcase_ui.js', () => new Response(fs.readFileSync(path.join(__dirname, 'agy_showcase_ui.js'), 'utf-8'), {
+  contentType: 'application/javascript; charset=utf-8',
+}), 'GET');
+
+app.api('/clawy_live_ui.js', () => new Response(fs.readFileSync(path.join(__dirname, 'clawy_live_ui.js'), 'utf-8'), {
+  contentType: 'application/javascript; charset=utf-8',
+}), 'GET');
 
 app.api('/styles.css', () => new Response(fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf-8'), {
   contentType: 'text/css; charset=utf-8',
@@ -664,6 +754,12 @@ app.api('/app.js', () => new Response(fs.readFileSync(path.join(__dirname, 'app.
   contentType: 'application/javascript; charset=utf-8',
 }), 'GET');
 
+app.api('/api/clawy-mascot', () => {
+  const pngPath = path.join(__dirname, 'assets', 'clawy_mascot.png');
+  if (!fs.existsSync(pngPath)) return new Response('Not found', { status: 404, contentType: 'text/plain; charset=utf-8' });
+  return new Response(fs.readFileSync(pngPath), { contentType: 'image/png' });
+}, 'GET');
+
 app.api('/api/state', async () => {
   const gcloud = detectGcloudConfigs();
   const cfg = readConfig(gcloud);
@@ -672,7 +768,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'AGY Admin Center',
-      version: '1.2.0',
+      version: '1.3.0',
       releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-AGY-ADMIN',
       creator: 'Peter Fisher',
@@ -680,10 +776,13 @@ app.api('/api/state', async () => {
       dataRoot: DATA_ROOT,
       previewActionType: 'agy-preview-action'
     },
+    clawyMascotDataUri: getMascotDataUri(),
+    liveStatus: getLiveCapabilityStatus(getSharedLiveStateDir()),
     gcloud,
     config: cfg,
     prefs: readPrefs(),
     whatsNew: WHATS_NEW_BANNER,
+    mwfDrops: MWF_DROPS,
     snapshot: readSnapshot(cfg.projectId, cfg.region),
     tasks: readTasks(),
     announcements: readAnnouncements(),
@@ -872,5 +971,59 @@ app.api('/api/layer3/save', async (payload) => {
   const { layer3Json, handoffMd } = writeConfigAndLayer3(cfgObj);
   return { ok: true, config: cfgObj, layer3Json, handoffMd, savedTo: HANDOFF_FILE };
 }, 'POST');
+
+app.api('/api/clawy/live/status', async () => getLiveCapabilityStatus(getSharedLiveStateDir()), 'GET');
+
+app.api('/api/clawy/live/prefs', async (data) => {
+  try {
+    const saved = writeLivePrefs(getSharedLiveStateDir(), data || {});
+    return { ok: true, prefs: saved, status: getLiveCapabilityStatus(getSharedLiveStateDir()) };
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ ok: false, error: err && err.message ? err.message : 'Invalid Live preferences.' }),
+      { contentType: 'application/json', status: 400 }
+    );
+  }
+}, 'POST');
+
+app.api('/api/clawy/live/start', async (data) => {
+  const pool = collectAdminPlaybookPool();
+  const skillsSummary = pool.map((s) => `- ${s.command}: ${s.title}`).join('\n');
+  return startLiveSession({
+    stateDir: getSharedLiveStateDir(),
+    skillsSummary,
+    matchSkillsFn: (q) => matchAdminPlaybooks(pool, q),
+    overrides: data && typeof data === 'object' ? data : {},
+  });
+}, 'POST');
+
+app.api('/api/clawy/live/audio', async (data) => {
+  const res = pushLiveMicAudio(data && data.sessionId, data && data.audioBase64, data && data.sampleRate);
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: res.error }), {
+      contentType: 'application/json',
+      status: res.status || 400,
+    });
+  }
+  return { ok: true };
+}, 'POST');
+
+app.api('/api/clawy/live/text', async (data) => {
+  const res = sendLiveTextTurn(data && data.sessionId, data && data.text);
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: res.error }), {
+      contentType: 'application/json',
+      status: res.status || 400,
+    });
+  }
+  return { ok: true };
+}, 'POST');
+
+app.api('/api/clawy/live/poll', async (data) => pollLiveSession(data && data.sessionId), 'GET');
+
+app.api('/api/clawy/live/stop', async (data) => closeLiveSession(data && data.sessionId, 'user_stopped'), 'POST');
+
+process.on('SIGTERM', () => closeLiveSession(null, 'shutdown'));
+process.on('SIGINT', () => closeLiveSession(null, 'shutdown'));
 
 await app.run();

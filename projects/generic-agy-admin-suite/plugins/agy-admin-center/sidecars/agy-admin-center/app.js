@@ -1,8 +1,9 @@
-// AGY Admin Center Frontend v1.2.0 (Strict Safe DOM Construction, 6-Tab Project-Scoped Governance & Embedded GE Analytics)
+// AGY Admin Center Frontend v1.3.0 (Frosted Clawy Live Bar, M-W-F Drops, Numbered SVG Playbooks & 6-Tab Project Analytics)
 (function () {
   'use strict';
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  const PLAYBOOK_LAYOUT_KEY = 'agy-admin-playbooks-layout';
   let STATE = null;
   let ACTIVE_TAB = 'admin';
   let ACTIVE_DASH_SUBTAB = 'adoption';
@@ -12,6 +13,12 @@
   let USER_FILTER = '';
   let USER_STATE_FILTER = 'all';
   let TIME_RANGE = '7d';
+  let SELECTED_DROP_DAY = 'MON';
+  let PLAYBOOK_LAYOUT = 'grid';
+  try {
+    const savedLayout = window.localStorage.getItem(PLAYBOOK_LAYOUT_KEY);
+    if (savedLayout === 'list' || savedLayout === 'grid') PLAYBOOK_LAYOUT = savedLayout;
+  } catch {}
   let PROJECT_DRAWER_OPEN = false;
   let EDIT_CARD_ID = null;
   let VIEW_DOC_ID = null;
@@ -297,8 +304,9 @@
       return el('div', { className: 'whats-new-restore-row' }, [
         el('button', {
           type: 'button',
+          id: 'btn-restore-whats-new',
           className: 'btn btn-ghost btn-sm',
-          text: "Show What's New (" + wn.badge + ')',
+          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.3.0') + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
@@ -311,19 +319,55 @@
         })
       ]);
     }
+    const drops = (STATE && Array.isArray(STATE.mwfDrops) && STATE.mwfDrops.length) ? STATE.mwfDrops : [
+      {
+        daySlot: 'MON',
+        publishDate: wn.date || '2026-12-08',
+        badge: wn.badge || 'Monday Drop',
+        title: wn.title,
+        summary: wn.body,
+        playbookId: wn.playbookId || 'admin-adoption-dashboard',
+        ctaLabel: wn.ctaLabel || 'Review Dry-Run',
+      }
+    ];
+    const activeDrop = drops.find((d) => d.daySlot === SELECTED_DROP_DAY) || drops[0];
+    const dayPills = el('span', { className: 'agy-day-pills' }, drops.map((d) =>
+      el('button', {
+        type: 'button',
+        className: 'agy-day-pill' + (activeDrop.daySlot === d.daySlot ? ' active' : ''),
+        text: d.daySlot,
+        onClick: () => {
+          SELECTED_DROP_DAY = d.daySlot;
+          render();
+        }
+      })
+    ));
+
     const actions = [];
-    if (wn.targetTab) {
+    if (activeDrop.playbookId) {
       actions.push(el('button', {
         type: 'button',
-        className: 'btn btn-sky btn-sm',
-        text: wn.ctaLabel || 'Explore',
+        className: 'ai-sky-pill',
+        'data-cta': 'banner-review-' + activeDrop.playbookId,
+        text: (activeDrop.ctaLabel || 'Review Dry-Run') + ' \u2192',
+        onClick: () => {
+          CONFIRM_PLAYBOOK_ID = activeDrop.playbookId;
+          render();
+        }
+      }));
+    } else if (wn.targetTab) {
+      actions.push(el('button', {
+        type: 'button',
+        className: 'ai-sky-pill',
+        text: (wn.ctaLabel || 'Explore') + ' \u2192',
         onClick: () => switchTab(wn.targetTab)
       }));
     }
     actions.push(el('button', {
       type: 'button',
+      id: 'btn-dismiss-whats-new',
       className: 'btn btn-ghost btn-sm',
-      title: "Dismiss What's New alert until the next release drop",
+      title: "Dismiss What's New drop until the next release",
       text: 'Dismiss \u00D7',
       onClick: async () => {
         STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: wn.id };
@@ -336,14 +380,17 @@
       }
     }));
 
-    return el('div', { className: 'whats-new-banner', id: 'whats-new-banner' }, [
-      el('div', { className: 'whats-new-left' }, [
-        el('span', { className: 'whats-new-pill', text: "What's New" }),
-        el('span', { className: 'badge badge-amber', text: wn.badge }),
-        el('span', { className: 'whats-new-title', text: wn.title }),
-        el('span', { className: 'whats-new-body', text: wn.body })
+    return el('div', { className: 'agy-bulletin-banner', id: 'whats-new-banner' }, [
+      el('div', { className: 'agy-bulletin-body' }, [
+        el('div', { className: 'agy-bulletin-meta' }, [
+          el('span', { className: 'agy-pill agy-pill-navy', text: 'M-W-F SCHEDULED DROP' }),
+          drops.length > 1 ? dayPills : null,
+          el('span', { className: 'badge badge-amber', text: (activeDrop.badge || 'DROP') + (activeDrop.publishDate ? ' \u00B7 ' + activeDrop.publishDate : '') })
+        ]),
+        el('div', { className: 'agy-bulletin-title', text: activeDrop.title || wn.title }),
+        el('p', { className: 'agy-bulletin-summary', text: activeDrop.summary || wn.body })
       ]),
-      el('div', { className: 'whats-new-actions' }, actions)
+      el('div', { className: 'agy-bulletin-actions' }, actions)
     ]);
   }
 
@@ -366,36 +413,99 @@
   }
 
   function renderAdminHome(root) {
-    const wnBanner = buildWhatsNewBanner();
-    if (wnBanner) root.appendChild(wnBanner);
-
     const cfg = (STATE && STATE.config) || {};
     const snap = (STATE && STATE.snapshot) || {};
     const tasks = (STATE && STATE.tasks) || [];
     const openTasks = tasks.filter((t) => !t.done);
+    const SUI = (typeof window !== 'undefined' && window.AGYShowcaseUI) || null;
+    const clawyApi = (typeof window !== 'undefined' && window.AGYClawyLive) || null;
+    const clawyUi = clawyApi && typeof clawyApi.getUiState === 'function' ? clawyApi.getUiState() : { drawerOpen: false, liveState: 'idle' };
 
-    // Quick Ask Bar
+    // Top Frosted Clawy Ask Pill (matches My Hub, Skills, and reference screenshot)
     const askInp = el('input', {
-      className: 'input',
+      type: 'text',
+      id: 'admin-ask-input',
       placeholder: hasActiveProject()
-        ? 'Ask Admin Center about project ' + cfg.projectId + ' (e.g., audit IAM drift, check _AllSpans models, bootstrap IAP)...'
-        : 'Set a Project ID above or ask an IT Admin question...'
+        ? 'Ask Admin Center about ' + cfg.projectId + ' or match a /admin-* dry-run playbook...'
+        : 'Set a Project ID above or ask an IT Admin governance question...'
     });
     const sendAsk = () => {
       const q = askInp.value.trim();
-      if (!q) return;
+      const target = hasActiveProject() ? cfg.projectId : '<YOUR_PROJECT_ID>';
+      if (!q) {
+        CONFIRM_PLAYBOOK_ID = 'admin-iam-drift-audit';
+        render();
+        return;
+      }
       const prefix = hasActiveProject() ? '[Target GCP Project: ' + cfg.projectId + ' | Region: ' + (cfg.region || 'us-east4') + '] ' : '';
       askInp.value = '';
       runInAgent(prefix + q);
     };
-    askInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendAsk(); });
+    askInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendAsk(); } });
 
-    root.appendChild(el('section', { className: 'card' }, [
-      el('div', { className: 'ask-bar' }, [
+    const mascotUri = (STATE && STATE.clawyMascotDataUri) || '/api/clawy-mascot';
+    const leadingBadge = el('button', {
+      type: 'button',
+      id: 'btn-clawy-mascot-pill',
+      className: 'ask-clawy-btn',
+      title: 'Toggle Ask Clawy admin playbook matcher',
+      onClick: () => {
+        if (clawyApi && typeof clawyApi.toggleDrawer === 'function') clawyApi.toggleDrawer(askInp.value);
+        else showToast('Reload AGY Admin Center to load Ask Clawy inline.');
+      }
+    }, [el('img', { className: 'ask-clawy-avatar', src: mascotUri, alt: 'Clawy' })]);
+
+    const liveLabel = clawyUi.liveState === 'live' ? 'Stop Live' : clawyUi.liveState === 'connecting' ? 'Connecting...' : 'Live';
+    const liveIcon = SUI && typeof SUI.buildLiveWaveformIcon === 'function' ? SUI.buildLiveWaveformIcon() : '\u25B6';
+
+    root.appendChild(el('div', null, [
+      el('div', { className: 'agy-search-pill hub-ask-pill' }, [
+        leadingBadge,
         askInp,
-        el('button', { type: 'button', className: 'btn btn-primary', text: 'Ask Agent', onClick: sendAsk })
-      ])
+        el('div', { className: 'hub-ask-actions' }, [
+          el('button', {
+            type: 'button',
+            id: 'btn-ask-clawy',
+            className: 'btn btn-secondary btn-sm btn-clawy' + (clawyUi.drawerOpen ? ' active' : ''),
+            'data-cta': 'admin-ask-clawy',
+            title: 'Match any typed question against local /admin-* governance playbooks',
+            text: 'Clawy',
+            onClick: () => {
+              if (clawyApi && typeof clawyApi.toggleDrawer === 'function') clawyApi.toggleDrawer(askInp.value);
+              else showToast('Reload AGY Admin Center to load Ask Clawy inline.');
+            }
+          }),
+          el('button', {
+            type: 'button',
+            id: 'btn-clawy-live',
+            className: 'btn btn-secondary btn-sm btn-live' + (clawyUi.liveState === 'live' ? ' is-live' : clawyUi.liveState === 'connecting' ? ' is-connecting' : ''),
+            'data-cta': 'admin-clawy-live',
+            title: 'Start or stop two-way voice with Vertex AI Gemini Live',
+            onClick: () => {
+              if (clawyApi && typeof clawyApi.toggleLive === 'function') clawyApi.toggleLive();
+              else showToast('Reload AGY Admin Center to launch Vertex AI Gemini Live.');
+            }
+          }, [liveIcon, el('span', { className: 'live-btn-label', text: liveLabel })]),
+          el('button', {
+            type: 'button',
+            id: 'btn-admin-ask',
+            className: 'ai-sky-pill',
+            'data-cta': 'admin-ask',
+            text: 'Run Dry-Run \u2192',
+            onClick: sendAsk
+          })
+        ])
+      ]),
+      clawyApi && typeof clawyApi.buildDrawer === 'function' ? clawyApi.buildDrawer() : null
     ]));
+
+    const wnBanner = buildWhatsNewBanner();
+    if (wnBanner) root.appendChild(wnBanner);
+
+    if (CONFIRM_PLAYBOOK_ID) {
+      const confirmBox = buildConfirmPlaybookDrawer(CONFIRM_PLAYBOOK_ID);
+      if (confirmBox) root.appendChild(confirmBox);
+    }
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
     const sec = snap.security || {};
@@ -473,10 +583,6 @@
       ]),
       taskList
     ]);
-    if (CONFIRM_PLAYBOOK_ID) {
-      const confirmBox = buildConfirmPlaybookDrawer(CONFIRM_PLAYBOOK_ID);
-      if (confirmBox) taskCard.appendChild(confirmBox);
-    }
 
     // Advisories (Display-only remote metadata; buttons map strictly to local allowlisted tabs/playbooks with confirm preview)
     const anns = (STATE && STATE.announcements && STATE.announcements.announcements) || [];
@@ -534,16 +640,40 @@
     ]));
   }
 
+  function getPlaybookAccent(pb, idx) {
+    const slug = String((pb && pb.id) || '').toLowerCase();
+    if (slug.includes('iam') || slug.includes('wif')) return 'red';
+    if (slug.includes('adoption') || slug.includes('model')) return 'blue';
+    if (slug.includes('config') || slug.includes('update') || slug.includes('sharepoint')) return 'green';
+    if (slug.includes('deploy') || slug.includes('bootstrap')) return 'amber';
+    return ['blue', 'red', 'green', 'amber'][idx % 4];
+  }
+
   function renderPlaybooks(root) {
     const pbs = (STATE && STATE.playbooks) || [];
     const cats = ['All', ...Array.from(new Set(pbs.map((p) => p.category)))];
+    const SUI = (typeof window !== 'undefined' && window.AGYShowcaseUI) || null;
 
     const searchInp = el('input', {
+      type: 'search',
+      id: 'playbooks-search-input',
       className: 'input',
-      style: 'max-width:300px;',
-      placeholder: 'Filter playbooks by name, command, or risk...',
+      style: 'max-width:280px;',
+      placeholder: 'Filter playbooks by name, /command, or risk...',
       value: SEARCH_QUERY,
       onInput: (e) => { SEARCH_QUERY = e.target.value || ''; render(); }
+    });
+
+    const layoutToggleBtn = el('button', {
+      type: 'button',
+      className: 'agy-layout-btn' + (PLAYBOOK_LAYOUT === 'list' ? ' active' : ''),
+      'data-cta': 'toggle-playbooks-layout',
+      text: PLAYBOOK_LAYOUT === 'grid' ? 'Detailed List' : '2-Col Grid',
+      onClick: () => {
+        PLAYBOOK_LAYOUT = PLAYBOOK_LAYOUT === 'grid' ? 'list' : 'grid';
+        try { window.localStorage.setItem(PLAYBOOK_LAYOUT_KEY, PLAYBOOK_LAYOUT); } catch {}
+        render();
+      }
     });
 
     root.appendChild(el('section', { className: 'card' }, [
@@ -552,7 +682,10 @@
           el('h2', { className: 'card-title', text: 'IT Admin Governance Playbooks (' + pbs.length + ')' }),
           el('p', { className: 'card-sub', text: 'All prompts automatically inject active GCP Project ID & Region. Mutating playbooks enforce dry-run & confirm.' })
         ]),
-        searchInp
+        el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;' }, [
+          searchInp,
+          layoutToggleBtn
+        ])
       ]),
       el('div', { className: 'chip-row' }, cats.map((c) => el('button', {
         type: 'button',
@@ -569,22 +702,37 @@
       return (p.title + ' ' + p.id + ' ' + p.summary + ' ' + p.category + ' ' + p.risk).toLowerCase().includes(q);
     });
 
-    root.appendChild(el('div', { className: 'grid-2' }, filtered.map((pb) => {
-      const card = el('div', { className: 'card' }, [
-        el('div', { className: 'card-head', style: 'margin-bottom:6px;' }, [
-          el('div', null, [
-            el('div', { style: 'font-weight:700;font-size:13px;', text: pb.title }),
-            el('div', { className: 'mono', style: 'color:var(--accent);font-size:11px;', text: '/' + pb.id })
+    const gridClass = PLAYBOOK_LAYOUT === 'list' ? 'agy-cat-list' : 'agy-cat-grid';
+    root.appendChild(el('div', { className: gridClass, id: 'admin-playbooks-grid' }, filtered.map((pb, idx) => {
+      const accent = getPlaybookAccent(pb, idx);
+      const numBadge = SUI ? SUI.formatCardIndex(idx + 1, PLAYBOOK_LAYOUT === 'list' ? filtered.length : 0) : String(idx + 1).padStart(2, '0');
+      const previewKind = SUI ? SUI.pickPreviewKind(pb.id + ' ' + pb.title) : 'terminal';
+      const previewNode = SUI ? SUI.buildMiniPreview(previewKind, accent) : null;
+
+      const card = el('article', { className: 'agy-cat-card', 'data-accent': accent }, [
+        el('div', { className: 'agy-cat-card-main' }, [
+          el('div', { className: 'agy-cat-card-copy' }, [
+            el('div', { className: 'agy-cat-meta-row' }, [
+              el('span', { className: 'agy-num-badge', text: numBadge }),
+              el('span', { className: 'agy-cat-pill' }, [
+                el('span', { className: 'agy-cat-dot', 'aria-hidden': 'true' }),
+                pb.risk || 'Read-Only'
+              ]),
+              el('span', { className: 'badge badge-neutral', text: pb.category })
+            ]),
+            el('strong', { style: 'display:block;font-size:13.5px;margin-bottom:2px;', text: pb.title }),
+            el('div', { className: 'mono', style: 'color:var(--accent);font-size:11px;margin-bottom:4px;', text: '/' + pb.id }),
+            el('p', { style: 'margin:0;font-size:12px;color:var(--agy-muted);line-height:1.42;', text: pb.summary })
           ]),
-          el('span', { className: 'badge ' + (pb.risk.includes('Dry-Run') ? 'badge-amber' : 'badge-green'), text: pb.risk })
+          previewNode
         ]),
-        el('p', { style: 'margin:0 0 10px 0;font-size:12px;color:var(--text-muted);', text: pb.summary }),
-        el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;' }, [
-          el('span', { style: 'font-size:11px;color:var(--text-muted);', text: pb.roles }),
-          el('div', { style: 'display:flex;gap:6px;' }, [
+        el('div', { className: 'agy-cat-card-foot' }, [
+          el('span', { style: 'font-size:11px;color:var(--agy-muted);', text: pb.roles }),
+          el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
             el('button', {
               type: 'button',
               className: 'btn btn-ghost btn-sm',
+              'data-cta': 'inspect-' + pb.id,
               text: VIEW_DOC_ID === pb.id ? 'Hide SKILL.md' : 'SKILL.md',
               onClick: async () => {
                 if (VIEW_DOC_ID === pb.id) { VIEW_DOC_ID = null; VIEW_DOC_CONTENT = ''; render(); return; }
@@ -598,12 +746,14 @@
             el('button', {
               type: 'button',
               className: 'btn btn-sm',
+              'data-cta': 'edit-prompt-' + pb.id,
               text: EDIT_CARD_ID === pb.id ? 'Close Edit' : 'Edit Prompt',
               onClick: () => { EDIT_CARD_ID = EDIT_CARD_ID === pb.id ? null : pb.id; render(); }
             }),
             el('button', {
               type: 'button',
-              className: 'btn btn-primary btn-sm',
+              className: 'ai-sky-pill',
+              'data-cta': 'run-' + pb.id,
               text: 'Run \u2192',
               onClick: () => runInAgent(pb.prompt)
             })
@@ -1428,6 +1578,11 @@
   function render() {
     const root = document.getElementById('view-root');
     if (!root || !STATE) return;
+    const active = document.activeElement;
+    const focusId = active && active.id ? active.id : '';
+    const selStart = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+    const selEnd = active && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
+
     root.textContent = '';
     if (ACTIVE_TAB === 'admin') renderAdminHome(root);
     else if (ACTIVE_TAB === 'playbooks') renderPlaybooks(root);
@@ -1435,9 +1590,48 @@
     else if (ACTIVE_TAB === 'security') renderSecurityTab(root);
     else if (ACTIVE_TAB === 'tokenomics') renderTokenomicsTab(root);
     else if (ACTIVE_TAB === 'permissions') renderPermissionsTab(root);
+
+    if (focusId) {
+      const nextEl = document.getElementById(focusId);
+      if (nextEl && typeof nextEl.focus === 'function') {
+        nextEl.focus();
+        if (selStart !== null && typeof nextEl.setSelectionRange === 'function') {
+          try { nextEl.setSelectionRange(selStart, selEnd !== null ? selEnd : selStart); } catch {}
+        }
+      }
+    }
   }
 
   function init() {
+    if (window.AGYClawyLive && typeof window.AGYClawyLive.init === 'function') {
+      window.AGYClawyLive.init({
+        getState: () => STATE,
+        onRender: render,
+        apiGet: async (url) => {
+          const fn = window.sidecar && window.sidecar.fetch ? window.sidecar.fetch : window.fetch.bind(window);
+          const r = await fn(url, { method: 'GET' });
+          if (!r.ok) throw new Error(await r.text());
+          return r.json();
+        },
+        apiPost: async (url, bodyObj) => {
+          const fn = window.sidecar && window.sidecar.fetch ? window.sidecar.fetch : window.fetch.bind(window);
+          const r = await fn(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyObj || {}),
+          });
+          const txt = await r.text();
+          let parsed = null;
+          try { parsed = JSON.parse(txt); } catch {}
+          if (!r.ok || (parsed && parsed.ok === false && parsed.error)) {
+            throw new Error((parsed && parsed.error) || txt || 'Request failed');
+          }
+          return parsed || { ok: true };
+        },
+        dispatchPrompt: (prompt) => runInAgent(prompt),
+        showToast,
+      });
+    }
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab') || 'admin'));
     });
