@@ -10,18 +10,55 @@
 
   var activeUpdateTopic = 'all';
   var selectedSubTopics = new Set(['all']);
+  var selectedWhatsNewDay = 'MON';
 
-  // Bundled static What's New drop announcement (never execute unvalidated remote prompt strings)
+  // Bundled static M-W-F What's New drops (strictly display-only metadata + local prompt strings)
   var CURRENT_WHATS_NEW = {
     id: 'agy-2026-12-07-sheets-pro',
     pill: "What's New",
-    dropBadge: 'Monday Drop · v2.1.0 · /agy-sheets-pro',
+    dropBadge: 'Monday Skill Drop · /agy-sheets-pro',
+    title: 'Audit Spreadsheets & Build 4-Tab Budgets',
     summary:
-      'Audit .xlsx, CSV & Google Sheets formulas (#REF!, double-counts), build 4-tab budgets, and export CFO previews with /agy-sheets-pro.',
+      'Check .xlsx, CSV, and Google Sheets files for broken formulas, hardcoded overrides, and double-counting, then output a 4-tab budget and variance workbook. Pair with /grill-me for guided setup.',
     ctaLabel: 'Try /agy-sheets-pro \u2192',
     ctaPrompt:
       '/agy-sheets-pro Audit my spreadsheet for broken formulas (#REF!, #DIV/0!, hardcoded overrides, subtotal double-counting), build a clean 4-tab Summary/Line Items/Variance/Assumptions copy, and render a CFO budget summary.',
   };
+
+  var MWF_WHATS_NEW_DROPS = [
+    {
+      daySlot: 'MON',
+      id: CURRENT_WHATS_NEW.id,
+      badge: CURRENT_WHATS_NEW.dropBadge,
+      title: CURRENT_WHATS_NEW.title,
+      summary: CURRENT_WHATS_NEW.summary,
+      ctaLabel: CURRENT_WHATS_NEW.ctaLabel,
+      ctaTitle: '/agy-sheets-pro',
+      ctaPrompt: CURRENT_WHATS_NEW.ctaPrompt,
+    },
+    {
+      daySlot: 'WED',
+      id: 'agy-2026-12-09-wed-grill-me',
+      badge: 'Wednesday Tip · /grill-me',
+      title: 'Get Better First Drafts With /grill-me',
+      summary:
+        'Built right into Antigravity Desktop with no install required. Start complex requests with /grill-me (or /plan /grill-me) to answer one quick question at a time before output is generated.',
+      ctaLabel: 'Try /grill-me \u2192',
+      ctaTitle: '/grill-me',
+      ctaPrompt: '/grill-me Help me plan my next task one focused question at a time before drafting output.',
+    },
+    {
+      daySlot: 'FRI',
+      id: 'agy-2026-12-11-fri-gcloud-cli',
+      badge: 'Friday Enablement · /connect-google-cloud',
+      title: 'Install & Verify the Google Cloud CLI',
+      summary:
+        'Ready to move from local Stage 1 previews to an IAP-protected Cloud Run sandbox? Run our /connect-google-cloud preflight to check gcloud login & ADC.',
+      ctaLabel: 'Try /connect-google-cloud \u2192',
+      ctaTitle: '/connect-google-cloud',
+      ctaPrompt: '/connect-google-cloud Quick Google Cloud sign-in (auth and ADC only). Run the single local check and give me the gcloud auth login --update-adc step right away.',
+    },
+  ];
 
   async function setDismissedWhatsNew(ctx, nextId) {
     if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
@@ -383,37 +420,68 @@
       return null;
     }
 
-    return el('div', { className: 'whats-new-banner', id: 'whats-new-banner', role: 'region', 'aria-label': "What's New" }, [
-      el('div', { className: 'whats-new-main' }, [
-        el('div', { className: 'whats-new-badges' }, [
-          el('span', { className: 'badge badge-blue', text: CURRENT_WHATS_NEW.pill }),
-          el('span', { className: 'badge badge-gold', text: CURRENT_WHATS_NEW.dropBadge }),
+    var active =
+      MWF_WHATS_NEW_DROPS.find(function (d) {
+        return d.daySlot === selectedWhatsNewDay;
+      }) || MWF_WHATS_NEW_DROPS[0];
+
+    var dayPills = MWF_WHATS_NEW_DROPS.map(function (d) {
+      return el('button', {
+        type: 'button',
+        className: 'agy-day-pill' + (active.daySlot === d.daySlot ? ' active' : ''),
+        'data-cta': 'bulletin-day-' + d.daySlot.toLowerCase(),
+        text: d.daySlot,
+        onClick: function () {
+          selectedWhatsNewDay = d.daySlot;
+          ctx.rerender();
+        },
+      });
+    });
+
+    return el(
+      'section',
+      {
+        className: 'agy-bulletin-banner',
+        id: 'whats-new-banner',
+        role: 'region',
+        'aria-label': "What's New",
+      },
+      [
+        el('div', { className: 'agy-bulletin-body' }, [
+          el('div', { className: 'agy-bulletin-meta' }, [
+            el('span', { className: 'agy-pill agy-pill-navy', text: CURRENT_WHATS_NEW.pill }),
+            el('span', { className: 'badge badge-gold', text: active.badge }),
+            el('div', { className: 'agy-day-pills' }, dayPills),
+          ]),
+          el('div', { className: 'agy-bulletin-title', text: active.title }),
+          el('p', { className: 'agy-bulletin-summary', text: active.summary }),
         ]),
-        el('p', { className: 'whats-new-text', text: CURRENT_WHATS_NEW.summary }),
-      ]),
-      el('div', { className: 'whats-new-actions' }, [
-        el('button', {
-          type: 'button',
-          className: 'ai-sky-pill',
-          id: 'btn-whats-new-cta',
-          title: 'Launch bundled /agy-sheets-pro starter workflow',
-          text: CURRENT_WHATS_NEW.ctaLabel,
-          onClick: function () {
-            ctx.dispatchPrompt(CURRENT_WHATS_NEW.ctaPrompt, '/agy-sheets-pro');
-          },
-        }),
-        el('button', {
-          type: 'button',
-          className: 'btn btn-ghost btn-sm',
-          id: 'btn-dismiss-whats-new',
-          title: "Hide this What's New notice until the next drop",
-          text: 'Dismiss \u00D7',
-          onClick: function () {
-            return setDismissedWhatsNew(ctx, CURRENT_WHATS_NEW.id);
-          },
-        }),
-      ]),
-    ]);
+        el('div', { className: 'agy-bulletin-actions' }, [
+          el('button', {
+            type: 'button',
+            className: 'ai-sky-pill',
+            id: 'btn-whats-new-cta',
+            'data-cta': 'bulletin-primary',
+            title: 'Launch bundled ' + active.ctaTitle + ' starter workflow',
+            text: active.ctaLabel,
+            onClick: function () {
+              ctx.dispatchPrompt(active.ctaPrompt, active.ctaTitle);
+            },
+          }),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-ghost btn-sm',
+            id: 'btn-dismiss-whats-new',
+            'data-cta': 'bulletin-dismiss',
+            title: "Hide this What's New notice until the next drop",
+            text: 'Dismiss \u00D7',
+            onClick: function () {
+              return setDismissedWhatsNew(ctx, CURRENT_WHATS_NEW.id);
+            },
+          }),
+        ]),
+      ]
+    );
   }
 
   function buildOverviewSpendMiniStrip(ctx) {

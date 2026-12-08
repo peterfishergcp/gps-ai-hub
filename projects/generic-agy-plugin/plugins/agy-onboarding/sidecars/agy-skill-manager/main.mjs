@@ -764,9 +764,26 @@ async function buildFullState() {
     suiteMode: 'generic',
   });
 
+  const mascotUri = (() => {
+    try {
+      const p = path.join(__dirname, 'assets', 'clawy_mascot.png');
+      if (fs.existsSync(p)) return 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
+    } catch {}
+    return '';
+  })();
+
   return {
     ok: true,
     suiteVariant: SUITE_VARIANT,
+    clawyMascotDataUri: mascotUri,
+    suiteVersion: (() => {
+      try {
+        const pj = __parseJsonNoBom(fs.readFileSync(path.resolve(__dirname, '..', '..', 'plugin.json'), 'utf-8'));
+        return (pj && pj.version) || '2.2.0';
+      } catch {
+        return '2.2.0';
+      }
+    })(),
     personalSkillsRoot: getPersonalSkillsRoot(),
     workspaceSkillsRoot: getWorkspaceSkillsRoot(),
     categories,
@@ -788,7 +805,14 @@ if (typeof app.startConversation === 'function') {
     });
 }
 
-app.page('/', () => buildInlinedSidecarHtml(__dirname, ['token_pill_ui.js', 'app.js']));
+app.page('/', () => buildInlinedSidecarHtml(__dirname, ['agy_showcase_ui.js', 'token_pill_ui.js', 'app.js']));
+
+app.api('/agy_showcase_ui.js', () =>
+  new Response(fs.readFileSync(path.join(__dirname, 'agy_showcase_ui.js'), 'utf-8'), {
+    contentType: 'application/javascript; charset=utf-8',
+  }),
+  'GET'
+);
 
 app.api('/styles.css', () =>
   new Response(fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf-8'), {

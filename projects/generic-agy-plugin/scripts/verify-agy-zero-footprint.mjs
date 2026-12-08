@@ -543,6 +543,12 @@ async function checkHermeticLifecycleGates() {
         getBoundingClientRect() { return { top: 0, left: 0, right: 200, bottom: 30, width: 200, height: 30 }; }
         contains() { return false; }
         closest() { return null; }
+        querySelectorAll(sel) {
+          if (sel && sel.startsWith('.')) return findByClass(this, sel.slice(1));
+          if (sel && sel.startsWith('#')) { const hit = findById(this, sel.slice(1)); return hit ? [hit] : []; }
+          return [];
+        }
+        querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
       }
       function findById(node, id) {
         if (!node) return null;
@@ -563,6 +569,12 @@ async function checkHermeticLifecycleGates() {
         if (!node) return '';
         return (node.textContent || '') + ' ' + (node.children || []).map(collectText).join(' ');
       }
+      function findByAttr(node, attr, val, out = []) {
+        if (!node) return out;
+        if (node.attrs && node.attrs[attr] === val) out.push(node);
+        for (const c of (node.children || [])) findByAttr(c, attr, val, out);
+        return out;
+      }
       const headEl = new FakeNode('head');
       const bodyEl = new FakeNode('body');
       const viewRoot = new FakeNode('main'); viewRoot.id = 'view-root';
@@ -575,9 +587,16 @@ async function checkHermeticLifecycleGates() {
       const topbarActions = new FakeNode('div'); topbarActions.className = 'topbar-actions';
       const ovTab = new FakeNode('button'); ovTab.className = 'tab-btn active'; ovTab.dataset.tab = 'overview';
       [viewRoot, headerTitle, headerSub, toastEl, btnRefresh, btnCustomize, btnSkills, topbarActions, ovTab].forEach((n) => bodyEl.appendChild(n));
+      const storageMap = new Map();
+      const fakeStorage = {
+        getItem: (k) => (storageMap.has(String(k)) ? storageMap.get(String(k)) : null),
+        setItem: (k, v) => storageMap.set(String(k), String(v)),
+        removeItem: (k) => storageMap.delete(String(k)),
+      };
       const fakeDoc = {
         head: headEl,
         body: bodyEl,
+        activeElement: null,
         documentElement: new FakeNode('html'),
         createElement: (t) => new FakeNode(t),
         createElementNS: (_ns, t) => new FakeNode(t),
@@ -589,6 +608,8 @@ async function checkHermeticLifecycleGates() {
       };
       const fakeWindow = {
         location: { search: '' },
+        localStorage: fakeStorage,
+        matchMedia: () => ({ matches: false, addEventListener: () => {} }),
         innerWidth: 1024,
         innerHeight: 768,
         addEventListener: () => {},
@@ -598,6 +619,7 @@ async function checkHermeticLifecycleGates() {
         fetch: async (url, opts) => {
           const u = String(url || '');
           if (u.includes('/api/token-meter')) return { ok: true, json: async () => ({ summary: tokenSummary }) };
+          if (u.includes('/api/clawy/live/status')) return { ok: true, text: async () => JSON.stringify({ ok: false, configured: false }), json: async () => ({ ok: false }) };
           if (u.includes('/api/updates/prefs')) {
             const payload = opts && opts.body ? JSON.parse(opts.body) : {};
             const sub = updatesMod.saveUpdatesPreferences(payload);
@@ -608,6 +630,7 @@ async function checkHermeticLifecycleGates() {
               ok: true,
               json: async () => ({
                 vaultRoot: migratedRoot,
+                clawyMascotDataUri: 'data:image/png;base64,AA==',
                 profile: vs.profile || { role: 'Public Sector Analyst' },
                 gtd: vs.gtd || { items: [] },
                 initiatives: vs.initiatives || [],
@@ -625,10 +648,13 @@ async function checkHermeticLifecycleGates() {
       fakeWindow.self = fakeWindow;
       const vmCtx = vm.createContext({
         window: fakeWindow, self: fakeWindow, document: fakeDoc, Node: FakeNode, HTMLElement: FakeNode,
+        localStorage: fakeStorage, navigator: { clipboard: { writeText: async () => {} } },
+        atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+        btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
         URLSearchParams, Set, Array, Object, JSON, Promise, Date, Math, RegExp, Error, Number, String, Boolean,
         encodeURIComponent, setTimeout, clearTimeout, console
       });
-      for (const jsName of ['token_pill_ui.js', 'tokeneconomics_and_updates_ui.js', 'app.js']) {
+      for (const jsName of ['agy_showcase_ui.js', 'token_pill_ui.js', 'tokeneconomics_and_updates_ui.js', 'clawy_live_ui.js', 'app.js']) {
         vm.runInContext(fs.readFileSync(path.join(uiRoot, jsName), 'utf-8'), vmCtx, { filename: jsName });
       }
       await new Promise((r) => setTimeout(r, 40));
@@ -638,6 +664,17 @@ async function checkHermeticLifecycleGates() {
       }
       if (!findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'agy-updates-section')) {
         throw new Error('My Hub Overview VM render missing whats-new-banner or agy-updates-section');
+      }
+      if (!findById(viewRoot, 'btn-ask-clawy') || !findById(viewRoot, 'btn-clawy-live') || !findById(viewRoot, 'btn-hero-ask') || findByClass(viewRoot, 'hub-ask-pill').length === 0) {
+        throw new Error('My Hub Overview VM render missing frosted Clawy ask bar controls');
+      }
+      const dayPills = findByClass(findById(viewRoot, 'whats-new-banner'), 'agy-day-pill').map((n) => n.textContent);
+      if (!dayPills.includes('MON') || !dayPills.includes('WED') || !dayPills.includes('FRI')) {
+        throw new Error('My Hub M-W-F banner missing MON/WED/FRI pills: ' + dayPills.join(','));
+      }
+      const wfSection = findById(viewRoot, 'hub-quick-workflows');
+      if (!wfSection || findByClass(wfSection, 'agy-num-badge').length === 0 || findByClass(wfSection, 'agy-mini-thumb').length === 0) {
+        throw new Error('My Hub quick workflows missing numbered SVG cards');
       }
       // Exercise dismissed state as well
       const dismissBtn = findById(viewRoot, 'btn-dismiss-whats-new');
@@ -672,6 +709,117 @@ async function checkHermeticLifecycleGates() {
       btnSkills.listeners.click[0]({ target: btnSkills, preventDefault() {} });
       if (toggleCalls.length !== 2 || toggleCalls[1].uri !== 'sidecar://agy-onboarding/agy-skill-manager/' || toastEl.textContent) {
         throw new Error('Non-sidebar Skills launcher failed');
+      }
+
+      // Exercise Skills Hub (agy-skill-manager) Grid & List layouts in VM DOM
+      const skillsUiRoot = path.join(plugins, 'agy-onboarding', 'sidecars', 'agy-skill-manager');
+      const skBody = new FakeNode('body');
+      const skRoot = new FakeNode('main'); skRoot.id = 'view-root';
+      const skSub = new FakeNode('div'); skSub.id = 'header-sub';
+      const skToast = new FakeNode('div'); skToast.id = 'toast';
+      const skTop = new FakeNode('div'); skTop.id = 'topbar-actions';
+      const skNew = new FakeNode('button'); skNew.id = 'btn-new-skill';
+      const skSync = new FakeNode('button'); skSync.id = 'btn-sync-updates';
+      const skRef = new FakeNode('button'); skRef.id = 'btn-refresh';
+      [skRoot, skSub, skToast, skTop, skNew, skSync, skRef].forEach((n) => skBody.appendChild(n));
+      const skDoc = {
+        head: new FakeNode('head'),
+        body: skBody,
+        activeElement: null,
+        documentElement: new FakeNode('html'),
+        createElement: (t) => new FakeNode(t),
+        createElementNS: (_ns, t) => new FakeNode(t),
+        createTextNode: (t) => { const n = new FakeNode('#text'); n.textContent = String(t); return n; },
+        getElementById: (id) => findById(skBody, id),
+        querySelector: (sel) => (sel.startsWith('.') ? findByClass(skBody, sel.slice(1))[0] || null : null),
+        querySelectorAll: (sel) => (sel.startsWith('.') ? findByClass(skBody, sel.slice(1)) : []),
+        addEventListener: () => {}
+      };
+      const skWindow = {
+        location: { search: '' },
+        localStorage: fakeStorage,
+        matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+        innerWidth: 1024,
+        innerHeight: 768,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        document: skDoc,
+        URLSearchParams,
+        fetch: async (url) => {
+          const u = String(url || '');
+          if (u.includes('/api/state')) {
+            return {
+              ok: true,
+              text: async () => '{}',
+              json: async () => ({
+                ok: true,
+                suiteVersion: '2.2.0',
+                clawyMascotDataUri: 'data:image/png;base64,AA==',
+                categories: [{
+                  scope: 'suite',
+                  plugin: 'agy-design-studio',
+                  categoryId: 'agy-design-studio',
+                  categoryLabel: 'Design & Spreadsheets',
+                  chipLabel: 'Design',
+                  pluginEnabled: true,
+                  skills: [
+                    {
+                      id: 'agy-sheets-pro',
+                      plugin: 'agy-design-studio',
+                      command: '/agy-sheets-pro',
+                      title: 'Spreadsheet Auditor & Builder',
+                      subtitle: 'Audit formulas and build 4-tab workbooks.',
+                      badge: 'Spreadsheet Pro',
+                      highlightBadge: 'NEW \u00B7 Monday Drop',
+                      enabled: true,
+                      seedPrompt: '/agy-sheets-pro Audit spreadsheet',
+                      skillMdPath: '/tmp/fake/SKILL.md',
+                      writable: false,
+                      canFork: true
+                    }
+                  ]
+                }]
+              })
+            };
+          }
+          return { ok: true, text: async () => '{}', json: async () => ({ ok: true }) };
+        }
+      };
+      skWindow.window = skWindow;
+      skWindow.self = skWindow;
+      const vmCtxSkills = vm.createContext({
+        window: skWindow, self: skWindow, document: skDoc, Node: FakeNode, HTMLElement: FakeNode,
+        localStorage: fakeStorage, navigator: { clipboard: { writeText: async () => {} } },
+        atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+        btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+        URLSearchParams, Set, Array, Object, JSON, Promise, Date, Math, RegExp, Error, Number, String, Boolean,
+        encodeURIComponent, setTimeout, clearTimeout, console
+      });
+      for (const jsName of ['agy_showcase_ui.js', 'token_pill_ui.js', 'app.js']) {
+        vm.runInContext(fs.readFileSync(path.join(skillsUiRoot, jsName), 'utf-8'), vmCtxSkills, { filename: jsName });
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      if (!findById(skRoot, 'btn-clawy-mascot-pill') || !findById(skRoot, 'skills-search-input') || !findById(skRoot, 'btn-clawy-inline') || !findById(skRoot, 'btn-clawy-live-top')) {
+        throw new Error('Skills Hub missing top frosted Clawy Ask/Search pill controls');
+      }
+      if (findByClass(skRoot, 'agy-cat-grid').length === 0 || findByClass(skRoot, 'agy-mini-thumb').length === 0) {
+        throw new Error('Skills Hub grid view missing numbered SVG cards');
+      }
+      if (
+        findByAttr(skRoot, 'data-cta', 'share-agy-sheets-pro').length === 0 ||
+        findByAttr(skRoot, 'data-cta', 'edit-prompt-agy-sheets-pro').length === 0 ||
+        findByAttr(skRoot, 'data-cta', 'inspect-agy-sheets-pro').length === 0 ||
+        findByAttr(skRoot, 'data-cta', 'copy-prompt-agy-sheets-pro').length === 0 ||
+        findByAttr(skRoot, 'data-cta', 'try-agy-sheets-pro').length === 0
+      ) {
+        throw new Error('Skills Hub grid view missing preserved card actions');
+      }
+      const layoutToggle = findByAttr(skRoot, 'data-cta', 'toggle-layout')[0];
+      if (!layoutToggle) throw new Error('Skills Hub missing layout toggle button');
+      layoutToggle.listeners.click[0]({ target: layoutToggle, preventDefault() {} });
+      await new Promise((r) => setTimeout(r, 20));
+      if (findByClass(skRoot, 'agy-cat-list').length === 0 || findByAttr(skRoot, 'data-cta', 'share-agy-sheets-pro').length === 0) {
+        throw new Error('Skills Hub Detailed List layout toggle failed or dropped card actions');
       }
       console.log('RUNTIME_OK');
     `;

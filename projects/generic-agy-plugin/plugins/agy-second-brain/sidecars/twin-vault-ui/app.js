@@ -20,6 +20,7 @@
   let selectedFile = null;
   let editorMode = 'preview';
   let showRoleDrawer = false;
+  let heroAskDraft = '';
   let toastTimer = null;
 
   const viewRoot = document.getElementById('view-root');
@@ -38,41 +39,65 @@
   const QUICK_WORKFLOWS = [
     {
       cmd: '/daily-brief',
+      label: 'Morning Brief',
+      cat: 'Memory & Ops',
+      accent: 'green',
       desc: 'Morning kickoff: top action items, calendar & >21d check-ins',
       prompt: '/daily-brief Give me my workday kickoff brief using ~/.gemini/antigravity/plugin_data/my-antigravity/memory/, top 3 actions, and any stale stakeholder check-ins.',
     },
     {
       cmd: '/followup-plan',
+      label: 'Follow-Up Sweep',
+      cat: 'Memory & Ops',
+      accent: 'green',
       desc: 'Sweep open action items and stage [Draft-Only] replies',
       prompt: '/followup-plan Run a follow-up sweep across ~/.gemini/antigravity/plugin_data/my-antigravity/memory/ and stage [Draft-Only] replies for P0 and P1 items.',
     },
     {
       cmd: '/meeting-prep',
+      label: 'Meeting Prep',
+      cat: 'Memory & Ops',
+      accent: 'blue',
       desc: '15-minute pre-meeting brief + Adversarial SCQA Critic',
       prompt: '/meeting-prep Build a 1-page pre-meeting brief and Adversarial SCQA Critic from ~/.gemini/antigravity/plugin_data/my-antigravity/memory/ for my top active initiative.',
     },
     {
       cmd: '/meeting-notes',
+      label: 'Compact Notes',
+      cat: 'Memory & Ops',
+      accent: 'green',
       desc: 'Compact call notes into 4-tier memory & extract to-dos',
       prompt: '/meeting-notes Help me ingest and compact meeting notes into ~/.gemini/antigravity/plugin_data/my-antigravity/memory/ and update action_items.md.',
     },
     {
       cmd: '/swarm-prep',
+      label: '4-Agent Swarm',
+      cat: 'Swarm & Prep',
+      accent: 'amber',
       desc: 'Run 4 parallel subagents for 360-degree milestone prep',
       prompt: '/swarm-prep Run a 4-agent parallel prep pack from ~/.gemini/antigravity/plugin_data/my-antigravity/memory/ for my highest-priority initiative.',
     },
     {
       cmd: '/weekly-impact',
+      label: 'Weekly Impact',
+      cat: 'Readouts',
+      accent: 'red',
       desc: 'Friday 3-Altitude executive, peer & sprint readout',
       prompt: '/weekly-impact Generate my Friday 3-Altitude weekly impact summary from ~/.gemini/antigravity/plugin_data/my-antigravity/memory/.',
     },
     {
       cmd: '/orchestrator-guide',
+      label: 'Orchestrator',
+      cat: 'Onboarding',
+      accent: 'blue',
       desc: 'Master Orchestrator (Gemini 4 Planner + Hydrogen Executor)',
       prompt: '/orchestrator-guide Show me how to select and prompt Orchestrator (Neon, Argon, Carbon) for maximum speed and lower quota burn.',
     },
     {
       cmd: '/token-usage',
+      label: 'Token Report',
+      cat: 'TokenEconomics',
+      accent: 'amber',
       desc: 'Retrieve my 5h, 24h & 7d token consumption + quota dashboard',
       prompt: '/token-usage Retrieve my exact Antigravity token consumption across 5-hour, 24-hour, and 7-day windows and render the interactive Token Consumption report.',
     },
@@ -95,6 +120,11 @@
       if (opts.rel !== undefined) node.rel = String(opts.rel);
       if (opts.checked !== undefined) node.checked = Boolean(opts.checked);
       if (opts.readOnly !== undefined) node.readOnly = Boolean(opts.readOnly);
+      Object.entries(opts).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && (k.startsWith('data-') || k.startsWith('aria-'))) {
+          node.setAttribute(k, String(v));
+        }
+      });
       if (opts.style) {
         if (typeof opts.style === 'string') {
           node.setAttribute('style', opts.style);
@@ -682,11 +712,20 @@
       initBySlug[ini.slug] = ini;
     });
 
+    const SUI = (typeof window !== 'undefined' && window.AGYShowcaseUI) || null;
+    const clawyApi = (typeof window !== 'undefined' && window.AGYClawyLive) || null;
+    const clawyUi =
+      clawyApi && typeof clawyApi.getUiState === 'function'
+        ? clawyApi.getUiState()
+        : { drawerOpen: false, liveState: 'idle' };
+    const clawyDrawer = clawyApi && typeof clawyApi.buildDrawer === 'function' ? clawyApi.buildDrawer() : null;
+
     const askInput = el('input', {
       type: 'search',
       className: 'hero-ask-input',
       id: 'hero-ask-input',
-      placeholder: 'Ask anything, run a /command, or search workflows, skills & notes...',
+      value: heroAskDraft,
+      placeholder: 'Ask Clawy anything, run a /command, or search skills & notes...',
     });
 
     const resultsBox = el('div', { className: 'hero-results', id: 'hero-results' });
@@ -705,8 +744,9 @@
     }
 
     function updateHeroSearch() {
+      heroAskDraft = askInput.value || '';
       resultsBox.replaceChildren();
-      const q = (askInput.value || '').trim().toLowerCase();
+      const q = heroAskDraft.trim().toLowerCase();
       if (!q) return;
 
       const matches = [];
@@ -781,32 +821,7 @@
     });
 
     const firstName = getUserFirstName();
-    const headRow = el('div', { className: 'ai-inbox-head' }, [
-      el('h2', { className: 'ai-inbox-greeting' }, [
-        'Hi ' + firstName + ' ',
-        makeAnimatedEmoji('1f60e', '\uD83D\uDE0E', 'Sunglasses'),
-        ' How can I help? You have ',
-        el('span', {
-          className: 'ai-blue-count',
-          text: openItems.length + (openItems.length === 1 ? ' to-do' : ' to-dos'),
-        }),
-        ' and ',
-        el('span', {
-          className: 'ai-blue-count',
-          text: ((appState && appState.updates && appState.updates.items && appState.updates.items.length) || 10) + ' updates & guides',
-        }),
-        ' ready.',
-      ]),
-      el('div', { className: 'ai-inbox-meta-actions' }, [
-        el('button', {
-          type: 'button',
-          className: 'ai-updated-pill',
-          text: 'Updated just now \u21BB',
-          onClick: () => loadState().then(() => showToast('Refreshed workspace')),
-        }),
-      ]),
-    ]);
-
+    const updatesCount = ((appState && appState.updates && appState.updates.items && appState.updates.items.length) || 10);
     const orchToggleBtn = el('button', {
       type: 'button',
       className: 'orch-toggle-pill' + (orchestratorOptimizeMode ? ' active' : ''),
@@ -824,19 +839,105 @@
       },
     });
 
-    const searchSection = el('div', { style: { marginBottom: '18px' } }, [
-      el('div', { className: 'ai-search-bar' }, [
-        el('span', { className: 'muted', style: { fontSize: '15px', fontWeight: '700' }, text: '\u2315' }),
-        askInput,
+    const headRow = el('div', { className: 'agy-hero-bar' }, [
+      el('div', {}, [
+        el('div', {
+          className: 'agy-hero-eyebrow',
+          text:
+            openItems.length +
+            ' open action items \u00B7 3 M-W-F drops \u00B7 ' +
+            updatesCount +
+            ' updates & guides',
+        }),
+        el('h2', { className: 'agy-hero-title' }, [
+          'Ready to build, ',
+          el('span', { className: 'agy-hero-accent', text: firstName + '.' }),
+        ]),
+      ]),
+      el('div', { className: 'ai-inbox-meta-actions' }, [
         orchToggleBtn,
         el('button', {
           type: 'button',
-          className: 'ai-sky-pill',
-          id: 'btn-hero-ask',
-          text: 'Ask \u2192',
-          onClick: submitHeroPrompt,
+          className: 'ai-updated-pill',
+          text: 'Updated just now \u21BB',
+          onClick: () => loadState().then(() => showToast('Refreshed workspace')),
+        }),
+        el('span', {
+          className: 'agy-count-pill agy-hero-count',
+          text: QUICK_WORKFLOWS.length + ' starters',
         }),
       ]),
+    ]);
+
+    const mascotUri = (appState && appState.clawyMascotDataUri) || '';
+    const leadingBadge = mascotUri
+      ? el(
+          'button',
+          {
+            type: 'button',
+            className: 'ask-clawy-btn',
+            title: 'Toggle Ask Clawy assistant',
+            onClick: () => {
+              if (clawyApi && typeof clawyApi.toggleDrawer === 'function') clawyApi.toggleDrawer(askInput.value);
+              else showToast('Reload My Hub to load Ask Clawy inline.');
+            },
+          },
+          [el('img', { className: 'ask-clawy-avatar', src: mascotUri, alt: 'Clawy' })]
+        )
+      : el('span', { className: 'agy-search-icon' }, [SUI ? SUI.buildSearchIcon() : '\u2315']);
+
+    const liveLabel = clawyUi.liveState === 'live' ? 'Stop Live' : clawyUi.liveState === 'connecting' ? 'Connecting...' : 'Live';
+    const liveIcon = SUI ? SUI.buildLiveWaveformIcon() : '\u25B6';
+
+    const askClawyBtn = el('button', {
+      type: 'button',
+      id: 'btn-ask-clawy',
+      className: 'btn btn-secondary btn-sm btn-clawy' + (clawyUi.drawerOpen ? ' active' : ''),
+      'data-cta': 'hub-ask-clawy',
+      title: 'Match any typed text against enabled skills or chat with Clawy',
+      text: 'Clawy',
+      onClick: () => {
+        if (clawyApi && typeof clawyApi.toggleDrawer === 'function') clawyApi.toggleDrawer(askInput.value);
+        else showToast('Reload My Hub to load Ask Clawy inline.');
+      },
+    });
+
+    const liveBtn = el(
+      'button',
+      {
+        type: 'button',
+        id: 'btn-clawy-live',
+        className:
+          'btn btn-secondary btn-sm btn-live' +
+          (clawyUi.liveState === 'live' ? ' is-live' : clawyUi.liveState === 'connecting' ? ' is-connecting' : ''),
+        'data-cta': 'hub-clawy-live',
+        title: 'Start or stop two-way voice with Vertex AI Gemini Live',
+        onClick: () => {
+          if (clawyApi && typeof clawyApi.toggleLive === 'function') clawyApi.toggleLive();
+          else showToast('Reload My Hub to launch Vertex AI Gemini Live.');
+        },
+      },
+      [liveIcon, el('span', { className: 'live-btn-label', text: liveLabel })]
+    );
+
+    const searchSection = el('div', { style: { marginBottom: '12px' } }, [
+      el('div', { className: 'agy-search-pill hub-ask-pill' }, [
+        leadingBadge,
+        askInput,
+        el('div', { className: 'hub-ask-actions' }, [
+          askClawyBtn,
+          liveBtn,
+          el('button', {
+            type: 'button',
+            className: 'ai-sky-pill',
+            id: 'btn-hero-ask',
+            'data-cta': 'ask-submit',
+            text: 'Ask \u2192',
+            onClick: submitHeroPrompt,
+          }),
+        ]),
+      ]),
+      clawyDrawer,
       resultsBox,
     ]);
 
@@ -914,27 +1015,45 @@
       el('span'),
     ]);
 
-    const wfIcons = ['\u2600\uFE0F', '\uD83D\uDCEC', '\uD83C\uDFAF', '\uD83D\uDCDD', '\uD83D\uDE80', '\uD83D\uDCCA', '\uD83E\uDDE0', '\u26A1'];
-    const workflowsSection = el('div', { className: 'ai-topics-section' }, [
-      el('p', { className: 'ai-section-label', text: '1-Click Workflows' }),
+    const workflowsSection = el('div', { className: 'ai-topics-section', id: 'hub-quick-workflows' }, [
+      el('div', { className: 'card-header', style: { marginBottom: '10px' } }, [
+        el('p', { className: 'ai-section-label', style: { margin: '0' }, text: '1-Click Quick-Starter Workflows' }),
+        el('span', { className: 'agy-count-pill', text: QUICK_WORKFLOWS.length + ' starters' }),
+      ]),
       el(
         'div',
-        { className: 'ai-topics-grid' },
-        QUICK_WORKFLOWS.map((q, idx) =>
-          el('div', { className: 'ai-topic-card', dataset: { quickIdx: idx } }, [
-            el('div', { className: 'ai-topic-top' }, [
-              el('span', { className: 'ai-topic-icon', text: wfIcons[idx % wfIcons.length] }),
+        { className: 'agy-cat-grid' },
+        QUICK_WORKFLOWS.map((q, idx) => {
+          const accent = q.accent || 'blue';
+          const numText = SUI ? SUI.formatCardIndex(idx + 1) : String(idx + 1).padStart(2, '0');
+          const previewNode = SUI ? SUI.buildMiniPreview(SUI.pickPreviewKind(q.cmd), accent) : null;
+          return el('article', { className: 'agy-cat-card workflow-card', 'data-accent': accent, dataset: { quickIdx: idx } }, [
+            el('div', { className: 'agy-cat-card-main' }, [
+              el('div', { className: 'agy-cat-card-copy' }, [
+                el('div', { className: 'agy-cat-meta-row' }, [
+                  el('span', { className: 'agy-num-badge', text: numText }),
+                  el('span', { className: 'agy-cat-pill' }, [
+                    el('span', { className: 'agy-cat-dot', 'aria-hidden': 'true' }),
+                    q.cat || 'Workflow',
+                  ]),
+                ]),
+                el('strong', { className: 'workflow-cmd', text: q.cmd }),
+                el('p', { className: 'workflow-desc', text: q.desc }),
+              ]),
+              previewNode,
+            ]),
+            el('div', { className: 'agy-cat-card-foot' }, [
+              el('span', { className: 'muted', text: q.label || q.cmd }),
               el('button', {
                 type: 'button',
                 className: 'ai-sky-pill',
+                'data-cta': 'quick-' + q.cmd.slice(1),
                 text: 'Run \u2192',
                 onClick: () => dispatchPrompt(q.prompt.split(DEFAULT_MEM_HINT).join(activeMemoryDirHint()), q.cmd),
               }),
             ]),
-            el('h4', { className: 'ai-topic-title', text: q.cmd }),
-            el('p', { className: 'ai-topic-body', text: q.desc }),
-          ])
-        )
+          ]);
+        })
       ),
     ]);
 
@@ -945,20 +1064,20 @@
         ? window.AGYTokenAndUpdatesUI.buildWhatsNewBanner(uiCtx)
         : null;
     const spendStripNode = window.AGYTokenAndUpdatesUI ? window.AGYTokenAndUpdatesUI.buildOverviewSpendMiniStrip(uiCtx) : null;
-    const updatesHubNode = window.AGYTokenAndUpdatesUI ? window.AGYTokenAndUpdatesUI.buildUpdatesAndSubscribeSection(uiCtx) : workflowsSection;
+    const updatesHubNode = window.AGYTokenAndUpdatesUI ? window.AGYTokenAndUpdatesUI.buildUpdatesAndSubscribeSection(uiCtx) : null;
 
     return [
       el('div', { className: 'ai-inbox-wrap' }, [
         buildRoleSetupCard(),
-        headRow,
         searchSection,
+        headRow,
         masteryNode,
         whatsNewNode,
         el('p', { className: 'ai-section-label', text: 'Up next for you' }),
         topTodosStack,
         overviewFoot,
         spendStripNode,
-        el('div', { className: 'ai-wave-sep' }, [makeWaveSvg()]),
+        workflowsSection,
         updatesHubNode,
       ]),
     ];
@@ -2620,6 +2739,11 @@
       viewRoot.replaceChildren(el('div', { className: 'muted', text: 'Loading My Hub...' }));
       return;
     }
+    const active = document.activeElement;
+    const focusId = active && active.id ? active.id : '';
+    const selStart = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+    const selEnd = active && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
+
     let nodes = [];
     if (activeTab === 'overview') nodes = buildOverviewNodes();
     else if (activeTab === 'actions') nodes = buildActionItemsNodes();
@@ -2629,6 +2753,17 @@
     else if (activeTab === 'customize') nodes = buildCustomizeNodes();
 
     viewRoot.replaceChildren(...nodes);
+    if (focusId) {
+      const nextEl = document.getElementById(focusId);
+      if (nextEl && typeof nextEl.focus === 'function') {
+        nextEl.focus();
+        if (selStart !== null && typeof nextEl.setSelectionRange === 'function') {
+          try {
+            nextEl.setSelectionRange(selStart, selEnd !== null ? selEnd : selStart);
+          } catch {}
+        }
+      }
+    }
   }
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -2673,6 +2808,17 @@
         return;
       }
       render();
+    });
+  }
+
+  if (window.AGYClawyLive && typeof window.AGYClawyLive.init === 'function') {
+    window.AGYClawyLive.init({
+      getState: () => appState,
+      onRender: render,
+      apiGet,
+      apiPost,
+      dispatchPrompt,
+      showToast,
     });
   }
 
