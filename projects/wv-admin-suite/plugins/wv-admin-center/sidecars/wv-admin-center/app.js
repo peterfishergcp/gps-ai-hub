@@ -1,14 +1,21 @@
-// WV Admin Center Frontend v1.2.0 (Strict Safe DOM Construction, 6-Tab Project-Scoped Governance & Embedded GE Analytics)
+// WV Admin Center Frontend v1.3.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live & Embedded GE Analytics)
 (function () {
   'use strict';
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  const LAYOUT_STORAGE_KEY = 'wv-admin-playbooks-layout';
   let STATE = null;
   let ACTIVE_TAB = 'admin';
   let ACTIVE_DASH_SUBTAB = 'adoption';
   let ACTIVE_CAT = 'All';
   let ACTIVE_ROLE_TIER = 'strict';
   let SEARCH_QUERY = '';
+  let ADMIN_ASK_DRAFT = '';
+  let PLAYBOOK_VIEW = 'grid';
+  try {
+    const savedLayout = window.localStorage && window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (savedLayout === 'list' || savedLayout === 'grid') PLAYBOOK_VIEW = savedLayout;
+  } catch {}
   let USER_FILTER = '';
   let USER_STATE_FILTER = 'all';
   let TIME_RANGE = '7d';
@@ -19,6 +26,69 @@
   let CONFIRM_PLAYBOOK_ID = null;
   let LAYER3_OPEN = false;
   let IMPORT_OPEN = false;
+  let selectedDropDay = 'MON';
+
+  // Ask Clawy & Vertex AI Gemini Live state
+  let adminClawyDrawerOpen = false;
+  let adminClawyQuery = '';
+  let adminClawyMatchState = null;
+  let adminClawySettingsOpen = false;
+  let adminLiveState = 'idle'; // 'idle' | 'connecting' | 'live'
+  let adminLiveSessionId = '';
+  let adminLiveStatus = null;
+  let adminLiveError = '';
+  let adminLiveMuted = false;
+  let adminUserTranscript = '';
+  let adminModelTranscript = '';
+  let adminLiveTextDraft = '';
+  let adminPollTimer = null;
+  let adminPollInFlight = false;
+  let adminMicStream = null;
+  let adminInputCtx = null;
+  let adminInputProc = null;
+  let adminOutputCtx = null;
+  let adminNextPlayTime = 0;
+  let adminActiveSources = [];
+
+  const LIVE_LOCATIONS = ['us-central1', 'us-east1', 'us-east4', 'us-west1', 'us-south1', 'europe-west1', 'europe-west4', 'asia-northeast1', 'asia-southeast1'];
+  const LIVE_MODELS = ['gemini-3.8-live', 'gemini-live-2.5-flash-native-audio'];
+  const LIVE_VOICES = ['Kore', 'Aoede', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Zephyr'];
+
+  const WV_ADMIN_MWF_DROPS = [
+    {
+      id: 'wv-admin-2026-12-07-v1-3-0',
+      daySlot: 'MON',
+      pill: "What's New",
+      badge: 'Monday Admin Drop \u00B7 /admin-iam-drift-audit',
+      title: '5-Point IAM & Cloud Run IAP Drift Audit',
+      summary:
+        'Scan project IAM, Service Account JSON keys, and Cloud Run ingress for owner/editor drift or public endpoints (read-only scorecard).',
+      ctaLabel: 'Try /admin-iam-drift-audit \u2192',
+      playbookId: 'admin-iam-drift-audit',
+    },
+    {
+      id: 'wv-admin-2026-12-09-wed-models',
+      daySlot: 'WED',
+      pill: "What's New",
+      badge: 'Wednesday Tip \u00B7 /admin-model-lifecycle',
+      title: 'Audit Active Agents Before Disabling Models',
+      summary:
+        'Run the Cloud Trace _AllSpans SQL report before retiring Gemini models in Feature Management so pinned agency workflows keep running.',
+      ctaLabel: 'Try /admin-model-lifecycle \u2192',
+      playbookId: 'admin-model-lifecycle',
+    },
+    {
+      id: 'wv-admin-2026-12-11-fri-bootstrap',
+      daySlot: 'FRI',
+      pill: "What's New",
+      badge: 'Friday Setup \u00B7 /admin-project-bootstrap',
+      title: 'Dry-Run Least-Privilege Cloud Run + IAP Setup',
+      summary:
+        'Generate sanitized dry-run + rollback provisioning commands for wvapp-runtime SA and deployer Security Groups (pauses before mutations).',
+      ctaLabel: 'Try /admin-project-bootstrap \u2192',
+      playbookId: 'admin-project-bootstrap',
+    },
+  ];
 
   // Interactive Tokenomics estimator state (initialized from active project snapshot)
   let SIM = { seats: 1558, activePct: 28, pupm: 30, cloudFloor: 3500, softCap: 35 };
@@ -97,6 +167,668 @@
       out = out.replace(/<YOUR_REGION>/g, cfg.region || 'us-east4');
     }
     return out;
+  }
+
+  function toggleAdminClawy() {
+    adminClawyDrawerOpen = !adminClawyDrawerOpen;
+    if (adminClawyDrawerOpen && ADMIN_ASK_DRAFT && ADMIN_ASK_DRAFT.trim()) {
+      adminClawyQuery = ADMIN_ASK_DRAFT.trim();
+      matchAdminLocalPlaybooks(adminClawyQuery);
+    }
+    render();
+  }
+
+  function matchAdminLocalPlaybooks(rawQuery) {
+    const q = String(rawQuery || '').trim().toLowerCase();
+    if (!q) {
+      adminClawyMatchState = null;
+      return;
+    }
+    const pool = (STATE && STATE.playbooks) || [];
+    const stop = new Set(['the', 'and', 'for', 'with', 'how', 'can', 'what', 'which', 'help', 'helps', 'skill', 'skills', 'playbook', 'playbooks', 'need', 'want', 'this', 'that', 'from']);
+    const tokens = q.replace(/[^a-z0-9/_-]+/g, ' ').split(/\s+/).filter((t) => t.length >= 2 && !stop.has(t));
+    const ranked = pool
+      .map((pb) => {
+        const hay = [pb.id, '/' + pb.id, pb.title, pb.summary, pb.category, pb.risk, pb.roles, pb.prompt].join(' ').toLowerCase();
+        let score = hay.includes(q) ? 10 : 0;
+        for (const tok of tokens) {
+          if (pb.id.includes(tok) || ('/' + pb.id).includes(tok)) score += 5;
+          else if (String(pb.title || '').toLowerCase().includes(tok)) score += 3;
+          else if (hay.includes(tok)) score += 1;
+        }
+        return { pb, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map((x) => ({
+        id: x.pb.id,
+        command: '/' + x.pb.id,
+        title: x.pb.title,
+        subtitle: x.pb.summary,
+        prompt: x.pb.prompt,
+        risk: x.pb.risk,
+      }));
+
+    adminClawyMatchState = {
+      mode: 'matches',
+      query: rawQuery.trim(),
+      message: ranked.length > 0 ? 'Top matching Admin playbook' + (ranked.length === 1 ? '' : 's') + ':' : 'No exact playbook keyword matched \u2014 run directly in Antigravity Chat below.',
+      matches: ranked,
+      promptToSend: rawQuery.trim(),
+    };
+  }
+
+  function adminFloatToPcm16Base64(float32, inRate, outRate) {
+    const ratio = inRate > outRate ? inRate / outRate : 1;
+    const outLen = Math.max(1, Math.floor(float32.length / ratio));
+    const buf = new ArrayBuffer(outLen * 2);
+    const view = new DataView(buf);
+    for (let i = 0; i < outLen; i++) {
+      const sample = Math.max(-1, Math.min(1, float32[Math.floor(i * ratio)] || 0));
+      view.setInt16(i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return window.btoa(bin);
+  }
+
+  function setAdminLiveMeter(level) {
+    const bars = document.querySelectorAll('.clawy-bar');
+    const clamped = Math.max(0.12, Math.min(1, Number(level) || 0.12));
+    bars.forEach((b, idx) => {
+      const scale = idx === 2 ? 1 : idx === 1 || idx === 3 ? 0.78 : 0.55;
+      b.style.height = Math.round(6 + clamped * 20 * scale) + 'px';
+    });
+  }
+
+  function clearAdminPlayback() {
+    for (const src of adminActiveSources) {
+      try { src.stop(); } catch {}
+    }
+    adminActiveSources = [];
+    if (adminOutputCtx) adminNextPlayTime = adminOutputCtx.currentTime;
+  }
+
+  function enqueueAdminPcmPlayback(base64Data, sampleRate) {
+    if (!base64Data || typeof window.atob !== 'function') return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const rate = Number(sampleRate) || 24000;
+    if (!adminOutputCtx) {
+      adminOutputCtx = new AudioCtx({ sampleRate: rate });
+      adminNextPlayTime = adminOutputCtx.currentTime;
+    }
+    const bin = window.atob(base64Data);
+    const len = Math.floor(bin.length / 2);
+    if (len === 0) return;
+    const audioBuf = adminOutputCtx.createBuffer(1, len, rate);
+    const channel = audioBuf.getChannelData(0);
+    let peak = 0;
+    for (let i = 0; i < len; i++) {
+      const lo = bin.charCodeAt(i * 2);
+      const hi = bin.charCodeAt(i * 2 + 1);
+      let s = (hi << 8) | lo;
+      if (s >= 0x8000) s -= 0x10000;
+      const f = s / 0x8000;
+      channel[i] = f;
+      if (Math.abs(f) > peak) peak = Math.abs(f);
+    }
+    setAdminLiveMeter(peak);
+    const src = adminOutputCtx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(adminOutputCtx.destination);
+    const startAt = Math.max(adminOutputCtx.currentTime + 0.02, adminNextPlayTime);
+    src.start(startAt);
+    adminNextPlayTime = startAt + audioBuf.duration;
+    adminActiveSources.push(src);
+    src.onended = () => {
+      adminActiveSources = adminActiveSources.filter((x) => x !== src);
+    };
+  }
+
+  function teardownAdminLiveAudio() {
+    if (adminPollTimer) {
+      clearInterval(adminPollTimer);
+      adminPollTimer = null;
+    }
+    adminPollInFlight = false;
+    clearAdminPlayback();
+    if (adminInputProc) {
+      try { adminInputProc.disconnect(); } catch {}
+      adminInputProc = null;
+    }
+    if (adminInputCtx) {
+      try { adminInputCtx.close(); } catch {}
+      adminInputCtx = null;
+    }
+    if (adminMicStream) {
+      try { adminMicStream.getTracks().forEach((t) => t.stop()); } catch {}
+      adminMicStream = null;
+    }
+    if (adminOutputCtx) {
+      try { adminOutputCtx.close(); } catch {}
+      adminOutputCtx = null;
+    }
+  }
+
+  async function startAdminMic() {
+    if (!navigator || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      showToast('Live connected in text mode (microphone unavailable in this frame).');
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      adminMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      adminInputCtx = new AudioCtx();
+      const src = adminInputCtx.createMediaStreamSource(adminMicStream);
+      adminInputProc = adminInputCtx.createScriptProcessor(4096, 1, 1);
+      adminInputProc.onaudioprocess = (ev) => {
+        if (adminLiveState !== 'live' || !adminLiveSessionId || adminLiveMuted) return;
+        const data = ev.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+        setAdminLiveMeter(Math.sqrt(sum / data.length) * 3.2);
+        const b64 = adminFloatToPcm16Base64(data, adminInputCtx.sampleRate || 48000, 16000);
+        fetch('/api/clawy/live/audio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: adminLiveSessionId, audioBase64: b64, sampleRate: 16000 }),
+        }).catch(() => {});
+      };
+      src.connect(adminInputProc);
+      adminInputProc.connect(adminInputCtx.destination);
+    } catch {
+      showToast('Microphone permission denied \u2014 use Live text input below.');
+    }
+  }
+
+  function updateAdminLiveTranscripts() {
+    const uNode = document.getElementById('clawy-user-transcript');
+    const mNode = document.getElementById('clawy-model-transcript');
+    if (uNode) uNode.textContent = adminUserTranscript ? 'You: ' + adminUserTranscript : 'Listening \u2014 ask about any WV Admin playbook or GCP check...';
+    if (mNode) mNode.textContent = adminModelTranscript ? 'Clawy: ' + adminModelTranscript : '';
+  }
+
+  async function pollAdminLiveOnce() {
+    if (adminLiveState !== 'live' || !adminLiveSessionId || adminPollInFlight) return;
+    adminPollInFlight = true;
+    try {
+      const res = await fetch('/api/clawy/live/poll?sessionId=' + encodeURIComponent(adminLiveSessionId));
+      const data = await res.json();
+      if (!data) return;
+      let rerenderNeeded = false;
+      for (const ev of data.events || []) {
+        if (!ev || !ev.type) continue;
+        if (ev.type === 'interrupted') {
+          clearAdminPlayback();
+          adminModelTranscript = '';
+          updateAdminLiveTranscripts();
+        } else if (ev.type === 'input_transcript') {
+          if (adminModelTranscript) {
+            adminUserTranscript = '';
+            adminModelTranscript = '';
+          }
+          adminUserTranscript = (adminUserTranscript + ev.text).slice(-280);
+          updateAdminLiveTranscripts();
+        } else if (ev.type === 'output_transcript') {
+          adminModelTranscript = (adminModelTranscript + ev.text).slice(-420);
+          updateAdminLiveTranscripts();
+        } else if (ev.type === 'recommend_skills' && Array.isArray(ev.matches) && ev.matches.length > 0) {
+          adminClawyMatchState = {
+            mode: 'matches',
+            query: ev.query || adminUserTranscript || 'voice request',
+            message: 'Clawy matched ' + ev.matches.length + ' Admin playbook' + (ev.matches.length === 1 ? '' : 's') + ' live:',
+            matches: ev.matches.map((m) => {
+              const found = ((STATE && STATE.playbooks) || []).find((p) => p.id === m.id);
+              return { ...m, prompt: found ? found.prompt : m.command, risk: found ? found.risk : '' };
+            }),
+          };
+          rerenderNeeded = true;
+        } else if (ev.type === 'launch_in_chat' && ev.prompt) {
+          adminClawyMatchState = {
+            mode: 'launched',
+            query: ev.skillCommand || 'Antigravity Chat',
+            message: 'Launched in chat: ' + ev.prompt,
+            matches: [],
+          };
+          runInAgent(ev.prompt);
+          rerenderNeeded = true;
+        } else if (ev.type === 'go_away') {
+          showToast('Live session nearing 10-minute Vertex AI limit \u2014 click Live to reconnect.');
+        } else if (ev.type === 'closed') {
+          teardownAdminLiveAudio();
+          adminLiveSessionId = '';
+          adminLiveState = 'idle';
+          showToast(ev.reason || 'Live session ended.');
+          rerenderNeeded = true;
+        }
+      }
+      for (const ch of data.audioChunks || []) {
+        enqueueAdminPcmPlayback(ch.data, ch.sampleRate);
+      }
+      if (!data.active && adminLiveState === 'live') {
+        teardownAdminLiveAudio();
+        adminLiveSessionId = '';
+        adminLiveState = 'idle';
+        rerenderNeeded = true;
+      }
+      if (rerenderNeeded) render();
+    } catch {} finally {
+      adminPollInFlight = false;
+    }
+  }
+
+  async function startAdminLive() {
+    adminClawyDrawerOpen = true;
+    adminLiveState = 'connecting';
+    adminLiveError = '';
+    adminUserTranscript = '';
+    adminModelTranscript = '';
+    render();
+    try {
+      const cfg = (STATE && STATE.config) || {};
+      const bodyPayload = hasActiveProject() ? { projectId: cfg.projectId } : {};
+      const resRaw = await fetch('/api/clawy/live/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload),
+      });
+      const res = await resRaw.json();
+      if (!res || !res.ok || !res.sessionId) {
+        adminLiveState = 'idle';
+        adminLiveError = (res && res.error) || 'Could not start Gemini Live. Open Live Settings to configure your GCP Project ID and Vertex AI ADC.';
+        adminClawySettingsOpen = true;
+        showToast('Gemini Live requires a GCP project & Vertex AI ADC.');
+        render();
+        return;
+      }
+      adminLiveSessionId = res.sessionId;
+      adminLiveState = 'live';
+      adminLiveMuted = false;
+      render();
+      await startAdminMic();
+      if (typeof setInterval === 'function') {
+        adminPollTimer = setInterval(pollAdminLiveOnce, 180);
+      }
+      showToast('Clawy Live connected.');
+    } catch {
+      adminLiveState = 'idle';
+      adminLiveError = 'Unable to connect to Vertex AI Gemini Live.';
+      showToast(adminLiveError);
+      render();
+    }
+  }
+
+  async function stopAdminLive(silent) {
+    const sid = adminLiveSessionId;
+    teardownAdminLiveAudio();
+    adminLiveSessionId = '';
+    adminLiveState = 'idle';
+    if (sid) {
+      await fetch('/api/clawy/live/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sid }),
+      }).catch(() => {});
+    }
+    if (!silent) {
+      showToast('Stopped Clawy Live.');
+      render();
+    }
+  }
+
+  function makeAdminClawyAvatar(cls) {
+    const uri = (STATE && STATE.clawyMascotDataUri) || '/api/clawy-mascot';
+    const img = el('img', { className: cls || 'ask-clawy-avatar', src: uri, alt: 'Clawy' });
+    img.addEventListener('error', () => {
+      if (img.parentNode) {
+        img.parentNode.insertBefore(el('span', { className: 'clawy-avatar-fallback', text: 'WV' }), img);
+        img.parentNode.removeChild(img);
+      }
+    });
+    return img;
+  }
+
+  function buildAdminClawyDrawer() {
+    if (!adminClawyDrawerOpen) return null;
+    const status = adminLiveStatus || (STATE && STATE.liveStatus) || {};
+    const prefs = (status && status.prefs) || {};
+    const cfg = (STATE && STATE.config) || {};
+    const effectiveProject = (hasActiveProject() ? cfg.projectId : '') || status.projectId || prefs.projectId || '';
+
+    const askIn = el('input', {
+      className: 'input',
+      id: 'admin-clawy-ask-input',
+      type: 'text',
+      placeholder: 'Ask Clawy in plain English (e.g. "audit IAM drift", "Entra WIF Error 701", "bootstrap IAP")...',
+      value: adminClawyQuery,
+      style: 'flex:1;',
+    });
+    askIn.addEventListener('input', (ev) => {
+      adminClawyQuery = ev.target.value || '';
+    });
+    askIn.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        matchAdminLocalPlaybooks(adminClawyQuery);
+        render();
+      }
+    });
+
+    const parts = [
+      el('div', { className: 'card-head', style: 'margin-bottom:6px;' }, [
+        el('div', { style: 'display:flex;align-items:center;gap:10px;min-width:0;' }, [
+          makeAdminClawyAvatar('clawy-avatar'),
+          el('div', null, [
+            el('div', { className: 'card-title', text: 'Ask Clawy \u00B7 WV Admin Playbook Guide' }),
+            el('div', {
+              className: 'card-sub',
+              text: effectiveProject
+                ? 'Vertex Live project: ' + effectiveProject + ' \u00B7 ' + (status.model || prefs.model || 'gemini-3.8-live')
+                : 'Plain-English Admin playbook matcher ready \u00B7 set a GCP project above or in Live Settings',
+            }),
+          ]),
+        ]),
+        el('div', { className: 'topbar-actions' }, [
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-live' + (adminLiveState === 'live' ? ' is-live' : ''),
+            'data-cta': 'clawy-drawer-live',
+            text: adminLiveState === 'live' ? 'Stop Live' : adminLiveState === 'connecting' ? 'Connecting...' : 'Start Live',
+            onClick: () => (adminLiveState === 'idle' ? startAdminLive() : stopAdminLive(false)),
+          }),
+          adminLiveState === 'live'
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-sm',
+                'data-cta': 'clawy-drawer-mute',
+                text: adminLiveMuted ? 'Unmute' : 'Mute',
+                onClick: () => {
+                  adminLiveMuted = !adminLiveMuted;
+                  showToast(adminLiveMuted ? 'Microphone muted.' : 'Microphone active.');
+                  render();
+                },
+              })
+            : null,
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            'data-cta': 'clawy-settings-toggle',
+            text: adminClawySettingsOpen ? 'Hide Settings' : 'Live Settings',
+            onClick: () => {
+              adminClawySettingsOpen = !adminClawySettingsOpen;
+              render();
+            },
+          }),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-ghost btn-sm',
+            'data-cta': 'clawy-close',
+            text: 'Close \u00D7',
+            onClick: () => {
+              adminClawyDrawerOpen = false;
+              render();
+            },
+          }),
+        ]),
+      ]),
+      el('div', { className: 'clawy-ask-row' }, [
+        askIn,
+        el('button', {
+          type: 'button',
+          className: 'ai-sky-pill',
+          'data-cta': 'clawy-find-playbook',
+          text: 'Find Playbook',
+          onClick: () => {
+            if (!adminClawyQuery.trim()) {
+              showToast('Describe what you want to check or provision first.');
+              return;
+            }
+            matchAdminLocalPlaybooks(adminClawyQuery);
+            render();
+          },
+        }),
+      ]),
+    ];
+
+    if (adminLiveState === 'live') {
+      const liveIn = el('input', {
+        className: 'input',
+        type: 'text',
+        placeholder: 'Or type a turn to Clawy Live...',
+        value: adminLiveTextDraft,
+        style: 'flex:1;',
+      });
+      liveIn.addEventListener('input', (ev) => {
+        adminLiveTextDraft = ev.target.value || '';
+      });
+      parts.push(
+        el('div', { className: 'clawy-live-box' }, [
+          el('div', { className: 'clawy-meter', 'aria-hidden': 'true' }, [
+            el('span', { className: 'clawy-bar' }),
+            el('span', { className: 'clawy-bar' }),
+            el('span', { className: 'clawy-bar' }),
+            el('span', { className: 'clawy-bar' }),
+            el('span', { className: 'clawy-bar' }),
+          ]),
+          el('div', { id: 'clawy-user-transcript', style: 'font-size:12px;color:var(--text-muted);', text: adminUserTranscript ? 'You: ' + adminUserTranscript : 'Listening \u2014 ask about any WV Admin playbook or GCP check...' }),
+          el('div', { id: 'clawy-model-transcript', className: 'clawy-reply-text', text: adminModelTranscript ? 'Clawy: ' + adminModelTranscript : '' }),
+          el('div', { className: 'clawy-ask-row' }, [
+            liveIn,
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm',
+              text: 'Send Live Turn',
+              onClick: async () => {
+                const t = adminLiveTextDraft.trim();
+                if (!t) return;
+                adminLiveTextDraft = '';
+                await fetch('/api/clawy/live/text', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ sessionId: adminLiveSessionId, text: t }),
+                });
+                adminUserTranscript = t;
+                render();
+              },
+            }),
+          ]),
+        ])
+      );
+    }
+
+    if (adminLiveError) {
+      parts.push(el('div', { className: 'clawy-error', text: adminLiveError }));
+    }
+
+    if (adminClawySettingsOpen) {
+      const projIn = el('input', { className: 'input', type: 'text', placeholder: 'my-agency-project-id', value: status.savedProjectOverride || prefs.projectId || effectiveProject || '' });
+      const locSel = el('select', { className: 'select' }, LIVE_LOCATIONS.map((l) => el('option', { value: l, text: l })));
+      locSel.value = status.location || prefs.location || 'us-central1';
+      const modSel = el('select', { className: 'select' }, LIVE_MODELS.map((m) => el('option', { value: m, text: m })));
+      modSel.value = status.model || prefs.model || 'gemini-3.8-live';
+      const voiceSel = el('select', { className: 'select' }, LIVE_VOICES.map((v) => el('option', { value: v, text: v })));
+      voiceSel.value = status.voiceName || prefs.voiceName || 'Kore';
+      parts.push(
+        el('div', { className: 'clawy-settings' }, [
+          el('div', { className: 'clawy-settings-grid' }, [
+            el('label', { style: 'font-size:11.5px;color:var(--text-muted);' }, ['GCP Project ID', projIn]),
+            el('label', { style: 'font-size:11.5px;color:var(--text-muted);' }, ['Vertex Region', locSel]),
+            el('label', { style: 'font-size:11.5px;color:var(--text-muted);' }, ['Live Model', modSel]),
+            el('label', { style: 'font-size:11.5px;color:var(--text-muted);' }, ['Voice', voiceSel]),
+          ]),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            text: 'Save Live Settings',
+            onClick: async () => {
+              try {
+                const resRaw = await fetch('/api/clawy/live/prefs', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    projectId: projIn.value.trim(),
+                    location: locSel.value,
+                    model: modSel.value,
+                    voiceName: voiceSel.value,
+                  }),
+                });
+                const r = await resRaw.json();
+                if (r && r.ok) {
+                  adminLiveStatus = r.status;
+                  adminLiveError = '';
+                  adminClawySettingsOpen = false;
+                  showToast('Saved shared Gemini Live settings.');
+                  render();
+                } else {
+                  showToast((r && r.error) || 'Invalid Live preferences.');
+                }
+              } catch (err) {
+                showToast('Save failed: ' + err.message);
+              }
+            },
+          }),
+        ])
+      );
+    }
+
+    if (adminClawyMatchState) {
+      const matchRows = (adminClawyMatchState.matches || []).map((m) =>
+        el('div', { className: 'clawy-match' }, [
+          el('div', { style: 'flex:1;min-width:0;' }, [
+            el('strong', { text: m.command + ' \u00B7 ' + m.title }),
+            el('div', { style: 'font-size:11.5px;color:var(--text-muted);', text: m.subtitle || '' }),
+          ]),
+          el('button', {
+            type: 'button',
+            className: 'ai-sky-pill',
+            text: 'Preview & Run \u2192',
+            onClick: () => {
+              if (m.id) {
+                CONFIRM_PLAYBOOK_ID = m.id;
+                render();
+              } else {
+                runInAgent(m.prompt || (m.command + ' ' + (adminClawyMatchState.query || '')));
+              }
+            },
+          }),
+        ])
+      );
+      parts.push(
+        el('div', { className: 'clawy-results' }, [
+          el('div', { style: 'font-size:12px;color:var(--text-muted);', text: adminClawyMatchState.message }),
+          ...matchRows,
+          adminClawyMatchState.promptToSend
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-sm',
+                text: 'Run Dry-Run Prompt in Chat \u2192',
+                onClick: () => runInAgent(adminClawyMatchState.promptToSend),
+              })
+            : null,
+        ])
+      );
+    }
+
+    return el('section', { className: 'card clawy-drawer', id: 'admin-clawy-drawer' }, parts);
+  }
+
+  function buildFrostedAskPill(opts) {
+    const cfg = (STATE && STATE.config) || {};
+    const UI = window.WVShowcaseUI;
+    const isPlaybooks = opts && opts.mode === 'playbooks';
+
+    const inp = el('input', {
+      type: 'search',
+      id: isPlaybooks ? 'playbooks-search-input' : 'admin-ask-input',
+      value: isPlaybooks ? SEARCH_QUERY : ADMIN_ASK_DRAFT,
+      placeholder: isPlaybooks
+        ? 'Filter playbooks by name, /command, or guardrail...'
+        : hasActiveProject()
+          ? 'Ask Admin Center or /admin-* for ' + cfg.projectId + ' (dry-run + rollback)...'
+          : 'Ask Clawy, search 7 admin playbooks, or enter a /admin-* command...',
+    });
+
+    const submitAsk = () => {
+      const q = (inp.value || '').trim();
+      if (!q) {
+        inp.focus();
+        return;
+      }
+      if (isPlaybooks) {
+        SEARCH_QUERY = q;
+        render();
+        return;
+      }
+      const prefix = hasActiveProject() ? '[Target GCP Project: ' + cfg.projectId + ' | Region: ' + (cfg.region || 'us-east4') + '] ' : '';
+      ADMIN_ASK_DRAFT = '';
+      inp.value = '';
+      runInAgent(prefix + q + ' Print exact dry-run and rollback commands first; pause before any mutating command.');
+    };
+
+    inp.addEventListener('input', (e) => {
+      if (isPlaybooks) {
+        SEARCH_QUERY = e.target.value || '';
+        render();
+      } else {
+        ADMIN_ASK_DRAFT = e.target.value || '';
+      }
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !isPlaybooks) {
+        e.preventDefault();
+        submitAsk();
+      }
+    });
+
+    const liveLabel = adminLiveState === 'live' ? 'Stop Live' : adminLiveState === 'connecting' ? 'Connecting...' : 'Live';
+    const liveIconNode = UI ? UI.buildLiveWaveIcon() : el('span', { text: '\uD83C\uDF99' });
+
+    const actions = [
+      isPlaybooks && opts && opts.countLabel
+        ? el('span', { className: 'wv-count-pill', text: opts.countLabel })
+        : null,
+      el('button', {
+        type: 'button',
+        id: isPlaybooks ? 'btn-pb-ask-clawy' : 'btn-admin-ask-clawy',
+        className: 'btn btn-sm btn-clawy' + (adminClawyDrawerOpen ? ' active-clawy-btn' : ''),
+        'data-cta': 'admin-ask-clawy',
+        text: 'Clawy',
+        onClick: toggleAdminClawy,
+      }),
+      el('button', {
+        type: 'button',
+        id: isPlaybooks ? 'btn-pb-clawy-live' : 'btn-admin-clawy-live',
+        className: 'btn btn-sm btn-live' + (adminLiveState === 'live' ? ' is-live' : adminLiveState === 'connecting' ? ' is-connecting' : ''),
+        'data-cta': 'admin-clawy-live',
+        title: adminLiveState === 'live' ? 'Stop Vertex AI Gemini Live' : 'Launch Vertex AI Gemini Live voice assistant',
+        onClick: () => (adminLiveState === 'idle' ? startAdminLive() : stopAdminLive(false)),
+      }, [liveIconNode, liveLabel]),
+      !isPlaybooks
+        ? el('button', {
+            type: 'button',
+            className: 'ai-sky-pill',
+            id: 'btn-admin-ask-submit',
+            'data-cta': 'admin-ask-submit',
+            text: 'Run Dry-Run \u2192',
+            onClick: submitAsk,
+          })
+        : null,
+    ].filter(Boolean);
+
+    return el('div', { className: 'wv-search-pill hub-ask-pill' }, [
+      el('button', {
+        type: 'button',
+        className: 'ask-clawy-btn',
+        id: isPlaybooks ? 'btn-pb-clawy-avatar' : 'btn-admin-clawy-avatar',
+        title: 'Toggle Ask Clawy playbook assistant',
+        onClick: toggleAdminClawy,
+      }, [makeAdminClawyAvatar('ask-clawy-avatar')]),
+      inp,
+      el('div', { className: 'hub-ask-actions' }, actions),
+    ]);
   }
 
   async function runInAgent(rawPrompt) {
@@ -311,37 +1043,66 @@
         })
       ]);
     }
-    const actions = [];
-    if (wn.targetTab) {
-      actions.push(el('button', {
-        type: 'button',
-        className: 'btn btn-sky btn-sm',
-        text: wn.ctaLabel || 'Explore',
-        onClick: () => switchTab(wn.targetTab)
-      }));
-    }
-    actions.push(el('button', {
-      type: 'button',
-      className: 'btn btn-ghost btn-sm',
-      title: "Dismiss What's New alert until the next release drop",
-      text: 'Dismiss \u00D7',
-      onClick: async () => {
-        STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: wn.id };
-        render();
-        await fetch('/api/prefs/whats-new', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dismissedWhatsNewId: wn.id })
-        }).catch(() => {});
-      }
-    }));
 
-    return el('div', { className: 'whats-new-banner', id: 'whats-new-banner' }, [
-      el('div', { className: 'whats-new-left' }, [
-        el('span', { className: 'whats-new-pill', text: "What's New" }),
-        el('span', { className: 'badge badge-amber', text: wn.badge }),
-        el('span', { className: 'whats-new-title', text: wn.title }),
-        el('span', { className: 'whats-new-body', text: wn.body })
+    const active = WV_ADMIN_MWF_DROPS.find((d) => d.daySlot === selectedDropDay) || WV_ADMIN_MWF_DROPS[0];
+    const dayPills = WV_ADMIN_MWF_DROPS.map((drop) =>
+      el('button', {
+        type: 'button',
+        className: 'day-pill' + (active.daySlot === drop.daySlot ? ' active' : ''),
+        id: 'btn-admin-drop-' + drop.daySlot.toLowerCase(),
+        'data-cta': 'bulletin-day-' + drop.daySlot.toLowerCase(),
+        text: drop.daySlot,
+        onClick: () => {
+          selectedDropDay = drop.daySlot;
+          render();
+        }
+      })
+    );
+
+    const actions = [
+      el('button', {
+        type: 'button',
+        className: 'ai-sky-pill',
+        id: 'btn-whats-new-cta',
+        'data-cta': 'bulletin-primary',
+        text: active.ctaLabel,
+        onClick: () => {
+          if (active.playbookId) {
+            CONFIRM_PLAYBOOK_ID = active.playbookId;
+            render();
+          } else if (wn.targetTab) {
+            switchTab(wn.targetTab);
+          }
+        }
+      }),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-ghost btn-sm',
+        id: 'btn-dismiss-whats-new',
+        'data-cta': 'bulletin-dismiss',
+        title: "Dismiss What's New alert until the next release drop",
+        text: 'Dismiss \u00D7',
+        onClick: async () => {
+          STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: wn.id };
+          render();
+          await fetch('/api/prefs/whats-new', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dismissedWhatsNewId: wn.id })
+          }).catch(() => {});
+        }
+      })
+    ];
+
+    return el('div', { className: 'whats-new-banner', id: 'whats-new-banner', role: 'region', 'aria-label': "What's New" }, [
+      el('div', { className: 'whats-new-main' }, [
+        el('div', { className: 'whats-new-badges' }, [
+          el('span', { className: 'whats-new-pill', text: active.pill }),
+          el('span', { className: 'badge badge-gold', text: active.badge }),
+          el('div', { className: 'day-pills', role: 'group', 'aria-label': 'Enablement drop day' }, dayPills)
+        ]),
+        el('div', { className: 'whats-new-title', text: active.title }),
+        el('p', { className: 'whats-new-text', text: active.summary })
       ]),
       el('div', { className: 'whats-new-actions' }, actions)
     ]);
@@ -372,29 +1133,25 @@
     const cfg = (STATE && STATE.config) || {};
     const snap = (STATE && STATE.snapshot) || {};
     const tasks = (STATE && STATE.tasks) || [];
+    const pbs = (STATE && STATE.playbooks) || [];
     const openTasks = tasks.filter((t) => !t.done);
 
-    // Quick Ask Bar
-    const askInp = el('input', {
-      className: 'input',
-      placeholder: hasActiveProject()
-        ? 'Ask Admin Center about project ' + cfg.projectId + ' (e.g., audit IAM drift, check _AllSpans models, bootstrap IAP)...'
-        : 'Set a Project ID above or ask an IT Admin question...'
-    });
-    const sendAsk = () => {
-      const q = askInp.value.trim();
-      if (!q) return;
-      const prefix = hasActiveProject() ? '[Target GCP Project: ' + cfg.projectId + ' | Region: ' + (cfg.region || 'us-east4') + '] ' : '';
-      askInp.value = '';
-      runInAgent(prefix + q);
-    };
-    askInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendAsk(); });
+    root.appendChild(buildFrostedAskPill({ mode: 'home' }));
+    const clawyDrawer = buildAdminClawyDrawer();
+    if (clawyDrawer) root.appendChild(clawyDrawer);
 
-    root.appendChild(el('section', { className: 'card' }, [
-      el('div', { className: 'ask-bar' }, [
-        askInp,
-        el('button', { type: 'button', className: 'btn btn-primary', text: 'Ask Agent', onClick: sendAsk })
-      ])
+    root.appendChild(el('div', { className: 'wv-hero-bar' }, [
+      el('div', null, [
+        el('div', {
+          className: 'wv-hero-eyebrow',
+          text: openTasks.length + ' open actions \u00B7 ' + pbs.length + ' guardrailed playbooks'
+        }),
+        el('h2', { className: 'wv-hero-title' }, [
+          'Ready to govern ',
+          el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
+        ])
+      ]),
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.3.0') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -534,57 +1291,120 @@
     ]));
   }
 
+  function getPlaybookAccent(pb) {
+    const id = String((pb && pb.id) || '').toLowerCase();
+    if (id.includes('iam') || id.includes('wif')) return 'red';
+    if (id.includes('adoption') || id.includes('model')) return 'blue';
+    if (id.includes('update') || id.includes('sharepoint')) return 'green';
+    return 'amber';
+  }
+
   function renderPlaybooks(root) {
     const pbs = (STATE && STATE.playbooks) || [];
+    const cfg = (STATE && STATE.config) || {};
     const cats = ['All', ...Array.from(new Set(pbs.map((p) => p.category)))];
-
-    const searchInp = el('input', {
-      className: 'input',
-      style: 'max-width:300px;',
-      placeholder: 'Filter playbooks by name, command, or risk...',
-      value: SEARCH_QUERY,
-      onInput: (e) => { SEARCH_QUERY = e.target.value || ''; render(); }
-    });
-
-    root.appendChild(el('section', { className: 'card' }, [
-      el('div', { className: 'card-head', style: 'margin-bottom:8px;' }, [
-        el('div', null, [
-          el('h2', { className: 'card-title', text: 'IT Admin Governance Playbooks (' + pbs.length + ')' }),
-          el('p', { className: 'card-sub', text: 'All prompts automatically inject active GCP Project ID & Region. Mutating playbooks enforce dry-run & confirm.' })
-        ]),
-        searchInp
-      ]),
-      el('div', { className: 'chip-row' }, cats.map((c) => el('button', {
-        type: 'button',
-        className: 'chip' + (ACTIVE_CAT === c ? ' active' : ''),
-        text: c,
-        onClick: () => { ACTIVE_CAT = c; render(); }
-      })))
-    ]));
 
     const q = SEARCH_QUERY.trim().toLowerCase();
     const filtered = pbs.filter((p) => {
       if (ACTIVE_CAT !== 'All' && p.category !== ACTIVE_CAT) return false;
       if (!q) return true;
-      return (p.title + ' ' + p.id + ' ' + p.summary + ' ' + p.category + ' ' + p.risk).toLowerCase().includes(q);
+      return (p.title + ' ' + p.id + ' /' + p.id + ' ' + p.summary + ' ' + p.category + ' ' + p.risk).toLowerCase().includes(q);
     });
 
-    root.appendChild(el('div', { className: 'grid-2' }, filtered.map((pb) => {
-      const card = el('div', { className: 'card' }, [
-        el('div', { className: 'card-head', style: 'margin-bottom:6px;' }, [
-          el('div', null, [
-            el('div', { style: 'font-weight:700;font-size:13px;', text: pb.title }),
-            el('div', { className: 'mono', style: 'color:var(--accent);font-size:11px;', text: '/' + pb.id })
+    root.appendChild(el('div', { className: 'wv-hero-bar' }, [
+      el('div', null, [
+        el('div', {
+          className: 'wv-hero-eyebrow',
+          text: 'Project-Scoped Governance \u00B7 ' + (hasActiveProject() ? cfg.projectId : 'Dry-Run + Rollback Enabled')
+        }),
+        el('h2', { className: 'wv-hero-title' }, [
+          'WV Admin ',
+          el('span', { className: 'wv-hero-accent', text: 'Playbooks.' })
+        ])
+      ]),
+      el('span', { className: 'wv-count-pill wv-hero-count', text: filtered.length + ' of ' + pbs.length + ' playbooks' })
+    ]));
+
+    root.appendChild(buildFrostedAskPill({
+      mode: 'playbooks',
+      countLabel: filtered.length + '/' + pbs.length
+    }));
+    const clawyDrawer = buildAdminClawyDrawer();
+    if (clawyDrawer) root.appendChild(clawyDrawer);
+
+    const setPlaybookLayout = (mode) => {
+      PLAYBOOK_VIEW = mode;
+      try {
+        if (window.localStorage) window.localStorage.setItem(LAYOUT_STORAGE_KEY, mode);
+      } catch {}
+      render();
+    };
+
+    root.appendChild(el('div', { className: 'pb-controls-row' }, [
+      el('div', { className: 'chip-row' }, cats.map((c) => el('button', {
+        type: 'button',
+        className: 'chip' + (ACTIVE_CAT === c ? ' active' : ''),
+        text: c,
+        onClick: () => { ACTIVE_CAT = c; render(); }
+      }))),
+      el('div', { className: 'pb-view-toggle', role: 'group', 'aria-label': 'Playbooks layout' }, [
+        el('button', {
+          type: 'button',
+          className: 'chip' + (PLAYBOOK_VIEW === 'list' ? ' active' : ''),
+          'data-cta': 'playbooks-view-list',
+          text: 'Detailed List',
+          onClick: () => setPlaybookLayout('list')
+        }),
+        el('button', {
+          type: 'button',
+          className: 'chip' + (PLAYBOOK_VIEW === 'grid' ? ' active' : ''),
+          'data-cta': 'playbooks-view-grid',
+          text: '2-Col Grid',
+          onClick: () => setPlaybookLayout('grid')
+        })
+      ])
+    ]));
+
+    const UI = window.WVShowcaseUI;
+    const gridCls = PLAYBOOK_VIEW === 'list' ? 'wv-cat-list' : 'wv-cat-grid';
+    const cardEls = filtered.map((pb, idx) => {
+      const accent = getPlaybookAccent(pb);
+      const badgeNum = UI && typeof UI.formatCardIndex === 'function'
+        ? UI.formatCardIndex(idx + 1, filtered.length)
+        : String(idx + 1).padStart(2, '0');
+      const previewKind = UI && typeof UI.pickPreviewKind === 'function' ? UI.pickPreviewKind(pb.id) : 'terminal';
+      const miniThumb = UI && typeof UI.buildMiniPreview === 'function'
+        ? UI.buildMiniPreview(previewKind, accent)
+        : null;
+
+      const card = el('article', {
+        className: 'wv-cat-card',
+        'data-accent': accent,
+        'data-playbook': pb.id
+      }, [
+        el('div', { className: 'wv-cat-meta-row' }, [
+          el('span', { className: 'wv-num-badge', text: badgeNum }),
+          el('span', { className: 'wv-cat-pill' }, [
+            el('span', { className: 'wv-cat-dot', 'aria-hidden': 'true' }),
+            pb.category
           ]),
           el('span', { className: 'badge ' + (pb.risk.includes('Dry-Run') ? 'badge-amber' : 'badge-green'), text: pb.risk })
         ]),
-        el('p', { style: 'margin:0 0 10px 0;font-size:12px;color:var(--text-muted);', text: pb.summary }),
-        el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;' }, [
-          el('span', { style: 'font-size:11px;color:var(--text-muted);', text: pb.roles }),
-          el('div', { style: 'display:flex;gap:6px;' }, [
+        el('div', { className: 'wv-cat-card-main' }, [
+          el('div', { className: 'wv-cat-card-copy' }, [
+            el('div', { className: 'mono', style: 'color:var(--wv-accent,var(--accent));font-size:11px;margin-bottom:2px;', text: '/' + pb.id }),
+            el('div', { className: 'workflow-cmd', text: pb.title }),
+            el('p', { className: 'workflow-desc', style: 'color:var(--text-muted);', text: pb.summary })
+          ]),
+          miniThumb
+        ]),
+        el('div', { className: 'wv-cat-card-foot' }, [
+          el('span', { style: 'font-size:11px;color:var(--text-muted);min-width:0;', text: pb.roles }),
+          el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;' }, [
             el('button', {
               type: 'button',
               className: 'btn btn-ghost btn-sm',
+              'data-cta': 'skill-md-' + pb.id,
               text: VIEW_DOC_ID === pb.id ? 'Hide SKILL.md' : 'SKILL.md',
               onClick: async () => {
                 if (VIEW_DOC_ID === pb.id) { VIEW_DOC_ID = null; VIEW_DOC_CONTENT = ''; render(); return; }
@@ -598,12 +1418,14 @@
             el('button', {
               type: 'button',
               className: 'btn btn-sm',
+              'data-cta': 'edit-' + pb.id,
               text: EDIT_CARD_ID === pb.id ? 'Close Edit' : 'Edit Prompt',
               onClick: () => { EDIT_CARD_ID = EDIT_CARD_ID === pb.id ? null : pb.id; render(); }
             }),
             el('button', {
               type: 'button',
-              className: 'btn btn-primary btn-sm',
+              className: 'ai-sky-pill',
+              'data-cta': 'run-' + pb.id,
               text: 'Run \u2192',
               onClick: () => runInAgent(pb.prompt)
             })
@@ -650,7 +1472,13 @@
         card.appendChild(el('pre', { className: 'pre-code', style: 'margin-top:8px;', text: VIEW_DOC_CONTENT }));
       }
       return card;
-    })));
+    });
+
+    root.appendChild(
+      cardEls.length > 0
+        ? el('div', { className: gridCls }, cardEls)
+        : el('div', { className: 'card', style: 'color:var(--text-muted);', text: 'No admin playbooks match your filter.' })
+    );
   }
 
   function triggerPrint() {
@@ -1428,6 +2256,9 @@
   function render() {
     const root = document.getElementById('view-root');
     if (!root || !STATE) return;
+    const activeEl = document.activeElement;
+    const focusId = activeEl && activeEl.id === 'playbooks-search-input' ? activeEl.id : '';
+    const selStart = focusId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
     root.textContent = '';
     if (ACTIVE_TAB === 'admin') renderAdminHome(root);
     else if (ACTIVE_TAB === 'playbooks') renderPlaybooks(root);
@@ -1435,6 +2266,15 @@
     else if (ACTIVE_TAB === 'security') renderSecurityTab(root);
     else if (ACTIVE_TAB === 'tokenomics') renderTokenomicsTab(root);
     else if (ACTIVE_TAB === 'permissions') renderPermissionsTab(root);
+    if (focusId) {
+      const nextEl = document.getElementById(focusId);
+      if (nextEl && typeof nextEl.focus === 'function') {
+        nextEl.focus();
+        if (selStart !== null && typeof nextEl.setSelectionRange === 'function') {
+          try { nextEl.setSelectionRange(selStart, selStart); } catch {}
+        }
+      }
+    }
   }
 
   function init() {
@@ -1444,10 +2284,12 @@
     const pillBtn = document.getElementById('btn-project-pill');
     if (pillBtn) pillBtn.addEventListener('click', () => { PROJECT_DRAWER_OPEN = !PROJECT_DRAWER_OPEN; renderProjectHeader(); });
     const themeBtn = document.getElementById('btn-theme');
-    if (themeBtn) themeBtn.addEventListener('click', () => {
-      const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
-      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    });
+    if (themeBtn && !themeBtn.__agyBound && typeof window.__toggleAgyTheme !== 'function') {
+      themeBtn.addEventListener('click', () => {
+        const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      });
+    }
     const refBtn = document.getElementById('btn-refresh');
     if (refBtn) refBtn.addEventListener('click', () => { loadState(); showToast('Reloaded local state & gcloud configs'); });
     loadState();

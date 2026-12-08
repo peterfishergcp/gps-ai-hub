@@ -1,14 +1,14 @@
 {
   "name": "wv-admin-center",
   "displayName": "WV Admin Center \u2014 6-Tab IT Admin Governance & Project Analytics",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Opt-in IT Admin & Project Owner plugin for State of West Virginia: 6-tab project-scoped Admin Center (Admin, Playbooks, 5-subtab GE Dashboards, Security, Tokenomics, Permissions & Groups), strict least-privilege Cloud Run + IAP bootstrap, Entra ID WIF setup, SharePoint pre-flight, and model lifecycle checks.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "Peter Fisher",
     "url": "https://github.com/peterfishergcp"
   },
-  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/wv-admin-v1.2.0/projects/wv-admin-suite",
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/wv-admin-v1.3.0/projects/wv-admin-suite",
   "repository": "https://github.com/peterfishergcp/gps-ai-hub",
   "suggestedPrompts": [
     "Run /admin-project-bootstrap to print a strict least-privilege dry-run Cloud Run + IAP provisioning plan",

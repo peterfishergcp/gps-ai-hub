@@ -1,9 +1,9 @@
-# Opt-in tag-pinned Windows PowerShell 5.1+ installer for West Virginia Antigravity Admin Suite (PF-WV-ADMIN v1.2.0)
+# Opt-in tag-pinned Windows PowerShell 5.1+ installer for West Virginia Antigravity Admin Suite (PF-WV-ADMIN v1.3.0)
 param([string]$Ref = "")
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$RepoRef = if ($Ref) { $Ref } elseif ($env:WV_ADMIN_REF) { $env:WV_ADMIN_REF } else { "wv-admin-v1.2.0" }
+$RepoRef = if ($Ref) { $Ref } elseif ($env:WV_ADMIN_REF) { $env:WV_ADMIN_REF } else { "wv-admin-v1.3.0" }
 if ($RepoRef -notmatch '^[a-zA-Z0-9._/-]{1,80}$' -or $RepoRef.Contains('..') -or $RepoRef.StartsWith('/')) {
   throw "Invalid release tag/ref: $RepoRef"
 }
