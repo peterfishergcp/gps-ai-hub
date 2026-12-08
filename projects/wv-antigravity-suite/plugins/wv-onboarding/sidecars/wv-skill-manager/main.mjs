@@ -649,9 +649,19 @@ async function buildFullState() {
     suiteMode: 'generic',
   });
 
+  let suiteVersion = '2.5.0';
+  try {
+    const pjPath = path.resolve(__dirname, '..', '..', 'plugin.json');
+    if (fs.existsSync(pjPath)) {
+      const pj = __parseJsonNoBom(fs.readFileSync(pjPath, 'utf-8'));
+      if (pj && pj.version) suiteVersion = String(pj.version);
+    }
+  } catch {}
+
   return {
     ok: true,
     suiteVariant: SUITE_VARIANT,
+    suiteVersion,
     personalSkillsRoot: getPersonalSkillsRoot(),
     workspaceSkillsRoot: getWorkspaceSkillsRoot(),
     categories,
@@ -673,7 +683,14 @@ if (typeof app.startConversation === 'function') {
     });
 }
 
-app.page('/', () => buildInlinedSidecarHtml(__dirname, ['token_pill_ui.js', 'app.js']));
+app.page('/', () => buildInlinedSidecarHtml(__dirname, ['wv_showcase_ui.js', 'token_pill_ui.js', 'app.js']));
+
+app.api('/wv_showcase_ui.js', () =>
+  new Response(fs.readFileSync(path.join(__dirname, 'wv_showcase_ui.js'), 'utf-8'), {
+    contentType: 'application/javascript; charset=utf-8',
+  }),
+  'GET'
+);
 
 app.api('/styles.css', () =>
   new Response(fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf-8'), {

@@ -78,6 +78,612 @@
     },
   ];
 
+  const HUB_QUICK_STARTERS = [
+    {
+      cmd: '/wv-sheets-pro',
+      label: 'Audit Spreadsheet',
+      cat: 'Design Studio',
+      accent: 'red',
+      isNew: true,
+      desc: 'Catch broken formulas, hardcodes, and double-counts; build 4-tab WV budgets.',
+      prompt: '/wv-sheets-pro Audit my agency budget export for broken formulas, hardcoded overrides, and subtotal double-counting, then build a clean 4-tab West Virginia budget & variance workbook with a plain-English CFO summary.',
+    },
+    {
+      cmd: '/daily-brief',
+      label: 'Morning Brief',
+      cat: 'Memory & Ops',
+      accent: 'green',
+      desc: 'Summarize open action items, initiatives, and >21d stakeholder check-ins.',
+      prompt: '/daily-brief Give me my workday kickoff brief using ~/.gemini/antigravity/plugin_data/wv-antigravity/memory/, top 3 actions, and any stale stakeholder check-ins.',
+    },
+    {
+      cmd: '/wv-dashboard',
+      label: 'Build Dashboard',
+      cat: 'Design Studio',
+      accent: 'red',
+      desc: 'Generate an interactive serverless HTML KPI preview with zero local server.',
+      prompt: '/wv-dashboard Build a West Virginia executive KPI dashboard with clean civic navy/gold cards and save the standalone HTML preview for WV Preview.',
+    },
+    {
+      cmd: '/slides',
+      label: 'Create Slide Deck',
+      cat: 'Design Studio',
+      accent: 'amber',
+      desc: 'Build a responsive 16:9 presentation deck with speaker notes and PDF print.',
+      prompt: '/slides Build a clean 16:9 West Virginia executive briefing deck with speaker notes and export-ready print styling.',
+    },
+    {
+      cmd: '/foia-expert',
+      label: 'Public Records / FOIA',
+      cat: 'WV State',
+      accent: 'amber',
+      desc: 'Vault & Purview queries, W. Va. Code 29B-1-4 redactions & Vaughn Index.',
+      prompt: '/foia-expert Help me structure compliant public records / FOIA discovery queries and statutory redaction review with a Vaughn Index summary.',
+    },
+    {
+      cmd: '/wv-onboard',
+      label: '60-Sec Setup',
+      cat: 'Onboarding',
+      accent: 'blue',
+      desc: 'Initialize your WV workspace memory, voice profile, and agency role.',
+      prompt: '/wv-onboard Run the 60-second setup for my West Virginia workspace memory and writing voice profile.',
+    },
+  ];
+
+  // Inline Clawy Assistant & Vertex AI Gemini Live State (WV My Hub Overview)
+  const LIVE_MODELS = ['gemini-3.8-live', 'gemini-live-2.5-flash-native-audio'];
+  const LIVE_LOCATIONS = ['us-central1', 'us-east1', 'us-east4', 'us-west1', 'us-south1', 'europe-west1', 'europe-west4', 'asia-northeast1', 'asia-southeast1'];
+  const LIVE_VOICES = ['Kore', 'Aoede', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Zephyr'];
+
+  let heroAskDraft = '';
+  let hubClawyDrawerOpen = false;
+  let hubClawySettingsOpen = false;
+  let hubClawyQuery = '';
+  let hubLiveTextDraft = '';
+  let hubClawyMatchState = null;
+  let hubLiveStatus = null;
+  let hubLiveState = 'idle'; // 'idle' | 'connecting' | 'live'
+  let hubLiveSessionId = '';
+  let hubLiveMuted = false;
+  let hubLiveError = '';
+  let hubUserTranscript = '';
+  let hubModelTranscript = '';
+  let hubPollTimer = null;
+  let hubPollInFlight = false;
+  let hubMicStream = null;
+  let hubInputCtx = null;
+  let hubInputProc = null;
+  let hubOutputCtx = null;
+  let hubNextPlayTime = 0;
+  let hubActiveSources = [];
+
+  function matchHubLocalSkills(rawQuery) {
+    const q = String(rawQuery || '').trim().toLowerCase();
+    if (!q) {
+      hubClawyMatchState = null;
+      return;
+    }
+    const pool = [];
+    ((appState && appState.skillsCatalog) || []).forEach((cat) => {
+      if (cat.scope === 'other') return;
+      (cat.skills || []).forEach((s) => {
+        if (s.enabled !== false) pool.push(s);
+      });
+    });
+    const stop = new Set(['the', 'and', 'for', 'with', 'how', 'can', 'what', 'which', 'help', 'helps', 'skill', 'skills', 'need', 'want', 'this', 'that', 'from']);
+    const tokens = q.replace(/[^a-z0-9/_-]+/g, ' ').split(/\s+/).filter((t) => t.length >= 2 && !stop.has(t));
+    const ranked = pool
+      .map((s) => {
+        const hay = [s.id, s.command, s.title, s.subtitle, s.seedPrompt].join(' ').toLowerCase();
+        let score = hay.includes(q) ? 10 : 0;
+        for (const tok of tokens) {
+          if (String(s.id || '').toLowerCase().includes(tok) || String(s.command || '').toLowerCase().includes(tok)) score += 5;
+          else if (String(s.title || '').toLowerCase().includes(tok)) score += 3;
+          else if (hay.includes(tok)) score += 1;
+        }
+        return { skill: s, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map((x) => ({
+        id: x.skill.id,
+        command: x.skill.command,
+        title: x.skill.title,
+        subtitle: x.skill.subtitle,
+        seedPrompt: x.skill.seedPrompt,
+      }));
+
+    hubClawyMatchState = {
+      mode: 'matches',
+      query: rawQuery.trim(),
+      message: ranked.length > 0 ? 'Top matching WV skill' + (ranked.length === 1 ? '' : 's') + ':' : 'No exact skill keyword matched — send directly to Antigravity Chat below.',
+      matches: ranked,
+      promptToSend: rawQuery.trim(),
+    };
+  }
+
+  function hubFloatToPcm16Base64(float32, inRate, outRate) {
+    const ratio = inRate > outRate ? inRate / outRate : 1;
+    const outLen = Math.max(1, Math.floor(float32.length / ratio));
+    const buf = new ArrayBuffer(outLen * 2);
+    const view = new DataView(buf);
+    for (let i = 0; i < outLen; i++) {
+      const sample = Math.max(-1, Math.min(1, float32[Math.floor(i * ratio)] || 0));
+      view.setInt16(i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return window.btoa(bin);
+  }
+
+  function setHubLiveMeter(level) {
+    const bars = document.querySelectorAll('.clawy-bar');
+    const clamped = Math.max(0.12, Math.min(1, Number(level) || 0.12));
+    bars.forEach((b, idx) => {
+      const scale = idx === 2 ? 1 : idx === 1 || idx === 3 ? 0.78 : 0.55;
+      b.style.height = Math.round(6 + clamped * 20 * scale) + 'px';
+    });
+  }
+
+  function clearHubPlayback() {
+    for (const src of hubActiveSources) {
+      try { src.stop(); } catch {}
+    }
+    hubActiveSources = [];
+    if (hubOutputCtx) hubNextPlayTime = hubOutputCtx.currentTime;
+  }
+
+  function enqueueHubPcmPlayback(base64Data, sampleRate) {
+    if (!base64Data || typeof window.atob !== 'function') return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const rate = Number(sampleRate) || 24000;
+    if (!hubOutputCtx) {
+      hubOutputCtx = new AudioCtx({ sampleRate: rate });
+      hubNextPlayTime = hubOutputCtx.currentTime;
+    }
+    const bin = window.atob(base64Data);
+    const len = Math.floor(bin.length / 2);
+    if (len === 0) return;
+    const audioBuf = hubOutputCtx.createBuffer(1, len, rate);
+    const channel = audioBuf.getChannelData(0);
+    let peak = 0;
+    for (let i = 0; i < len; i++) {
+      const lo = bin.charCodeAt(i * 2);
+      const hi = bin.charCodeAt(i * 2 + 1);
+      let s = (hi << 8) | lo;
+      if (s >= 0x8000) s -= 0x10000;
+      const f = s / 0x8000;
+      channel[i] = f;
+      if (Math.abs(f) > peak) peak = Math.abs(f);
+    }
+    setHubLiveMeter(peak);
+    const src = hubOutputCtx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(hubOutputCtx.destination);
+    const startAt = Math.max(hubOutputCtx.currentTime + 0.02, hubNextPlayTime);
+    src.start(startAt);
+    hubNextPlayTime = startAt + audioBuf.duration;
+    hubActiveSources.push(src);
+    src.onended = () => {
+      hubActiveSources = hubActiveSources.filter((x) => x !== src);
+    };
+  }
+
+  function teardownHubLiveAudio() {
+    if (hubPollTimer) {
+      clearInterval(hubPollTimer);
+      hubPollTimer = null;
+    }
+    hubPollInFlight = false;
+    clearHubPlayback();
+    if (hubInputProc) {
+      try { hubInputProc.disconnect(); } catch {}
+      hubInputProc = null;
+    }
+    if (hubInputCtx) {
+      try { hubInputCtx.close(); } catch {}
+      hubInputCtx = null;
+    }
+    if (hubMicStream) {
+      try { hubMicStream.getTracks().forEach((t) => t.stop()); } catch {}
+      hubMicStream = null;
+    }
+    if (hubOutputCtx) {
+      try { hubOutputCtx.close(); } catch {}
+      hubOutputCtx = null;
+    }
+  }
+
+  async function startHubMic() {
+    if (!navigator || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      showToast('Live connected in text mode (microphone unavailable in this frame).');
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      hubMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      hubInputCtx = new AudioCtx();
+      const src = hubInputCtx.createMediaStreamSource(hubMicStream);
+      hubInputProc = hubInputCtx.createScriptProcessor(4096, 1, 1);
+      hubInputProc.onaudioprocess = (ev) => {
+        if (hubLiveState !== 'live' || !hubLiveSessionId || hubLiveMuted) return;
+        const data = ev.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+        setHubLiveMeter(Math.sqrt(sum / data.length) * 3.2);
+        const b64 = hubFloatToPcm16Base64(data, hubInputCtx.sampleRate || 48000, 16000);
+        apiPost('/api/clawy/live/audio', { sessionId: hubLiveSessionId, audioBase64: b64, sampleRate: 16000 }).catch(() => {});
+      };
+      src.connect(hubInputProc);
+      hubInputProc.connect(hubInputCtx.destination);
+    } catch {
+      showToast('Microphone permission denied — use Live text input below.');
+    }
+  }
+
+  function updateHubLiveTranscripts() {
+    const uNode = document.getElementById('clawy-user-transcript');
+    const mNode = document.getElementById('clawy-model-transcript');
+    if (uNode) uNode.textContent = hubUserTranscript ? 'You: ' + hubUserTranscript : 'Listening — ask for any WV skill or workflow...';
+    if (mNode) mNode.textContent = hubModelTranscript ? 'Clawy: ' + hubModelTranscript : '';
+  }
+
+  async function pollHubLiveOnce() {
+    if (hubLiveState !== 'live' || !hubLiveSessionId || hubPollInFlight) return;
+    hubPollInFlight = true;
+    try {
+      const data = await apiGet('/api/clawy/live/poll?sessionId=' + encodeURIComponent(hubLiveSessionId));
+      if (!data) return;
+      let rerenderNeeded = false;
+      for (const ev of data.events || []) {
+        if (!ev || !ev.type) continue;
+        if (ev.type === 'interrupted') {
+          clearHubPlayback();
+          hubModelTranscript = '';
+          updateHubLiveTranscripts();
+        } else if (ev.type === 'input_transcript') {
+          if (hubModelTranscript) {
+            hubUserTranscript = '';
+            hubModelTranscript = '';
+          }
+          hubUserTranscript = (hubUserTranscript + ev.text).slice(-280);
+          updateHubLiveTranscripts();
+        } else if (ev.type === 'output_transcript') {
+          hubModelTranscript = (hubModelTranscript + ev.text).slice(-420);
+          updateHubLiveTranscripts();
+        } else if (ev.type === 'recommend_skills' && Array.isArray(ev.matches) && ev.matches.length > 0) {
+          hubClawyMatchState = {
+            mode: 'matches',
+            query: ev.query || hubUserTranscript || 'voice request',
+            message: 'Clawy matched ' + ev.matches.length + ' WV skill' + (ev.matches.length === 1 ? '' : 's') + ' live:',
+            matches: ev.matches,
+          };
+          rerenderNeeded = true;
+        } else if (ev.type === 'launch_in_chat' && ev.prompt) {
+          hubClawyMatchState = {
+            mode: 'launched',
+            query: ev.skillCommand || 'Antigravity Chat',
+            message: 'Launched in chat: ' + ev.prompt,
+            matches: [],
+          };
+          dispatchPrompt(ev.prompt, ev.skillCommand || 'Clawy Live');
+          rerenderNeeded = true;
+        } else if (ev.type === 'go_away') {
+          showToast('Live session nearing 10-minute Vertex AI limit — click Live to reconnect.');
+        } else if (ev.type === 'closed') {
+          teardownHubLiveAudio();
+          hubLiveSessionId = '';
+          hubLiveState = 'idle';
+          showToast(ev.reason || 'Live session ended.');
+          rerenderNeeded = true;
+        }
+      }
+      for (const ch of data.audioChunks || []) {
+        enqueueHubPcmPlayback(ch.data, ch.sampleRate);
+      }
+      if (!data.active && hubLiveState === 'live') {
+        teardownHubLiveAudio();
+        hubLiveSessionId = '';
+        hubLiveState = 'idle';
+        rerenderNeeded = true;
+      }
+      if (rerenderNeeded) render();
+    } catch {} finally {
+      hubPollInFlight = false;
+    }
+  }
+
+  async function startHubLive() {
+    hubClawyDrawerOpen = true;
+    hubLiveState = 'connecting';
+    hubLiveError = '';
+    hubUserTranscript = '';
+    hubModelTranscript = '';
+    render();
+    try {
+      const res = await apiPost('/api/clawy/live/start', {});
+      if (!res || !res.ok || !res.sessionId) {
+        hubLiveState = 'idle';
+        hubLiveError = (res && res.error) || 'Could not start Gemini Live. Open Live Settings to configure your GCP Project ID and Vertex AI ADC.';
+        hubClawySettingsOpen = true;
+        showToast('Gemini Live requires a GCP project & Vertex AI ADC.');
+        render();
+        return;
+      }
+      hubLiveSessionId = res.sessionId;
+      hubLiveState = 'live';
+      hubLiveMuted = false;
+      render();
+      await startHubMic();
+      if (typeof setInterval === 'function') {
+        hubPollTimer = setInterval(pollHubLiveOnce, 180);
+      }
+      showToast('Clawy Live connected.');
+    } catch {
+      hubLiveState = 'idle';
+      hubLiveError = 'Unable to connect to Vertex AI Gemini Live.';
+      showToast(hubLiveError);
+      render();
+    }
+  }
+
+  async function stopHubLive(silent) {
+    const sid = hubLiveSessionId;
+    teardownHubLiveAudio();
+    hubLiveSessionId = '';
+    hubLiveState = 'idle';
+    if (sid) {
+      await apiPost('/api/clawy/live/stop', { sessionId: sid }).catch(() => {});
+    }
+    if (!silent) {
+      showToast('Stopped Clawy Live.');
+      render();
+    }
+  }
+
+  function makeHubClawyAvatar(cls) {
+    const uri = (appState && appState.clawyMascotDataUri) || '/api/clawy-mascot';
+    const img = el('img', { className: cls || 'clawy-avatar', src: uri, alt: 'Clawy' });
+    img.addEventListener('error', () => {
+      if (img.parentNode) {
+        img.parentNode.insertBefore(el('span', { className: 'clawy-avatar-fallback', text: '\uD83D\uDC3B' }), img);
+        img.parentNode.removeChild(img);
+      }
+    });
+    return img;
+  }
+
+  function buildHubClawyDrawer() {
+    if (!hubClawyDrawerOpen) return null;
+    const status = hubLiveStatus || (appState && appState.liveStatus) || {};
+    const prefs = (status && status.prefs) || {};
+    const effectiveProject = status.projectId || prefs.projectId || '';
+    const UI = window.WVShowcaseUI;
+
+    const askIn = el('input', {
+      className: 'form-input',
+      id: 'hub-clawy-ask-input',
+      type: 'text',
+      placeholder: 'Ask Clawy in plain English (e.g. "audit my Excel budget" or "FOIA Vaughn index")...',
+      value: hubClawyQuery,
+      style: { flex: '1' },
+    });
+    askIn.addEventListener('input', (ev) => {
+      hubClawyQuery = ev.target.value || '';
+    });
+    askIn.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        matchHubLocalSkills(hubClawyQuery);
+        render();
+      }
+    });
+
+    const parts = [
+      el('div', { className: 'card-header', style: { marginBottom: '6px' } }, [
+        el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', minWidth: '0' } }, [
+          makeHubClawyAvatar('clawy-avatar'),
+          el('div', null, [
+            el('div', { className: 'card-title', text: 'Ask Clawy \u00B7 WV Skill Guide' }),
+            el('div', {
+              className: 'muted',
+              text: effectiveProject
+                ? 'Vertex Live project: ' + effectiveProject + ' \u00B7 ' + (status.model || prefs.model || 'gemini-3.8-live')
+                : 'Plain-English WV skill matcher ready \u00B7 set a GCP project in Live Settings for Vertex Live voice',
+            }),
+          ]),
+        ]),
+        el('div', { className: 'topbar-actions' }, [
+          el('button', {
+            type: 'button',
+            className: 'btn btn-secondary btn-sm btn-live' + (hubLiveState === 'live' ? ' is-live' : ''),
+            'data-cta': 'clawy-drawer-live',
+            text: hubLiveState === 'live' ? 'Stop Live' : hubLiveState === 'connecting' ? 'Connecting...' : 'Start Live',
+            onClick: () => (hubLiveState === 'idle' ? startHubLive() : stopHubLive(false)),
+          }),
+          hubLiveState === 'live'
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-secondary btn-sm',
+                'data-cta': 'clawy-drawer-mute',
+                text: hubLiveMuted ? 'Unmute' : 'Mute',
+                onClick: () => {
+                  hubLiveMuted = !hubLiveMuted;
+                  showToast(hubLiveMuted ? 'Microphone muted.' : 'Microphone active.');
+                  render();
+                },
+              })
+            : null,
+          el('button', {
+            type: 'button',
+            className: 'btn btn-secondary btn-sm',
+            'data-cta': 'clawy-settings-toggle',
+            text: hubClawySettingsOpen ? 'Hide Settings' : 'Live Settings',
+            onClick: () => {
+              hubClawySettingsOpen = !hubClawySettingsOpen;
+              render();
+            },
+          }),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-ghost btn-sm',
+            'data-cta': 'clawy-close',
+            text: 'Close \u00d7',
+            onClick: () => {
+              hubClawyDrawerOpen = false;
+              render();
+            },
+          }),
+        ]),
+      ]),
+      el('div', { className: 'clawy-ask-row' }, [
+        askIn,
+        el('button', {
+          type: 'button',
+          className: 'ai-sky-pill',
+          'data-cta': 'clawy-find-skill',
+          text: 'Find Skill',
+          onClick: () => {
+            if (!hubClawyQuery.trim()) {
+              showToast('Describe what you want to do first.');
+              return;
+            }
+            matchHubLocalSkills(hubClawyQuery);
+            render();
+          },
+        }),
+      ]),
+    ];
+
+    if (hubLiveState === 'live') {
+      const liveIn = el('input', {
+        className: 'form-input',
+        type: 'text',
+        placeholder: 'Or type a turn to Clawy Live...',
+        value: hubLiveTextDraft,
+        style: { flex: '1' },
+      });
+      liveIn.addEventListener('input', (ev) => {
+        hubLiveTextDraft = ev.target.value || '';
+      });
+      parts.push(
+        el('div', { className: 'clawy-live-box' }, [
+          el('div', { className: 'clawy-meter', 'aria-hidden': 'true' }, [
+            el('span', { className: 'clawy-bar' }),
+            el('span', { className: 'clawy-bar' }),
+            el('span', { className: 'clawy-bar' }),
+            el('span', { className: 'clawy-bar' }),
+            el('span', { className: 'clawy-bar' }),
+          ]),
+          el('div', { id: 'clawy-user-transcript', className: 'muted', text: hubUserTranscript ? 'You: ' + hubUserTranscript : 'Listening — ask for any WV skill or workflow...' }),
+          el('div', { id: 'clawy-model-transcript', className: 'clawy-reply-text', text: hubModelTranscript ? 'Clawy: ' + hubModelTranscript : '' }),
+          el('div', { className: 'clawy-ask-row' }, [
+            liveIn,
+            el('button', {
+              type: 'button',
+              className: 'btn btn-sm',
+              text: 'Send Live Turn',
+              onClick: async () => {
+                const t = hubLiveTextDraft.trim();
+                if (!t) return;
+                hubLiveTextDraft = '';
+                await apiPost('/api/clawy/live/text', { sessionId: hubLiveSessionId, text: t });
+                hubUserTranscript = t;
+                render();
+              },
+            }),
+          ]),
+        ])
+      );
+    }
+
+    if (hubLiveError) {
+      parts.push(el('div', { className: 'clawy-error', text: hubLiveError }));
+    }
+
+    if (hubClawySettingsOpen) {
+      const projIn = el('input', { className: 'form-input', type: 'text', placeholder: 'your-gcp-project-id', value: status.savedProjectOverride || prefs.projectId || effectiveProject || '' });
+      const locSel = el('select', { className: 'te-select' }, LIVE_LOCATIONS.map((l) => el('option', { value: l, text: l })));
+      locSel.value = status.location || prefs.location || 'us-central1';
+      const modSel = el('select', { className: 'te-select' }, LIVE_MODELS.map((m) => el('option', { value: m, text: m })));
+      modSel.value = status.model || prefs.model || 'gemini-3.8-live';
+      const voiceSel = el('select', { className: 'te-select' }, LIVE_VOICES.map((v) => el('option', { value: v, text: v })));
+      voiceSel.value = status.voiceName || prefs.voiceName || 'Kore';
+      parts.push(
+        el('div', { className: 'clawy-settings' }, [
+          el('div', { className: 'clawy-settings-grid' }, [
+            el('label', { className: 'muted' }, ['GCP Project ID', projIn]),
+            el('label', { className: 'muted' }, ['Vertex Region', locSel]),
+            el('label', { className: 'muted' }, ['Live Model', modSel]),
+            el('label', { className: 'muted' }, ['Voice', voiceSel]),
+          ]),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            text: 'Save Live Settings',
+            onClick: async () => {
+              try {
+                const r = await apiPost('/api/clawy/live/prefs', {
+                  projectId: projIn.value.trim(),
+                  location: locSel.value,
+                  model: modSel.value,
+                  voiceName: voiceSel.value,
+                });
+                if (r && r.ok) {
+                  hubLiveStatus = r.status;
+                  hubLiveError = '';
+                  hubClawySettingsOpen = false;
+                  showToast('Saved shared Gemini Live settings.');
+                  render();
+                } else {
+                  showToast((r && r.error) || 'Invalid Live preferences.');
+                }
+              } catch (err) {
+                showToast('Save failed: ' + err.message);
+              }
+            },
+          }),
+        ])
+      );
+    }
+
+    if (hubClawyMatchState) {
+      const matchRows = (hubClawyMatchState.matches || []).map((m) =>
+        el('div', { className: 'clawy-match' }, [
+          el('div', { style: { flex: '1', minWidth: '0' } }, [
+            el('strong', { text: m.command }),
+            el('div', { className: 'muted', text: m.subtitle || m.title }),
+          ]),
+          el('button', {
+            type: 'button',
+            className: 'ai-sky-pill',
+            text: 'Try \u2192',
+            onClick: () => dispatchPrompt(m.seedPrompt || m.command + ' ' + (hubClawyMatchState.query || ''), m.command),
+          }),
+        ])
+      );
+      parts.push(
+        el('div', { className: 'clawy-results' }, [
+          el('div', { className: 'muted', text: hubClawyMatchState.message }),
+          ...matchRows,
+          hubClawyMatchState.promptToSend
+            ? el('button', {
+                type: 'button',
+                className: 'btn btn-secondary btn-sm',
+                text: 'Send directly to Chat \u2192',
+                onClick: () => dispatchPrompt(hubClawyMatchState.promptToSend, 'Ask Clawy'),
+              })
+            : null,
+        ])
+      );
+    }
+
+    return el('section', { className: 'card clawy-drawer', id: 'hub-clawy-drawer' }, parts);
+  }
+
   function el(tag, opts, children) {
     const node = document.createElement(tag);
     if (opts) {
@@ -678,12 +1284,14 @@
     inits.forEach((ini) => {
       initBySlug[ini.slug] = ini;
     });
+    const UI = window.WVShowcaseUI;
 
     const askInput = el('input', {
       type: 'search',
       className: 'hero-ask-input',
       id: 'hero-ask-input',
-      placeholder: 'Ask anything, run a /command, or search workflows, skills & notes...',
+      value: heroAskDraft,
+      placeholder: 'Ask Clawy anything, run a /command, or search workflows, skills & notes...',
     });
 
     const resultsBox = el('div', { className: 'hero-results', id: 'hero-results' });
@@ -769,7 +1377,10 @@
       });
     }
 
-    askInput.addEventListener('input', updateHeroSearch);
+    askInput.addEventListener('input', () => {
+      heroAskDraft = askInput.value || '';
+      updateHeroSearch();
+    });
     askInput.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
@@ -821,20 +1432,93 @@
       },
     });
 
-    const searchSection = el('div', { style: { marginBottom: '18px' } }, [
-      el('div', { className: 'ai-search-bar' }, [
-        el('span', { className: 'muted', style: { fontSize: '15px', fontWeight: '700' }, text: '\u2315' }),
+    const toggleHubClawy = () => {
+      const trimmed = (askInput.value || '').trim();
+      if (trimmed) {
+        hubClawyQuery = trimmed;
+        hubClawyDrawerOpen = true;
+        matchHubLocalSkills(trimmed);
+        showToast('Matched WV skills with Clawy.');
+      } else {
+        hubClawyDrawerOpen = !hubClawyDrawerOpen;
+      }
+      render();
+    };
+
+    const clawyAvatarBtn = el(
+      'button',
+      {
+        type: 'button',
+        className: 'ask-clawy-btn',
+        id: 'btn-hub-clawy-avatar',
+        title: 'Toggle Ask Clawy assistant',
+        onClick: toggleHubClawy,
+      },
+      [makeHubClawyAvatar('ask-clawy-avatar')]
+    );
+
+    const clawyToggleBtn = el('button', {
+      type: 'button',
+      id: 'btn-hub-ask-clawy',
+      className: 'btn btn-secondary btn-sm btn-clawy' + (hubClawyDrawerOpen ? ' active-clawy-btn' : ''),
+      'data-cta': 'hub-ask-clawy',
+      text: 'Clawy',
+      onClick: toggleHubClawy,
+    });
+
+    const liveLabel = hubLiveState === 'live' ? 'Stop Live' : hubLiveState === 'connecting' ? 'Connecting...' : 'Live';
+    const liveIconNode = UI
+      ? UI.buildLiveWaveIcon()
+      : el('span', { text: '\uD83C\uDF99' });
+    const liveBtn = el(
+      'button',
+      {
+        type: 'button',
+        id: 'btn-clawy-live',
+        className: 'btn btn-secondary btn-sm btn-live' + (hubLiveState === 'live' ? ' is-live' : hubLiveState === 'connecting' ? ' is-connecting' : ''),
+        'data-cta': 'hub-clawy-live',
+        title: hubLiveState === 'live' ? 'Stop Vertex AI Gemini Live' : 'Launch Vertex AI Gemini Live voice assistant',
+        onClick: () => (hubLiveState === 'idle' ? startHubLive() : stopHubLive(false)),
+      },
+      [liveIconNode, liveLabel]
+    );
+
+    const clawyDrawerNode = buildHubClawyDrawer();
+
+    const searchSection = el('div', { style: { marginBottom: '16px' } }, [
+      el('div', { className: 'wv-search-pill hub-ask-pill' }, [
+        clawyAvatarBtn,
         askInput,
-        orchToggleBtn,
-        el('button', {
-          type: 'button',
-          className: 'ai-sky-pill',
-          id: 'btn-hero-ask',
-          text: 'Ask \u2192',
-          onClick: submitHeroPrompt,
-        }),
+        el('div', { className: 'hub-ask-actions' }, [
+          orchToggleBtn,
+          clawyToggleBtn,
+          liveBtn,
+          el('button', {
+            type: 'button',
+            className: 'ai-sky-pill',
+            id: 'btn-hero-ask',
+            'data-cta': 'ask-submit',
+            text: 'Ask \u2192',
+            onClick: submitHeroPrompt,
+          }),
+        ]),
       ]),
+      clawyDrawerNode,
       resultsBox,
+    ]);
+
+    const hubHeroBar = el('div', { className: 'wv-hero-bar' }, [
+      el('div', null, [
+        el('div', {
+          className: 'wv-hero-eyebrow',
+          text: openItems.length + ' open action items \u00B7 3 M-W-F drops',
+        }),
+        el('h2', { className: 'wv-hero-title' }, [
+          'Ready to build with ',
+          el('span', { className: 'wv-hero-accent', text: 'West Virginia.' }),
+        ]),
+      ]),
+      el('span', { className: 'wv-count-pill wv-hero-count', text: HUB_QUICK_STARTERS.length + ' starters' }),
     ]);
 
     const topTodosStack = el('div', { className: 'ai-todos-stack' });
@@ -935,6 +1619,42 @@
       ),
     ]);
 
+    const quickStartersGrid = el(
+      'div',
+      { className: 'wv-cat-grid', style: { marginBottom: '16px' } },
+      HUB_QUICK_STARTERS.map((qa, i) => {
+        const numText = UI ? UI.formatCardIndex(i + 1) : String(i + 1).padStart(2, '0');
+        const thumbNode = UI ? UI.buildMiniPreview(UI.pickPreviewKind(qa.cmd), qa.accent) : null;
+        return el('article', { className: 'wv-cat-card workflow-card', 'data-accent': qa.accent }, [
+          el('div', { className: 'wv-cat-card-main' }, [
+            el('div', { className: 'wv-cat-card-copy' }, [
+              el('div', { className: 'wv-cat-meta-row' }, [
+                el('span', { className: 'wv-num-badge', text: numText }),
+                el('span', { className: 'wv-cat-pill' }, [
+                  el('span', { className: 'wv-cat-dot', 'aria-hidden': 'true' }),
+                  qa.cat,
+                ]),
+                qa.isNew ? el('span', { className: 'badge badge-gold', text: 'NEW' }) : null,
+              ]),
+              el('strong', { className: 'workflow-cmd', text: qa.cmd }),
+              el('p', { className: 'muted workflow-desc', text: qa.desc }),
+            ]),
+            thumbNode,
+          ]),
+          el('div', { className: 'wv-cat-card-foot' }, [
+            el('span', { className: 'muted', text: qa.label }),
+            el('button', {
+              type: 'button',
+              className: 'ai-sky-pill',
+              'data-cta': 'quick-' + qa.cmd.slice(1),
+              text: 'Try \u2192',
+              onClick: () => dispatchPrompt(qa.prompt.split(DEFAULT_MEM_HINT).join(activeMemoryDirHint()), qa.label),
+            }),
+          ]),
+        ]);
+      })
+    );
+
     const uiCtx = getUiBridgeContext();
     const masteryNode = window.AGYTokenAndUpdatesUI ? window.AGYTokenAndUpdatesUI.buildMasteryOnboardingBar(uiCtx) : null;
     const whatsNewBannerNode =
@@ -949,11 +1669,14 @@
         buildRoleSetupCard(),
         headRow,
         searchSection,
+        hubHeroBar,
         masteryNode,
         whatsNewBannerNode,
         el('p', { className: 'ai-section-label', text: 'Up next for you' }),
         topTodosStack,
         overviewFoot,
+        el('p', { className: 'ai-section-label', text: 'Quick Starters' }),
+        quickStartersGrid,
         spendStripNode,
         el('div', { className: 'ai-wave-sep' }, [makeWaveSvg()]),
         updatesHubNode,
@@ -2672,6 +3395,10 @@
       render();
     });
   }
+
+  window.addEventListener('beforeunload', () => {
+    stopHubLive(true);
+  });
 
   loadState().catch((err) => {
     viewRoot.replaceChildren(

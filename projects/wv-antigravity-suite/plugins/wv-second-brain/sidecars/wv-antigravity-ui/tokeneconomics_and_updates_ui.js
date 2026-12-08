@@ -10,17 +10,49 @@
 
   var activeUpdateTopic = 'all';
   var selectedSubTopics = new Set(['all']);
+  var selectedDropDay = 'MON';
 
-  var BUNDLED_WEEKLY_DROP = {
-    id: 'wv-2026-12-07-sheets-pro',
-    pill: "What's New",
-    badge: 'Monday Drop \u00B7 /wv-sheets-pro',
-    summary:
-      'Audit Excel & Sheets formulas for errors/hardcodes, clean messy exports, and build 4-tab WV budget models with /wv-sheets-pro.',
-    ctaLabel: 'Try /wv-sheets-pro \u2192',
-    ctaPrompt:
-      '/wv-sheets-pro Audit my agency budget export for broken formulas, hardcoded overrides, and subtotal double-counting, then build a clean 4-tab West Virginia budget & variance workbook with a plain-English CFO summary.',
-  };
+  var WV_MWF_DROPS = [
+    {
+      id: 'wv-2026-12-07-sheets-pro',
+      daySlot: 'MON',
+      pill: "What's New",
+      badge: 'Monday Skill Drop \u00B7 /wv-sheets-pro',
+      title: 'Audit Spreadsheets & Build 4-Tab Budgets',
+      summary:
+        'Check .xlsx, CSV, and Google Sheets files for broken formulas, hardcoded overrides, and double-counting, then output a 4-tab WV budget and variance workbook. Pair with /grill-me for guided setup.',
+      ctaLabel: 'Try /wv-sheets-pro \u2192',
+      ctaTitle: '/wv-sheets-pro',
+      ctaPrompt:
+        '/wv-sheets-pro Audit my agency budget export for broken formulas, hardcoded overrides, and subtotal double-counting, then build a clean 4-tab West Virginia budget & variance workbook with a plain-English CFO summary.',
+    },
+    {
+      id: 'wv-2026-12-09-wed-grill-me',
+      daySlot: 'WED',
+      pill: "What's New",
+      badge: 'Wednesday Tip \u00B7 /grill-me',
+      title: 'Get Better First Drafts With /grill-me',
+      summary:
+        'Built right into Antigravity Desktop with no install required. Start complex requests with /grill-me (or /plan /grill-me) to answer one quick question at a time before output is generated.',
+      ctaLabel: 'Try /grill-me \u2192',
+      ctaTitle: '/grill-me',
+      ctaPrompt: '/grill-me Help me plan my next West Virginia agency task one focused question at a time.',
+    },
+    {
+      id: 'wv-2026-12-11-fri-connect-cloud',
+      daySlot: 'FRI',
+      pill: "What's New",
+      badge: 'Friday Enablement \u00B7 gcloud CLI',
+      title: 'Configure & Verify the Google Cloud CLI',
+      summary:
+        'Ready to connect your agency sandbox project for Cloud Run, BigQuery, or Vertex AI Gemini Live? Walk through our read-only /connect-google-cloud verification checklist.',
+      ctaLabel: 'Try /connect-google-cloud \u2192',
+      ctaTitle: '/connect-google-cloud',
+      ctaPrompt:
+        '/connect-google-cloud Quick Google Cloud sign-in (auth and ADC only). Run the single local check and give me the gcloud auth login --update-adc step right away.',
+    },
+  ];
+  var BUNDLED_WEEKLY_DROP = WV_MWF_DROPS[0];
 
   function isWhatsNewDismissed(ctx) {
     var updates = (ctx.appState && ctx.appState.updates) || {};
@@ -50,26 +82,48 @@
   function buildWhatsNewBanner(ctx) {
     if (isWhatsNewDismissed(ctx)) return null;
     var el = ctx.el;
+    var active =
+      WV_MWF_DROPS.find(function (d) {
+        return d.daySlot === selectedDropDay;
+      }) || BUNDLED_WEEKLY_DROP;
+
+    var dayPills = WV_MWF_DROPS.map(function (drop) {
+      return el('button', {
+        type: 'button',
+        className: 'day-pill' + (active.daySlot === drop.daySlot ? ' active' : ''),
+        id: 'btn-drop-day-' + drop.daySlot.toLowerCase(),
+        'data-cta': 'bulletin-day-' + drop.daySlot.toLowerCase(),
+        text: drop.daySlot,
+        onClick: function () {
+          selectedDropDay = drop.daySlot;
+          ctx.rerender();
+        },
+      });
+    });
+
     return el('div', { className: 'whats-new-banner', id: 'whats-new-banner', role: 'region', 'aria-label': "What's New" }, [
       el('div', { className: 'whats-new-main' }, [
         el('div', { className: 'whats-new-badges' }, [
-          el('span', { className: 'whats-new-pill', text: BUNDLED_WEEKLY_DROP.pill }),
-          el('span', { className: 'badge badge-gold', text: BUNDLED_WEEKLY_DROP.badge }),
+          el('span', { className: 'whats-new-pill', text: active.pill }),
+          el('span', { className: 'badge badge-gold', text: active.badge }),
+          el('div', { className: 'day-pills', role: 'group', 'aria-label': 'Enablement drop day' }, dayPills),
         ]),
-        el('span', { className: 'whats-new-text', text: BUNDLED_WEEKLY_DROP.summary }),
+        el('div', { className: 'whats-new-title', text: active.title }),
+        el('p', { className: 'whats-new-text', text: active.summary }),
       ]),
       el('div', { className: 'whats-new-actions' }, [
         el('button', {
           type: 'button',
           className: 'ai-sky-pill whats-new-cta',
           id: 'btn-whats-new-cta',
-          text: BUNDLED_WEEKLY_DROP.ctaLabel,
+          'data-cta': 'bulletin-primary',
+          text: active.ctaLabel,
           onClick: function () {
             if (typeof ctx.markMasteryStep === 'function') {
               ctx.markMasteryStep('run-skill');
             }
             if (typeof ctx.dispatchPrompt === 'function') {
-              ctx.dispatchPrompt(BUNDLED_WEEKLY_DROP.ctaPrompt, '/wv-sheets-pro');
+              ctx.dispatchPrompt(active.ctaPrompt, active.ctaTitle);
             } else if (typeof ctx.openSkillsExtension === 'function') {
               ctx.openSkillsExtension();
             }
@@ -79,6 +133,7 @@
           type: 'button',
           className: 'btn btn-ghost btn-sm whats-new-dismiss',
           id: 'btn-dismiss-whats-new',
+          'data-cta': 'bulletin-dismiss',
           title: "Dismiss this What's New notice until the next drop",
           text: 'Dismiss \u00D7',
           onClick: async function () {

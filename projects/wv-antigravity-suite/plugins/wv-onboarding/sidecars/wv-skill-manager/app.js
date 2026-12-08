@@ -4,6 +4,15 @@
   let appState = null;
   let skillsCategory = 'all';
   let skillsSearch = '';
+  const LAYOUT_KEY = 'wv-skills-layout';
+  function readSkillsLayout() {
+    try {
+      return window.localStorage && window.localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'grid';
+    } catch {
+      return 'grid';
+    }
+  }
+  let layoutMode = readSkillsLayout();
   let showOtherPlugins = false;
   let showCreateSkillDrawer = false;
   let showClawyDrawer = false;
@@ -1393,15 +1402,20 @@
   }
 
   function buildLivePillButton(compact) {
+    const UI = window.WVShowcaseUI || null;
     const isLive = liveState === 'live';
     const isConn = liveState === 'connecting';
-    const label = isLive ? 'Live' : isConn ? 'Connecting...' : 'Live';
+    const label = isLive ? 'Stop Live' : isConn ? 'Connecting...' : 'Live';
+    const waveIcon = UI ? UI.buildLiveWaveIcon() : makeLiveSparkSvg();
     const btn = el(
       'button',
       {
         type: 'button',
-        className: 'clawy-live-pill' + (compact ? ' compact' : '') + (isLive ? ' live' : isConn ? ' connecting' : ''),
+        className: compact
+          ? 'clawy-live-pill compact' + (isLive ? ' live' : isConn ? ' connecting' : '')
+          : 'btn btn-secondary btn-sm btn-live' + (isLive ? ' is-live' : isConn ? ' is-connecting' : ''),
         id: compact ? 'btn-clawy-live-inline' : 'btn-clawy-live-top',
+        'data-cta': compact ? 'clawy-drawer-live' : 'skills-clawy-live',
         title: isLive
           ? 'End real-time Vertex AI Gemini Live session'
           : isConn
@@ -1409,7 +1423,7 @@
             : 'Start real-time two-way voice with Clawy (Vertex AI Gemini Live — auto-uses your GCP project login)',
         onClick: () => toggleClawyLive(),
       },
-      [makeLiveSparkSvg(), el('span', { text: label })]
+      [waveIcon, el('span', { text: label })]
     );
     btn.setAttribute('aria-pressed', isLive ? 'true' : 'false');
     return btn;
@@ -1950,6 +1964,11 @@
       return;
     }
 
+    const prevActive = document.activeElement;
+    const restoreSearch = Boolean(prevActive && prevActive.id === 'skills-search-input');
+    const caretPos = restoreSearch && typeof prevActive.selectionStart === 'number' ? prevActive.selectionStart : null;
+    const UI = window.WVShowcaseUI || null;
+
     const allCategories = appState.categories || [];
     const suiteAndMyCats = allCategories.filter((c) => c.scope !== 'other');
     const otherCats = allCategories.filter((c) => c.scope === 'other');
@@ -2030,8 +2049,13 @@
     const searchInput = el('input', {
       type: 'search',
       id: 'skills-search-input',
-      placeholder: 'Search suite & personal skills by name, /command, or prompt...',
+      placeholder: 'Search ' + totalVisibleCount + ' suite & personal skills by name, /command, or prompt...',
       value: skillsSearch,
+    });
+    const searchCountPill = el('span', {
+      className: 'wv-count-pill',
+      id: 'skills-search-count',
+      text: totalVisibleCount + ' / ' + totalVisibleCount,
     });
 
     const resultsContainer = el('div', {});
@@ -2208,55 +2232,81 @@
       const q = (skillsSearch || '').trim().toLowerCase();
       let shownCount = 0;
 
+      const filteredBuckets = [];
+      let totalSelectedMatches = 0;
       visibleCategories.forEach((cat) => {
         const key = cat.categoryId || cat.plugin;
         if (skillsCategory !== 'all' && skillsCategory !== key) return;
 
-        // Empty state specifically when user clicks ★ My Personal Skills (0)
         if (cat.categoryId === 'my-skills' && (cat.skills || []).length === 0 && !q) {
           if (skillsCategory === 'my-skills') {
-            shownCount += 1;
-            resultsContainer.appendChild(
-              el('div', { className: 'card' }, [
-                el('div', { className: 'card-header' }, [
-                  el('h3', { className: 'card-title', text: cat.categoryLabel }),
-                  el('button', {
-                    type: 'button',
-                    className: 'ai-sky-pill',
-                    text: '+ Create My First Personal Skill',
-                    onClick: () => {
-                      showCreateSkillDrawer = true;
-                      render();
-                    },
-                  }),
-                ]),
-                el('p', {
-                  className: 'muted',
-                  text: 'Any skill you create with "+ New Skill", fork via "Save My Copy", or add to ~/.gemini/config/skills/ (or .gemini/skills/ in your workspace) appears automatically right here.',
-                }),
-              ])
-            );
+            filteredBuckets.push({ cat, key, matching: [], isEmptyPersonal: true });
           }
           return;
         }
 
-        const matching = (cat.skills || []).filter((s) => {
-          if (!q) return true;
-          return (
-            String(s.title || '').toLowerCase().includes(q) ||
-            String(s.subtitle || '').toLowerCase().includes(q) ||
-            String(s.command || '').toLowerCase().includes(q) ||
-            String(s.badge || '').toLowerCase().includes(q) ||
-            String(s.seedPrompt || '').toLowerCase().includes(q)
-          );
-        });
+        const matching = (cat.skills || [])
+          .filter((s) => {
+            if (!q) return true;
+            return (
+              String(s.title || '').toLowerCase().includes(q) ||
+              String(s.subtitle || '').toLowerCase().includes(q) ||
+              String(s.command || '').toLowerCase().includes(q) ||
+              String(s.badge || '').toLowerCase().includes(q) ||
+              String(s.seedPrompt || '').toLowerCase().includes(q)
+            );
+          })
+          .slice()
+          .sort((a, b) => Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)));
+
         if (matching.length === 0) return;
+        totalSelectedMatches += matching.length;
+        filteredBuckets.push({ cat, key, matching, isEmptyPersonal: false });
+      });
+
+      const containerClass = layoutMode === 'list' ? 'wv-cat-list' : 'wv-cat-grid';
+      let runningIdx = 0;
+
+      filteredBuckets.forEach(({ cat, key, matching, isEmptyPersonal }) => {
+        if (isEmptyPersonal) {
+          shownCount += 1;
+          resultsContainer.appendChild(
+            el('div', { className: 'card wv-empty-card' }, [
+              el('div', { className: 'card-header' }, [
+                el('h3', { className: 'card-title', text: cat.categoryLabel }),
+                el('button', {
+                  type: 'button',
+                  className: 'ai-sky-pill',
+                  text: '+ Create My First Personal Skill',
+                  onClick: () => {
+                    showCreateSkillDrawer = true;
+                    render();
+                  },
+                }),
+              ]),
+              el('p', {
+                className: 'muted',
+                text: 'Any skill you create with "+ New Skill", fork via "Save My Copy", or add to ~/.gemini/config/skills/ (or .gemini/skills/ in your workspace) appears automatically right here.',
+              }),
+            ])
+          );
+          return;
+        }
+
         shownCount += matching.length;
+        const theme = UI ? UI.getCategoryTheme(key, cat.plugin) : { accent: 'blue', label: cat.chipLabel || 'Suite' };
+        const accent = theme.accent || 'blue';
+        const catShort = theme.label || cat.chipLabel || key;
+        const startNum = runningIdx + 1;
 
         const grid = el(
           'div',
-          { className: 'skills-seed-grid' },
+          { className: containerClass },
           matching.map((skill) => {
+            runningIdx += 1;
+            const numText = UI
+              ? UI.formatCardIndex(runningIdx, layoutMode === 'list' ? totalSelectedMatches : 0)
+              : String(runningIdx).padStart(2, '0');
             const cardKey = (skill.plugin || key) + ':' + skill.id;
             const badges = [];
             if (skill.isNew && !skill.isPersonalCopy && !skill.overriddenByPersonal) {
@@ -2291,15 +2341,22 @@
                     }
                   })
                 : null;
+            if (toggleNode) {
+              toggleNode.setAttribute('data-cta', 'toggle-' + skill.id);
+            }
 
-            const topRow = el('div', { className: 'seed-card-top' }, [
-              el('div', { className: 'seed-card-title', text: skill.title }),
-              el('div', { className: 'topbar-actions' }, [
-                ...badges,
-                el('span', { className: 'prompt-cmd', text: skill.command }),
-                toggleNode,
+            const metaRow = el('div', { className: 'wv-cat-meta-row' }, [
+              el('span', { className: 'wv-num-badge', text: numText }),
+              el('span', { className: 'wv-cat-pill' }, [
+                el('span', { className: 'wv-cat-dot', 'aria-hidden': 'true' }),
+                catShort,
               ]),
+              ...badges,
+              el('span', { className: 'prompt-cmd', text: skill.command }),
+              toggleNode,
             ]);
+
+            const thumbNode = UI ? UI.buildMiniPreview(UI.pickPreviewKind(skill.id), accent) : null;
 
             const promptBox = el('div', { className: 'prompt-box' }, [
               el('div', { className: 'prompt-box-head' }, [
@@ -2308,6 +2365,7 @@
                   el('button', {
                     type: 'button',
                     className: 'btn btn-secondary btn-sm',
+                    'data-cta': 'copy-prompt-' + skill.id,
                     text: 'Copy',
                     onClick: async () => {
                       if (await copyTextSafe(skill.seedPrompt)) {
@@ -2318,6 +2376,7 @@
                   el('button', {
                     type: 'button',
                     className: 'ai-sky-pill',
+                    'data-cta': 'try-' + skill.id,
                     text: 'Run \u2192',
                     onClick: () => dispatchPrompt(skill.seedPrompt, skill.command),
                   }),
@@ -2336,6 +2395,7 @@
                 ? el('button', {
                     type: 'button',
                     className: 'btn btn-ghost btn-sm',
+                    'data-cta': 'fork-' + skill.id,
                     text: 'Save My Copy',
                     onClick: () => {
                       activeSeedCardKey = null;
@@ -2346,6 +2406,7 @@
                 : el('button', {
                     type: 'button',
                     className: 'btn btn-ghost btn-sm',
+                    'data-cta': 'share-' + skill.id,
                     title: 'Run outbound secret/PII scrub check & copy shareable SKILL.md',
                     text: 'Share / Export',
                     onClick: async () => {
@@ -2366,6 +2427,7 @@
               el('button', {
                 type: 'button',
                 className: 'btn btn-ghost btn-sm',
+                'data-cta': 'edit-prompt-' + skill.id,
                 text: 'Edit Prompt',
                 onClick: () => {
                   activeForkCardKey = null;
@@ -2381,6 +2443,7 @@
                 el('button', {
                   type: 'button',
                   className: 'btn btn-ghost btn-sm',
+                  'data-cta': 'edit-skillmd-' + skill.id,
                   text: skill.writable ? 'Edit SKILL.md' : 'SKILL.md',
                   onClick: () => openSkillFileModal(skill.skillMdPath, Boolean(skill.writable)),
                 })
@@ -2392,6 +2455,7 @@
                   el('button', {
                     type: 'button',
                     className: 'btn btn-sm',
+                    'data-cta': 'confirm-remove-' + skill.id,
                     text: 'Confirm Remove',
                     onClick: async () => {
                       await apiPost('/api/skills/delete-copy', { slug: skill.id });
@@ -2403,6 +2467,7 @@
                   el('button', {
                     type: 'button',
                     className: 'btn btn-secondary btn-sm',
+                    'data-cta': 'keep-' + skill.id,
                     text: 'Keep',
                     onClick: () => {
                       confirmDeleteSlug = null;
@@ -2415,6 +2480,7 @@
                   el('button', {
                     type: 'button',
                     className: 'btn btn-ghost btn-sm',
+                    'data-cta': 'remove-' + skill.id,
                     text: skill.forkMode === 'override' ? 'Revert' : 'Remove',
                     onClick: () => {
                       confirmDeleteSlug = skill.id;
@@ -2433,17 +2499,35 @@
                   : null;
 
             return el(
-              'div',
+              'article',
               {
                 className:
-                  'seed-skill-card' +
+                  'wv-cat-card seed-skill-card' +
                   (skill.enabled === false ? ' is-paused' : '') +
                   (skill.isPersonalCopy ? ' is-personal-copy' : ''),
+                'data-accent': accent,
               },
               [
-                el('div', {}, [topRow, el('p', { className: 'seed-card-sub', text: skill.subtitle })]),
+                el('div', { className: 'wv-cat-card-main' }, [
+                  el('div', { className: 'wv-cat-card-copy' }, [
+                    metaRow,
+                    el('div', { className: 'seed-card-title', text: skill.title }),
+                    el('p', { className: 'seed-card-sub', text: skill.subtitle, title: skill.subtitle }),
+                  ]),
+                  thumbNode,
+                ]),
+                el('div', { className: 'wv-cat-stat-row' }, [
+                  el('div', { className: 'wv-stat-chip' }, [
+                    el('span', { className: 'wv-stat-val', text: catShort }),
+                    el('span', { className: 'wv-stat-lbl', text: 'group' }),
+                  ]),
+                  el('div', { className: 'wv-stat-chip' }, [
+                    el('span', { className: 'wv-stat-val', text: skill.enabled !== false ? 'On' : 'Paused' }),
+                    el('span', { className: 'wv-stat-lbl', text: 'status' }),
+                  ]),
+                ]),
                 promptBox,
-                el('div', { className: 'seed-card-actions' }, [
+                el('div', { className: 'wv-cat-card-foot seed-card-actions' }, [
                   el('div', { className: 'topbar-actions' }, leftBtns),
                   el('div', { className: 'topbar-actions' }, rightBtns),
                 ]),
@@ -2470,12 +2554,21 @@
               })
             : null;
 
+        const rangeText = UI
+          ? startNum === runningIdx
+            ? UI.formatCardIndex(startNum)
+            : UI.formatCardIndex(startNum) + '-' + UI.formatCardIndex(runningIdx)
+          : String(startNum);
+
         resultsContainer.appendChild(
-          el('div', { className: 'card' }, [
-            el('div', { className: 'card-header' }, [
-              el('h3', { className: 'card-title', text: cat.categoryLabel }),
+          el('section', { className: 'wv-category-group' }, [
+            el('div', { className: 'wv-section-bar', 'data-accent': accent }, [
+              el('div', { className: 'wv-section-left' }, [
+                el('span', { className: 'wv-num-badge', text: rangeText }),
+                el('h3', { className: 'card-title', text: cat.categoryLabel }),
+              ]),
               el('div', { className: 'topbar-actions' }, [
-                el('span', { className: 'muted', text: matching.length + ' skills' }),
+                el('span', { className: 'wv-cat-pill', text: matching.length + ' skill' + (matching.length === 1 ? '' : 's') }),
                 catToggle,
               ]),
             ]),
@@ -2483,6 +2576,8 @@
           ])
         );
       });
+
+      searchCountPill.textContent = shownCount + ' / ' + totalVisibleCount;
 
       if (shownCount === 0) {
         resultsContainer.appendChild(
@@ -2496,70 +2591,121 @@
       renderCards();
     });
 
-    const heroHead = el('div', { className: 'ai-inbox-head' }, [
-      el('h2', { className: 'ai-inbox-greeting' }, [
-        'Explore ',
-        el('span', { className: 'ai-blue-count', text: suiteSkillsCount + ' suite skills' }),
-        ' ',
-        makeAnimatedEmoji('2728', '\u2728', 'Sparkles'),
-        ' and ',
-        el('span', {
-          className: 'ai-blue-count',
-          text: mySkillsCount + (mySkillsCount === 1 ? ' personal skill' : ' personal skills'),
+    const activeCatObj = visibleCategories.find((c) => (c.categoryId || c.plugin) === skillsCategory);
+    const activeCatLabel = skillsCategory === 'all' ? 'All Categories' : (activeCatObj && (activeCatObj.chipLabel || activeCatObj.categoryLabel)) || skillsCategory;
+    const suiteVerText = (appState && appState.suiteVersion) || '2.5.0';
+
+    const heroBar = el('div', { className: 'wv-hero-bar' }, [
+      el('div', null, [
+        el('div', {
+          className: 'wv-hero-eyebrow',
+          text: activeCatLabel + ' \u00B7 ' + enabledSuiteCount + ' suite enabled \u00B7 ' + mySkillsCount + ' personal',
         }),
-        ' ready to run.',
+        el('h2', { className: 'wv-hero-title' }, [
+          totalVisibleCount + ' West Virginia skills. ',
+          el('span', { className: 'wv-hero-accent', text: 'Ready to run.' }),
+        ]),
+      ]),
+      el('div', { className: 'topbar-actions' }, [
+        el('button', {
+          type: 'button',
+          id: 'btn-toggle-layout',
+          className: 'btn btn-secondary btn-sm' + (layoutMode === 'list' ? ' active-layout-btn' : ''),
+          'aria-pressed': layoutMode === 'list' ? 'true' : 'false',
+          'data-cta': 'toggle-layout',
+          text: layoutMode === 'grid' ? 'Detailed List' : '2-Col Grid',
+          onClick: () => {
+            layoutMode = layoutMode === 'grid' ? 'list' : 'grid';
+            try {
+              if (window.localStorage) window.localStorage.setItem(LAYOUT_KEY, layoutMode);
+            } catch {}
+            showToast(layoutMode === 'list' ? 'Switched to Detailed List view.' : 'Switched to 2-Col Grid view.');
+            render();
+          },
+        }),
+        el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + suiteVerText }),
       ]),
     ]);
 
     renderCards();
 
-    const clawyToggleBtn = el(
+    const toggleSkillsClawyDrawer = () => {
+      const typed = String(skillsSearch || '').trim();
+      showClawyDrawer = !showClawyDrawer;
+      if (!showClawyDrawer) {
+        stopClawyVoiceSession(true);
+        stopClawyLive(true);
+      } else {
+        showCreateSkillDrawer = false;
+        if (typed) {
+          clawyInputText = typed;
+          runClawySkillAssistant(typed);
+          return;
+        }
+      }
+      render();
+      if (showClawyDrawer) {
+        setTimeout(() => {
+          const ci = document.getElementById('clawy-ask-input');
+          if (ci) ci.focus();
+        }, 30);
+      }
+    };
+
+    const clawyAvatarBtn = el(
       'button',
       {
         type: 'button',
-        id: 'btn-clawy-inline',
-        className: 'clawy-search-btn' + (showClawyDrawer ? ' active' : ''),
-        title: 'Ask Clawy to match a WV skill or launch a chat',
-        onClick: () => {
-          showClawyDrawer = !showClawyDrawer;
-          if (!showClawyDrawer) {
-            stopClawyVoiceSession(true);
-            stopClawyLive(true);
-          }
-          if (showClawyDrawer) showCreateSkillDrawer = false;
-          render();
-          if (showClawyDrawer) {
-            setTimeout(() => {
-              const ci = document.getElementById('clawy-ask-input');
-              if (ci) ci.focus();
-            }, 30);
-          }
-        },
+        id: 'btn-skills-clawy-avatar',
+        className: 'ask-clawy-btn',
+        title: 'Toggle Ask Clawy skill assistant',
+        onClick: toggleSkillsClawyDrawer,
       },
-      [makeClawyBearImg('Clawy'), el('span', { text: 'Ask Clawy' })]
+      [makeClawyBearImg('Clawy')]
     );
+
+    const clawyToggleBtn = el('button', {
+      type: 'button',
+      id: 'btn-clawy-inline',
+      className: 'btn btn-secondary btn-sm btn-clawy' + (showClawyDrawer ? ' active-clawy-btn' : ''),
+      'data-cta': 'skills-ask-clawy',
+      title: 'Ask Clawy to match a WV skill or launch a chat',
+      text: 'Clawy',
+      onClick: toggleSkillsClawyDrawer,
+    });
+
+    const searchPillNode = el('div', { className: 'wv-search-pill hub-ask-pill', style: { width: '100%', marginBottom: '0' } }, [
+      clawyAvatarBtn,
+      searchInput,
+      el('div', { className: 'hub-ask-actions' }, [
+        searchCountPill,
+        clawyToggleBtn,
+        buildLivePillButton(false),
+      ]),
+    ]);
 
     viewRoot.replaceChildren(
       el('div', { className: 'ai-inbox-wrap' }, [
         buildFileInspectorModal(),
         buildNewSkillDrawer(),
-        heroHead,
         el('div', { className: 'skills-toolbar' }, [
-          el('div', { className: 'skills-search-clawy-row' }, [
-            el('div', { className: 'ai-search-bar' }, [
-              el('span', { className: 'muted', style: { fontSize: '15px', fontWeight: '700' }, text: '\u2315' }),
-              searchInput,
-            ]),
-            clawyToggleBtn,
-            buildLivePillButton(false),
-          ]),
+          searchPillNode,
           buildClawyAssistantDrawer(),
+          heroBar,
           el('div', { className: 'skills-chip-row' }, chipButtons),
         ]),
-        el('div', { className: 'ai-wave-sep' }, [makeWaveSvg()]),
-        el('div', { className: 'ai-topics-section' }, [resultsContainer]),
+        el('div', { className: 'ai-topics-section wv-skills-catalog' }, [resultsContainer]),
       ])
     );
+
+    if (restoreSearch && typeof searchInput.focus === 'function') {
+      searchInput.focus();
+      if (caretPos !== null && typeof searchInput.setSelectionRange === 'function') {
+        try {
+          searchInput.setSelectionRange(caretPos, caretPos);
+        } catch {}
+      }
+    }
   }
 
   async function loadState() {
