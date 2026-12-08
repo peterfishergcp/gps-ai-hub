@@ -76,8 +76,8 @@ recordGate(4, 'Tag-Pinned Installers & Zero Primitive Grants', badScripts.length
 const pj = JSON.parse(fs.readFileSync(path.join(SUITE_ROOT, 'plugins/agy-admin-center/plugin.json'), 'utf-8'));
 const vm = JSON.parse(fs.readFileSync(path.join(SUITE_ROOT, 'version-manifest.json'), 'utf-8'));
 const html = fs.readFileSync(path.join(SUITE_ROOT, 'plugins/agy-admin-center/sidecars/agy-admin-center/index.html'), 'utf-8');
-const wmOk = pj.author?.name === 'Peter Fisher' && vm.provenance?.watermarkId === 'PF-AGY-ADMIN' && html.includes('PF-AGY-ADMIN &middot; v1.2.0');
-recordGate(5, '4-Layer Provenance Watermark', wmOk, `author=${pj.author?.name}, watermark=${vm.provenance?.watermarkId}, footer=${html.includes('PF-AGY-ADMIN &middot; v1.2.0')}`);
+const wmOk = pj.author?.name === 'Peter Fisher' && vm.provenance?.watermarkId === 'PF-AGY-ADMIN' && html.includes('PF-AGY-ADMIN &middot; v1.3.0');
+recordGate(5, '4-Layer Provenance Watermark', wmOk, `author=${pj.author?.name}, watermark=${vm.provenance?.watermarkId}, footer=${html.includes('PF-AGY-ADMIN &middot; v1.3.0')}`);
 
 // Gate 6: Standardized Apache 2.0 Disclaimer + Creator Line in every README
 const badReadmes = readmeFiles.filter((f) => {
