@@ -1,4 +1,4 @@
-# WV Admin Center - Admin Validation & Test Prompts (`v1.2.0`)
+# WV Admin Center - Admin Validation & Test Prompts (`v1.3.0`)
 
 All prompts below are **read-only or dry-run first** and pause for explicit confirmation before changing any GCP resource.
 
@@ -15,4 +15,4 @@ All prompts below are **read-only or dry-run first** and pause for explicit conf
 6. **Project-Wide Adoption & GE Metrics Snapshot:**  
    `/admin-adoption-dashboard Collect read-only Adoption, Developer Tools, Usage & Spend, Managed Users, Data Stores, and IAM telemetry as an importable JSON snapshot.`
 7. **Incremental Updater (Pinned Tag Dry-Run):**  
-   `/wv-admin-update Run with --dry-run --ref wv-admin-v1.2.0 to verify SHA-256 manifest connectivity.`
+   `/wv-admin-update Run with --dry-run --ref wv-admin-v1.3.0 to verify SHA-256 manifest connectivity.`

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * WV Admin Center Sidecar Backend (`main.mjs`) — v1.2.0
- * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports, zero shell subprocesses).
+ * WV Admin Center Sidecar Backend (`main.mjs`) — v1.3.0
+ * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-WV-ADMIN
  */
 import fs from 'node:fs';
@@ -11,6 +11,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SidecarApp, Response } from 'sidecar_sdk';
 import { buildInlinedSidecarHtml } from './sidecar_html_inliner.mjs';
+import {
+  closeLiveSession,
+  getLiveCapabilityStatus,
+  pollLiveSession,
+  pushLiveMicAudio,
+  sendLiveTextTurn,
+  startLiveSession,
+  writeLivePrefs,
+} from './vertex_live_bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
@@ -25,7 +34,7 @@ const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
 const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
 const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
 
-const PINNED_RELEASE_TAG = 'wv-admin-v1.2.0';
+const PINNED_RELEASE_TAG = 'wv-admin-v1.3.0';
 const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
 const REMOTE_ANNOUNCEMENTS_URL =
   `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/wv-admin-suite/admin-announcements.json`;
@@ -60,14 +69,14 @@ const DEFAULT_PREFS = {
 };
 
 const WHATS_NEW_BANNER = {
-  id: 'wv-admin-2026-12-07-v1-2-0',
-  badge: 'Monday Skill Drop',
+  id: 'wv-admin-2026-12-07-v1-3-0',
+  badge: 'Monday Admin Drop',
   date: '2026-12-07',
-  title: 'Monday Skill Drop (/wv-sheets-pro) & Admin Center v1.2.0',
-  body: 'End users receive /wv-sheets-pro on Monday 8:00 AM ET. Admin Center now embeds 5 project-scoped Dashboard sub-tabs plus Security & Tokenomics.',
-  ctaLabel: 'Open Dashboards',
-  targetTab: 'dashboards',
-  playbookId: ''
+  title: 'WV Admin Center v1.3.0 - Frosted Playbooks, Clawy + Live & IAM Drift Audit',
+  body: 'Run read-only 5-point IAM, Service Account key, and Cloud Run IAP checks or inspect all 7 color-coded Admin Playbooks with Clawy and Gemini Live.',
+  ctaLabel: 'Try /admin-iam-drift-audit \u2192',
+  targetTab: '',
+  playbookId: 'admin-iam-drift-audit'
 };
 
 const DEFAULT_TASKS = [
@@ -152,7 +161,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh WV Admin Center playbooks and UI in <1 second from pinned release tag wv-admin-v1.2.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
+    summary: 'Refresh WV Admin Center playbooks and UI in <1 second from pinned release tag wv-admin-v1.3.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/wv-admin-update Check for updates to WV Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -491,7 +500,7 @@ function writeConfigAndLayer3(cfgObj) {
     provenance: {
       creator: 'Peter Fisher',
       watermarkId: 'PF-WV-ADMIN',
-      version: '1.2.0'
+      version: '1.3.0'
     }
   };
   const layer3Json = JSON.stringify(layer3, null, 2) + '\n';
@@ -507,7 +516,7 @@ function writeConfigAndLayer3(cfgObj) {
     `* Runtime Service Account: ${sa}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-WV-ADMIN v1.2.0 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-WV-ADMIN v1.3.0 -->'
   ].join('\n') + '\n';
   fs.writeFileSync(HANDOFF_MD_FILE, handoffMd, 'utf-8');
   return { layer3Json, handoffMd };
@@ -570,7 +579,7 @@ function sanitizeAnnouncementsPayload(raw) {
     });
   }
   return {
-    version: String((raw && raw.version) || '1.2.0').slice(0, 24),
+    version: String((raw && raw.version) || '1.3.0').slice(0, 24),
     updatedAt: String((raw && raw.updatedAt) || '').slice(0, 40),
     announcements: safeItems
   };
@@ -586,7 +595,7 @@ function readAnnouncements() {
       }
     } catch {}
   }
-  return { version: '1.2.0', updatedAt: '', announcements: [] };
+  return { version: '1.3.0', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -616,7 +625,7 @@ function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_GITHUB_HOST) {
       return reject(new Error('Blocked non-HTTPS or disallowed host'));
     }
-    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'wv-admin-center/1.2.0' } }, (res) => {
+    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'wv-admin-center/1.3.0' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error('Too many redirects'));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -643,6 +652,73 @@ function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
   });
 }
 
+function getSharedLiveStateDir() {
+  const onboardingDir = path.join(os.homedir(), '.gemini', 'config', 'plugin_data', 'wv-onboarding');
+  if (fs.existsSync(path.join(onboardingDir, 'live_prefs.json'))) {
+    return onboardingDir;
+  }
+  try {
+    fs.mkdirSync(onboardingDir, { recursive: true, mode: 0o700 });
+    return onboardingDir;
+  } catch {}
+  ensureDirs();
+  return DATA_ROOT;
+}
+
+let cachedMascotUri = null;
+function getMascotDataUri() {
+  if (cachedMascotUri !== null) return cachedMascotUri;
+  const p = path.join(__dirname, 'assets', 'clawy_mascot.png');
+  try {
+    const st = fs.lstatSync(p);
+    if (st && st.isFile() && !st.isSymbolicLink()) {
+      cachedMascotUri = 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
+      return cachedMascotUri;
+    }
+  } catch {}
+  cachedMascotUri = '';
+  return '';
+}
+
+function collectAdminLivePool() {
+  return PLAYBOOKS.map((pb) => ({
+    id: pb.id,
+    command: '/' + pb.id,
+    title: pb.title,
+    subtitle: pb.summary,
+    categoryLabel: pb.category,
+    prompt: pb.prompt,
+  }));
+}
+
+function matchAdminPlaybooks(query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const stop = new Set(['the', 'and', 'for', 'with', 'how', 'can', 'what', 'which', 'help', 'helps', 'skill', 'skills', 'playbook', 'playbooks', 'need', 'want', 'this', 'that', 'from']);
+  const tokens = q.replace(/[^a-z0-9/_-]+/g, ' ').split(/\s+/).filter((t) => t.length >= 2 && !stop.has(t));
+  return collectAdminLivePool()
+    .map((s) => {
+      const hay = [s.id, s.command, s.title, s.subtitle, s.categoryLabel, s.prompt].join(' ').toLowerCase();
+      let score = hay.includes(q) ? 10 : 0;
+      for (const tok of tokens) {
+        if (s.id.includes(tok) || s.command.includes(tok)) score += 5;
+        else if (s.title.toLowerCase().includes(tok)) score += 3;
+        else if (hay.includes(tok)) score += 1;
+      }
+      return { skill: s, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((x) => ({
+      id: x.skill.id,
+      command: x.skill.command,
+      title: x.skill.title,
+      subtitle: x.skill.subtitle,
+      categoryLabel: x.skill.categoryLabel,
+    }));
+}
+
 const app = new SidecarApp();
 const DEFAULT_CONVERSATION_MODEL = 'gemini-4-neon-medium';
 if (typeof app.startConversation === 'function') {
@@ -654,15 +730,33 @@ if (typeof app.startConversation === 'function') {
     });
 }
 
-app.page('/', () => buildInlinedSidecarHtml(__dirname, ['app.js']));
+app.page('/', () => buildInlinedSidecarHtml(__dirname, ['wv_showcase_ui.js', 'app.js']));
 
 app.api('/styles.css', () => new Response(fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf-8'), {
   contentType: 'text/css; charset=utf-8',
 }), 'GET');
 
+app.api('/wv_showcase_ui.js', () => new Response(fs.readFileSync(path.join(__dirname, 'wv_showcase_ui.js'), 'utf-8'), {
+  contentType: 'application/javascript; charset=utf-8',
+}), 'GET');
+
 app.api('/app.js', () => new Response(fs.readFileSync(path.join(__dirname, 'app.js'), 'utf-8'), {
   contentType: 'application/javascript; charset=utf-8',
 }), 'GET');
+
+app.api('/api/clawy-mascot', () => {
+  const p = path.join(__dirname, 'assets', 'clawy_mascot.png');
+  try {
+    const st = fs.lstatSync(p);
+    if (st && st.isFile() && !st.isSymbolicLink()) {
+      return new Response(fs.readFileSync(p), {
+        contentType: 'image/png',
+        headers: { 'Cache-Control': 'public, max-age=86400' },
+      });
+    }
+  } catch {}
+  return new Response('Not found', { contentType: 'text/plain; charset=utf-8', status: 404 });
+}, 'GET');
 
 app.api('/api/state', async () => {
   const gcloud = detectGcloudConfigs();
@@ -672,7 +766,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'WV Admin Center',
-      version: '1.2.0',
+      version: '1.3.0',
       releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-WV-ADMIN',
       creator: 'Peter Fisher',
@@ -680,6 +774,8 @@ app.api('/api/state', async () => {
       dataRoot: DATA_ROOT,
       previewActionType: 'wv-preview-action'
     },
+    clawyMascotDataUri: getMascotDataUri(),
+    liveStatus: getLiveCapabilityStatus(getSharedLiveStateDir()),
     gcloud,
     config: cfg,
     prefs: readPrefs(),
@@ -872,5 +968,66 @@ app.api('/api/layer3/save', async (payload) => {
   const { layer3Json, handoffMd } = writeConfigAndLayer3(cfgObj);
   return { ok: true, config: cfgObj, layer3Json, handoffMd, savedTo: HANDOFF_FILE };
 }, 'POST');
+
+app.api('/api/clawy/live/status', async () => getLiveCapabilityStatus(getSharedLiveStateDir()), 'GET');
+
+app.api('/api/clawy/live/prefs', async (data) => {
+  try {
+    const dir = getSharedLiveStateDir();
+    const saved = writeLivePrefs(dir, data || {});
+    return { ok: true, prefs: saved, status: getLiveCapabilityStatus(dir) };
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ ok: false, error: err && err.message ? err.message : 'Invalid Live preferences.' }),
+      { contentType: 'application/json', status: 400 }
+    );
+  }
+}, 'POST');
+
+app.api('/api/clawy/live/start', async (data) => {
+  const pool = collectAdminLivePool();
+  const skillsSummary = pool.map((s) => `- ${s.command}: ${s.title}`).join('\n');
+  const gcloud = detectGcloudConfigs();
+  const cfg = readConfig(gcloud);
+  const overrides = data && typeof data === 'object' ? { ...data } : {};
+  if (!overrides.projectId && isValidProjectId(cfg.projectId)) {
+    overrides.projectId = cfg.projectId;
+  }
+  return startLiveSession({
+    stateDir: getSharedLiveStateDir(),
+    skillsSummary,
+    matchSkillsFn: (q) => matchAdminPlaybooks(q),
+    overrides,
+  });
+}, 'POST');
+
+app.api('/api/clawy/live/audio', async (data) => {
+  const res = pushLiveMicAudio(data && data.sessionId, data && data.audioBase64, data && data.sampleRate);
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: res.error }), {
+      contentType: 'application/json',
+      status: res.status || 400,
+    });
+  }
+  return { ok: true };
+}, 'POST');
+
+app.api('/api/clawy/live/text', async (data) => {
+  const res = sendLiveTextTurn(data && data.sessionId, data && data.text);
+  if (!res.ok) {
+    return new Response(JSON.stringify({ ok: false, error: res.error }), {
+      contentType: 'application/json',
+      status: res.status || 400,
+    });
+  }
+  return { ok: true };
+}, 'POST');
+
+app.api('/api/clawy/live/poll', async (data) => pollLiveSession(data && data.sessionId), 'GET');
+
+app.api('/api/clawy/live/stop', async (data) => closeLiveSession(data && data.sessionId, 'user_stopped'), 'POST');
+
+process.on('SIGTERM', () => closeLiveSession(null, 'shutdown'));
+process.on('SIGINT', () => closeLiveSession(null, 'shutdown'));
 
 await app.run();
