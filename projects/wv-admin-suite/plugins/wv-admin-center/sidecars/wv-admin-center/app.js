@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.4.1 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live & Guided Live GCP REST Dashboards)
+// WV Admin Center Frontend v1.5.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics & Guided Setup)
 (function () {
   'use strict';
 
@@ -59,15 +59,15 @@
 
   const WV_ADMIN_MWF_DROPS = [
     {
-      id: 'wv-admin-2026-12-09-v1-4-1',
+      id: 'wv-admin-2026-12-09-v1-5-0',
       daySlot: 'MON',
       pill: "What's New",
       badge: 'Monday Admin Drop \u00B7 /admin-adoption-dashboard',
-      title: '1-Click Keyless Live GCP REST Dashboards',
+      title: 'Live Per-User Tokenomics, Multi-Model Spans & Spend Caps',
       summary:
-        'Refresh real Discovery Engine seats, 30d/90d MAU, Cloud Run IAP, IAM primitive roles, Billing, and BigQuery _AllSpans in one click.',
-      ctaLabel: 'Open Live Dashboards \u2192',
-      targetTab: 'dashboards',
+        'Auto-discover inference_response token logs, multi-model _AllSpans tokens, Paid vs Trial seats, and Billing Budgets spend caps with 1-click guided setup.',
+      ctaLabel: 'Open Live Tokenomics \u2192',
+      targetTab: 'tokenomics',
       playbookId: '',
     },
     {
@@ -162,6 +162,19 @@
   function fmtOptUsd(n, fallback) {
     if (n === null || n === undefined || Number.isNaN(Number(n))) return fallback || 'N/A';
     return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  }
+
+  function fmtUsdExact(n) {
+    return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtCompactTokens(n) {
+    const num = Number(n || 0);
+    if (!Number.isFinite(num) || num === 0) return '0';
+    if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+    if (num >= 1e6) return (num / 1e6).toFixed(1) + 'M';
+    if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+    return String(Math.round(num));
   }
 
   function pct(part, total) {
@@ -1242,7 +1255,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.4.1') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.5.0') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -1630,6 +1643,18 @@
     billing: 'Billing',
   };
 
+  function buildTokenLoggingAndSpendCapsPrompt() {
+    return (
+      'Guide me step-by-step (strictly read-only inspection first; print exact dry-run + rollback commands and PAUSE for explicit confirmation before any mutation) through the 4-step WV / New-Customer Per-User Token Logging & Project Spend Cap setup for project <YOUR_PROJECT_ID>: ' +
+      '(1) Zero-PII Metadata Logging: Verify Console path Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging = Enabled (keep Prompts & responses logging OFF unless formally eDiscovery-approved); note counting rule that cachedContentTokenCount is a subset of promptTokenCount and never added onto input tokens; ' +
+      '(2) Route businessaicode.googleapis.com/inference_response to BigQuery (choose Option A or Option B): ' +
+      'Option A (_Default bucket Observability Analytics upgrade + link): dry-run `gcloud logging buckets update _Default --location=global --enable-analytics --project=<YOUR_PROJECT_ID>` + `gcloud logging links create default_logs_link --bucket=_Default --location=global --project=<YOUR_PROJECT_ID>`, OR ' +
+      'Option B (>30d dedicated FinOps dataset + partitioned sink): dry-run `bq --project_id=<YOUR_PROJECT_ID> mk --dataset ai_token_analytics` + `gcloud logging sinks create ai-token-usage-bq-sink bigquery.googleapis.com/projects/<YOUR_PROJECT_ID>/datasets/ai_token_analytics --log-filter=\'logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response"\' --use-partitioned-tables --project=<YOUR_PROJECT_ID>` plus rollback delete commands; ' +
+      '(3) Link Cloud Trace _AllSpans: inspect trace_link read-only and print dry-run `gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>` + rollback; ' +
+      '(4) Configure Project Monthly Spend Cap: dry-run enable `billingbudgets.googleapis.com`, explain Console path Gemini Enterprise -> Usage & spend -> Usage -> Project monthly spend limit (Vertex AI services/C7E2-9256-1C43 aiplatform.googleapis.com + optional Cloud Run services/152E-C115-5142 run.googleapis.com) + Single-User Quota Multiplier (1x-10x), noting reseller/channel billing account limitation where spend caps require billing administrator permissions. Finish by instructing me to click Refresh Live (GCP REST) in WV Admin Center.'
+    );
+  }
+
   function buildLiveSetupPrompt(focusKey) {
     const focusLine = focusKey === 'discoveryEngine'
       ? 'Focus first on Discovery Engine API (discoveryengine.googleapis.com) and roles/discoveryengine.viewer plus licenseConfigs / userLicenses / dataStores read-only.'
@@ -1638,15 +1663,15 @@
         : focusKey === 'traceBigQuery'
           ? 'Focus first on Trace -> BigQuery _AllSpans linking (bigquery.googleapis.com, logging.googleapis.com, roles/bigquery.jobUser, roles/logging.viewer) and print dry-run gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID> plus rollback commands.'
           : focusKey === 'billing'
-            ? 'Focus first on Cloud Billing API (cloudbilling.googleapis.com), project billing attachment, and roles/billing.viewer read-only.'
-            : 'Walk me through verifying all 4 live telemetry sources cleanly.';
+            ? 'Focus first on Cloud Billing API (cloudbilling.googleapis.com), billingbudgets.googleapis.com, project billing attachment, and roles/billing.viewer read-only.'
+            : 'Walk me through verifying all 4 live telemetry sources plus per-user zero-PII Metadata logging and Project Spend Caps cleanly.';
 
     return (
-      'Guide me step-by-step to enable 1-click Live Telemetry for project <YOUR_PROJECT_ID> in WV Admin Center (' + focusLine + '): ' +
+      'Guide me step-by-step to enable 1-click Live Telemetry & Tokenomics for project <YOUR_PROJECT_ID> in WV Admin Center (' + focusLine + '): ' +
       '(1) Verify active gcloud sign-in and target project <YOUR_PROJECT_ID> read-only (assume gcloud CLI is installed); ' +
-      '(2) Audit read-only viewer IAM roles (roles/discoveryengine.viewer, roles/run.viewer, roles/iam.securityReviewer, roles/bigquery.jobUser, roles/logging.viewer, roles/billing.viewer) and required GCP APIs (discoveryengine.googleapis.com, run.googleapis.com, cloudresourcemanager.googleapis.com, bigquery.googleapis.com, logging.googleapis.com, cloudbilling.googleapis.com) read-only, printing exact dry-run + rollback commands for any missing role or API; ' +
-      '(3) Check the Cloud Trace Log Analytics link and print the exact dry-run command `gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>` plus rollback command (`gcloud logging links delete`), PAUSING for my explicit approval before running any mutating command; ' +
-      '(4) Remind me to click Refresh Live (GCP REST) in WV Admin Center -> Dashboards to confirm all 4 pills turn green.'
+      '(2) Audit read-only viewer IAM roles (roles/discoveryengine.viewer, roles/run.viewer, roles/iam.securityReviewer, roles/bigquery.jobUser, roles/logging.viewer, roles/billing.viewer) and required GCP APIs (discoveryengine.googleapis.com, run.googleapis.com, cloudresourcemanager.googleapis.com, bigquery.googleapis.com, logging.googleapis.com, cloudbilling.googleapis.com, billingbudgets.googleapis.com) read-only, printing exact dry-run + rollback commands for any missing role or API; ' +
+      '(3) Check Cloud Trace Log Analytics link (`trace_link._AllSpans`) AND zero-PII Metadata logging (`Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging = Enabled`, Prompts & responses OFF) + BigQuery inference_response routing (`_Default --enable-analytics` or `ai-token-usage-bq-sink`), printing exact dry-run + rollback commands and PAUSING for explicit approval before any mutation; ' +
+      '(4) Check Project Monthly Spend Cap (`billingbudgets.googleapis.com` / Vertex AI `aiplatform.googleapis.com` + Single-User 1x-10x multiplier, noting reseller billing caveats), then remind me to click Refresh Live (GCP REST) in WV Admin Center.'
     );
   }
 
@@ -2381,43 +2406,169 @@
     const cfg = (STATE && STATE.config) || {};
     const snap = (STATE && STATE.snapshot) || {};
     const tk = snap.tokenomics || {};
+    const baic = tk.baicTokenomics || {};
+    const baicSummary = baic.summary || {};
+    const baicUsers = Array.isArray(baic.perUserBreakdown) ? baic.perUserBreakdown : [];
+    const baicModels = Array.isArray(baic.baicModels) ? baic.baicModels : [];
+    const geModels = Array.isArray(tk.geModels) && tk.geModels.length ? tk.geModels : (tk.models || []);
+    const sc = tk.spendCaps || {};
     const pidLabel = hasActiveProject() ? cfg.projectId : (snap.projectId || 'Set Project ID');
 
     const simPoolUsd = SIM.seats * SIM.pupm;
     const simActiveUsers = Math.max(1, Math.round(SIM.seats * (SIM.activePct / 100)));
     const simCostPerActive = SIM.cloudFloor / simActiveUsers;
-    const poolBurnAvail = typeof tk.mtdPoolBurnUsd === 'number' && typeof tk.pooledQuotaUsd === 'number' && tk.pooledQuotaUsd > 0;
-    const poolBurnPct = poolBurnAvail ? pct(tk.mtdPoolBurnUsd, tk.pooledQuotaUsd) : 0;
+    const isLive = !snap.sampleData;
 
-    root.appendChild(el('div', { className: 'notice-box' }, [
-      el('strong', { text: 'Important Billing & Quota Rules (' + pidLabel + '): ' }),
-      el('span', { text: '1P Gemini Frontier models run inside pooled Gemini Enterprise seat quotas (2 meters: Thinking & Reasoning tokens + VM Sandbox). Third-party models (Anthropic Claude) are OFF by default, billed separately PayGo at list price outside pooled quota (0% FSP discount). Always configure Cloud Billing spend limits.' })
-    ]));
-
-    root.appendChild(el('section', { className: 'grid-4' }, [
-      el('div', { className: 'kpi-card' }, [
-        el('div', { className: 'kpi-label', text: 'Included Pooled Quota' }),
-        el('div', { className: 'kpi-val ge-green', style: 'font-size:22px;', text: fmtOptUsd(tk.pooledQuotaUsd, 'N/A') }),
-        el('div', { className: 'kpi-note', text: fmtOptNum(tk.seats, '0') + ' seats \u00D7 ' + fmtOptUsd(tk.listPupmUsd, '$30') + ' list PUPM' })
+    root.appendChild(el('div', { className: 'notice-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;' }, [
+      el('div', { style: 'flex:1 1 360px;' }, [
+        el('strong', { text: 'Tokenomics, Spend Caps & Zero-PII Telemetry (' + pidLabel + '): ' }),
+        el('span', { text: '1P Gemini Frontier runs inside paid pooled quotas (2 meters: Thinking & Reasoning + VM Sandbox); cached tokens are a subset of input tokens (totalTokenCount is authoritative). Third-party models (Anthropic Claude) are billed PayGo outside pooled quota.' })
       ]),
-      el('div', { className: 'kpi-card' }, [
-        el('div', { className: 'kpi-label', text: 'MTD Pool Utilization' }),
-        el('div', { className: 'kpi-val', text: poolBurnAvail ? (poolBurnPct.toFixed(1) + '%') : 'Deep Audit' }),
-        el('div', { className: 'kpi-note', text: poolBurnAvail ? (fmtOptUsd(tk.mtdPoolBurnUsd, 'N/A') + ' burned (Thinking ' + fmtOptUsd(tk.thinkingMeterUsd, 'N/A') + ' \u00B7 VM ' + fmtOptUsd(tk.vmSandboxMeterUsd, 'N/A') + ')') : 'Requires BigQuery Billing Export' })
-      ]),
-      el('div', { className: 'kpi-card' }, [
-        el('div', { className: 'kpi-label', text: '3P Models (Anthropic)' }),
-        el('div', { className: 'kpi-val', style: 'font-size:18px;', text: tk.allow3pModels === null ? 'Check Console' : (tk.allow3pModels ? 'Enabled (PayGo)' : 'OFF (1P First)') }),
-        el('div', { className: 'kpi-note', text: '3P Spend MTD: ' + fmtOptUsd(tk.claudePaygoUsd, 'N/A') })
-      ]),
-      el('div', { className: 'kpi-card' }, [
-        el('div', { className: 'kpi-label', text: 'PayGo Above Quota' }),
-        el('div', { className: 'kpi-val', style: 'font-size:18px;', text: tk.paygoAboveQuotaEnabled === null ? 'Check Console' : (tk.paygoAboveQuotaEnabled ? 'Enabled' : 'Capped / OFF') }),
-        el('div', { className: 'kpi-note', text: 'Cloud Floor: ' + fmtOptUsd(tk.monthlyCloudFloorUsd, 'N/A') })
+      el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
+        el('button', {
+          type: 'button',
+          id: 'btn-tokenomics-refresh-live',
+          className: 'btn btn-primary btn-sm',
+          text: LIVE_REFRESHING ? 'Refreshing Live...' : 'Refresh Live (GCP REST)',
+          onClick: () => refreshLiveDashboards()
+        }),
+        el('button', {
+          type: 'button',
+          id: 'btn-setup-token-logging-spend-caps',
+          className: 'btn btn-sky btn-sm',
+          'data-cta': 'tokenomics-setup-logging-spend-caps',
+          text: 'Set Up Per-User Token Logging & Spend Caps \u2192',
+          onClick: () => runInAgent(buildTokenLoggingAndSpendCapsPrompt())
+        })
       ])
     ]));
 
-    // Interactive What-If Floor & Quota Estimator + 3P Model Governance Matrix (Screenshot 6)
+    // KPI 1: Paid vs Trial Seat Pool
+    const hasTrialSplit = typeof tk.paidSeats === 'number' || typeof tk.trialSeats === 'number';
+    const kpi1Val = hasTrialSplit && tk.paidSeats === 0 && (tk.trialSeats || 0) > 0
+      ? 'Trial ($0 Pool)'
+      : fmtOptUsd(tk.pooledQuotaUsd, 'N/A');
+    const kpi1Note = hasTrialSplit
+      ? (fmtNum(tk.paidSeats || 0) + ' paid \u00B7 ' + fmtNum(tk.trialSeats || 0) + ' Free Trial (' + ((tk.editionBreakdown && tk.editionBreakdown.length) || 0) + ' configs)')
+      : (fmtOptNum(tk.seats, '0') + ' seats \u00D7 ' + fmtOptUsd(tk.listPupmUsd, '$30') + ' list PUPM');
+
+    // KPI 2: Live Combined Tokens + Cache Hit % + Est. PayGo USD
+    const combinedTokVal = isLive
+      ? fmtCompactTokens(tk.combinedTokens || baicSummary.totalTokens || 0)
+      : (typeof tk.mtdPoolBurnUsd === 'number' ? fmtUsd(tk.mtdPoolBurnUsd) : 'Sample');
+    const kpi2Note = isLive
+      ? ('Cache Hit: ' + (baicSummary.cacheHitPct || 0) + '% (~' + fmtUsdExact(baicSummary.estCacheSavingsUsd || 0) + ' saved) \u00B7 Est. PayGo: ' + fmtUsdExact(baicSummary.totalEstPaygUsd || 0))
+      : ('MTD Pool Burn (' + fmtOptUsd(tk.thinkingMeterUsd, '0') + ' Thinking \u00B7 ' + fmtOptUsd(tk.vmSandboxMeterUsd, '0') + ' VM)');
+
+    // KPI 3: Live 3P Anthropic Spend & Tokens
+    const has3p = Boolean(tk.allow3pModels) || Number(tk.anthropicCalls || 0) > 0;
+    const kpi3Val = tk.allow3pModels === null
+      ? 'Check Console'
+      : has3p ? 'Enabled (PayGo)' : (isLive ? '1P Only (Live)' : 'OFF (1P First)');
+    const kpi3Note = '3P Spend: ' + fmtUsdExact(tk.claudePaygoUsd || 0) + ' \u00B7 ' + fmtCompactTokens(tk.anthropicTokens || 0) + ' tokens (' + fmtNum(tk.anthropicCalls || 0) + ' calls)';
+
+    // KPI 4: Live Project Spend Caps (aiplatform + run) & Single-User Quota Limit
+    let capVal = tk.paygoAboveQuotaEnabled ? 'Enabled' : 'Capped / OFF';
+    if (isLive) {
+      if (sc.status === 'configured') {
+        capVal = sc.aiplatformCap
+          ? ('AI Cap: ' + fmtUsd(sc.aiplatformCap.amountUsd) + ' (' + sc.aiplatformCap.outputState + ')')
+          : ('Configured (' + ((sc.budgets && sc.budgets.length) || 0) + ')');
+      } else if (sc.status === 'api-disabled') capVal = 'Budgets API Off';
+      else if (sc.status === 'permission-denied') capVal = 'Permission Needed';
+      else if (sc.status === 'none-for-project') capVal = 'No Cap Set';
+      else if (sc.status === 'no-billing') capVal = 'No Billing Account';
+    }
+    const singleUserLimitText = (baicSummary.quotaTypes && baicSummary.quotaTypes.length)
+      ? baicSummary.quotaTypes.join(', ')
+      : 'Single-User: 1x-10x Console';
+    const capNote = sc.cloudRunCap
+      ? ('Cloud Run Cap: ' + fmtUsd(sc.cloudRunCap.amountUsd) + ' (' + sc.cloudRunCap.outputState + ') \u00B7 ' + singleUserLimitText)
+      : (singleUserLimitText + ' \u00B7 Run Floor: ' + fmtOptUsd(tk.monthlyCloudFloorUsd, 'N/A'));
+
+    root.appendChild(el('section', { className: 'grid-4' }, [
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: hasTrialSplit ? 'Paid vs Trial Seat Pool' : 'Included Pooled Quota' }),
+        el('div', { className: 'kpi-val ge-green', style: 'font-size:20px;', text: kpi1Val }),
+        el('div', { className: 'kpi-note', text: kpi1Note })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: isLive ? 'Combined AI Tokens & Est. PayGo' : 'MTD Pool Burn' }),
+        el('div', { className: 'kpi-val', style: 'font-size:20px;', text: combinedTokVal }),
+        el('div', { className: 'kpi-note', text: kpi2Note })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: '3P Models (Anthropic)' }),
+        el('div', { className: 'kpi-val', style: 'font-size:18px;', text: kpi3Val }),
+        el('div', { className: 'kpi-note', text: kpi3Note })
+      ]),
+      el('div', { className: 'kpi-card' }, [
+        el('div', { className: 'kpi-label', text: 'Project Spend Caps & User Limit' }),
+        el('div', { className: 'kpi-val', style: 'font-size:17px;', text: capVal }),
+        el('div', { className: 'kpi-note', text: capNote })
+      ])
+    ]));
+
+    // Per-User Token, WTU & Est. Cost Leaderboard OR New-Customer Setup Readiness Card
+    if (baicUsers.length > 0) {
+      root.appendChild(el('section', { className: 'card', id: 'per-user-token-leaderboard' }, [
+        el('div', { className: 'card-head' }, [
+          el('div', null, [
+            el('h3', { className: 'card-title', text: 'Per-User Token, WTU & Est. Cost Leaderboard (' + baicUsers.length + ')' }),
+            el('p', { className: 'card-sub', text: 'Source: ' + (baic.sourceTable || baic.sourceMode || 'live') + ' \u00B7 Zero-PII Metadata rule: cached tokens are a subset of input tokens.' })
+          ]),
+          el('span', { className: 'badge badge-green', text: fmtNum(baicSummary.totalCalls || 0) + ' BAIC calls \u00B7 ' + fmtCompactTokens(baicSummary.totalTokens || 0) + ' tok' })
+        ]),
+        el('div', { className: 'table-wrap' }, [
+          el('table', null, [
+            el('thead', null, [el('tr', null, [
+              el('th', { text: 'User' }),
+              el('th', { text: 'Provider' }),
+              el('th', { text: 'Models' }),
+              el('th', { text: 'Surfaces' }),
+              el('th', { text: 'Calls / Sess' }),
+              el('th', { text: 'Input (Cached %)' }),
+              el('th', { text: 'Output + Thoughts' }),
+              el('th', { text: 'Total Tokens' }),
+              el('th', { text: 'WTU' }),
+              el('th', { text: 'Est. PayGo' }),
+              el('th', { text: 'Quota' })
+            ])]),
+            el('tbody', null, baicUsers.map((u) => el('tr', null, [
+              el('td', { className: 'mono', style: 'font-weight:600;', text: u.user || '-' }),
+              el('td', null, [el('span', { className: 'badge ' + (String(u.provider || '').toLowerCase() === 'google' ? 'badge-blue' : 'badge-amber'), text: u.provider || 'Google' })]),
+              el('td', { style: 'font-size:11px;max-width:210px;', text: u.models || '-' }),
+              el('td', { style: 'font-size:11px;color:var(--text-muted);', text: u.surfaces || '-' }),
+              el('td', { className: 'mono', text: fmtNum(u.calls) + ' / ' + fmtNum(u.sessions) }),
+              el('td', { className: 'mono', text: fmtCompactTokens(u.inputTokens) + ' (' + (u.cacheHitPct || 0) + '%)' }),
+              el('td', { className: 'mono', text: fmtCompactTokens(Number(u.outputTokens || 0) + Number(u.thoughtsTokens || 0)) }),
+              el('td', { className: 'mono', style: 'font-weight:700;', text: fmtCompactTokens(u.totalTokens) }),
+              el('td', { className: 'mono', text: fmtNum(Math.round(u.wtu || 0)) }),
+              el('td', { className: 'mono', text: fmtUsdExact(u.estPaygUsd || 0) }),
+              el('td', { style: 'font-size:10.5px;color:var(--text-muted);', text: u.quotaTypes || '-' })
+            ])))
+          ])
+        ])
+      ]));
+    } else {
+      root.appendChild(el('section', { className: 'card', id: 'tokenomics-setup-readiness-card' }, [
+        el('div', { className: 'card-head' }, [
+          el('div', null, [
+            el('h3', { className: 'card-title', text: 'Per-User Tokenomics Setup Readiness' }),
+            el('p', { className: 'card-sub', text: (baic.error || 'No businessaicode.googleapis.com/inference_response logs or BigQuery export found yet.') + ' Enable zero-PII Metadata logging (Prompts & responses OFF) and route to _AllLogs or ai_token_analytics.' })
+          ]),
+          el('button', {
+            type: 'button',
+            id: 'btn-readiness-setup-token-logging',
+            className: 'btn btn-primary btn-sm',
+            text: 'Set Up Per-User Token Logging & Spend Caps \u2192',
+            onClick: () => runInAgent(buildTokenLoggingAndSpendCapsPrompt())
+          })
+        ])
+      ]));
+    }
+
+    // Interactive What-If Floor & Quota Estimator + 3P Model Governance Matrix
     const seatsValEl = el('strong', { id: 'sim-seats-val', text: fmtNum(SIM.seats) });
     const activeValEl = el('strong', { id: 'sim-active-val', text: SIM.activePct + '% (' + fmtNum(simActiveUsers) + ' builders)' });
     const floorValEl = el('strong', { id: 'sim-floor-val', text: fmtUsd(SIM.cloudFloor) + ' / mo' });
@@ -2456,17 +2607,16 @@
         ]),
         el('div', { className: 'notice-box info' }, [
           simHeadlineEl,
-          el('div', { style: 'font-size:11.5px;color:var(--text-muted);', text: 'Anchor Day-1 activation inside pooled seats + ring-fenced floor before expanding into multi-year FSP or GCP commits.' })
+          el('div', { style: 'font-size:11.5px;color:var(--text-muted);', text: 'Anchor Day-1 activation inside paid pooled seats + ring-fenced floor before expanding into multi-year FSP or GCP commits.' })
         ])
       ])
     ]);
 
-    // Anthropic Models Read-Only Governance Posture (mirrors Screenshot 6)
     const modelsCard = el('section', { className: 'card' }, [
       el('div', { className: 'card-head' }, [
         el('div', null, [
-          el('h3', { className: 'card-title', text: 'AI Developer Tools — 3P Model Posture (Read-Only)' }),
-          el('p', { className: 'card-sub', text: 'Default policy: 1P Gemini Frontier first; enable 3P models only on explicit budget approval.' })
+          el('h3', { className: 'card-title', text: 'AI Developer Tools \u2014 3P Model Posture (Read-Only)' }),
+          el('p', { className: 'card-sub', text: 'Default policy: 1P Gemini Frontier first; enable 3P models only on explicit budget approval & Billing Spend Cap.' })
         ]),
         el('button', { type: 'button', className: 'btn btn-sm', text: 'Run _AllSpans Check \u2192', onClick: () => runInAgent('/admin-model-lifecycle Run the read-only Cloud Trace _AllSpans SQL query on project <YOUR_PROJECT_ID> to inventory active models.') })
       ]),
@@ -2481,25 +2631,55 @@
 
     root.appendChild(el('div', { className: 'grid-2' }, [simCard, modelsCard]));
 
-    // Active 1P Model Utilization (_AllSpans)
-    const maxCalls = Math.max(1, ...(tk.models || []).map((m) => m.calls || 0));
-    root.appendChild(el('section', { className: 'card' }, [
+    // Combined Dual-Source Model Utilization Card (Antigravity BAIC Models + Gemini Enterprise _AllSpans Models)
+    const maxBaicCalls = Math.max(1, ...baicModels.map((m) => m.calls || 0));
+    const maxGeCalls = Math.max(1, ...geModels.map((m) => m.calls || 0));
+    root.appendChild(el('section', { className: 'card', id: 'dual-model-utilization-card' }, [
       el('div', { className: 'card-head' }, [
-        el('h3', { className: 'card-title', text: '1P Model Utilization (_AllSpans Telemetry)' }),
-        el('span', { className: 'badge badge-green', text: 'Pre-Disable Impact Guard' })
+        el('h3', { className: 'card-title', text: 'Model Utilization \u2014 Antigravity (BAIC) & Gemini Enterprise (_AllSpans)' }),
+        el('span', { className: 'badge badge-green', text: 'Exact Token & Pre-Disable Guard' })
       ]),
-      el('div', { className: 'bar-list' }, (tk.models || []).map((m) => el('div', { className: 'bar-row' }, [
-        el('div', { className: 'bar-meta' }, [
-          el('span', { className: 'mono', style: 'font-weight:600;', text: m.model }),
-          el('div', { className: 'bar-right' }, [
-            el('strong', { text: fmtNum(m.calls) + ' calls' }),
-            el('span', { className: 'badge ' + (String(m.status).includes('GA') ? 'badge-green' : 'badge-amber'), text: m.status })
-          ])
+      el('div', { className: 'grid-2' }, [
+        el('div', null, [
+          el('div', { style: 'font-weight:700;font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(--border);', text: 'Antigravity BAIC Models (' + baicModels.length + ')' }),
+          baicModels.length
+            ? el('div', { className: 'bar-list' }, baicModels.map((m) => el('div', { className: 'bar-row' }, [
+                el('div', { className: 'bar-meta' }, [
+                  el('span', { className: 'mono', style: 'font-weight:600;', text: m.model }),
+                  el('div', { className: 'bar-right' }, [
+                    el('strong', { text: fmtNum(m.calls) + ' calls \u00B7 ' + fmtCompactTokens(m.inputTokens) + ' in / ' + fmtCompactTokens(m.outputTokens) + ' out (' + (m.cacheHitPct || 0) + '% cache)' }),
+                    el('span', { className: 'badge ' + (String(m.provider || '').toLowerCase() === 'google' ? 'badge-blue' : 'badge-amber'), text: m.provider || 'Google' })
+                  ])
+                ]),
+                el('div', { className: 'bar-track' }, [
+                  el('div', { className: 'bar-fill', style: 'width:' + pct(m.calls, maxBaicCalls).toFixed(1) + '%;' })
+                ])
+              ])))
+            : el('p', { className: 'card-sub', text: 'No BAIC inference_response models logged yet \u2014 click Set Up Per-User Token Logging.' })
         ]),
-        el('div', { className: 'bar-track' }, [
-          el('div', { className: 'bar-fill', style: 'width:' + pct(m.calls, maxCalls).toFixed(1) + '%;' })
+        el('div', null, [
+          el('div', { style: 'font-weight:700;font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(--border);', text: 'Gemini Enterprise _AllSpans Models (' + geModels.length + ')' }),
+          geModels.length
+            ? el('div', { className: 'bar-list' }, geModels.map((m) => {
+                const tokStr = (typeof m.inputTokens === 'number' || typeof m.outputTokens === 'number')
+                  ? (' \u00B7 ' + fmtCompactTokens(m.inputTokens || 0) + ' in / ' + fmtCompactTokens(m.outputTokens || 0) + ' out')
+                  : '';
+                return el('div', { className: 'bar-row' }, [
+                  el('div', { className: 'bar-meta' }, [
+                    el('span', { className: 'mono', style: 'font-weight:600;', text: m.model }),
+                    el('div', { className: 'bar-right' }, [
+                      el('strong', { text: fmtNum(m.calls) + ' calls' + tokStr }),
+                      el('span', { className: 'badge ' + (String(m.status || '').includes('GA') || String(m.status || '').includes('Live') ? 'badge-green' : 'badge-amber'), text: m.status || 'Live' })
+                    ])
+                  ]),
+                  el('div', { className: 'bar-track' }, [
+                    el('div', { className: 'bar-fill teal', style: 'width:' + pct(m.calls, maxGeCalls).toFixed(1) + '%;' })
+                  ])
+                ]);
+              }))
+            : el('p', { className: 'card-sub', text: 'No Gemini Enterprise _AllSpans model spans found in window.' })
         ])
-      ])))
+      ])
     ]));
   }
 
