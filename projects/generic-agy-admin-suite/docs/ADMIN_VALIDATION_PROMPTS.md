@@ -1,4 +1,4 @@
-# AGY Admin Center - Admin Validation & Test Prompts (`v1.3.1`)
+# AGY Admin Center - Admin Validation & Test Prompts (`v1.4.0`)
 
 All prompts below are **read-only or dry-run first** and pause for explicit confirmation before changing any GCP resource.
 
@@ -13,6 +13,6 @@ All prompts below are **read-only or dry-run first** and pause for explicit conf
 5. **SharePoint Day-0 Pre-Flight (Read-Only PowerShell):**  
    `/admin-sharepoint-preflight Generate the read-only 5-section PowerShell script to check nested SPWeb subsites and Read-first Sites.Selected roles.`
 6. **Project-Wide Adoption & GE Metrics Snapshot:**  
-   `/admin-adoption-dashboard Collect read-only Adoption, Developer Tools, Usage & Spend, Managed Users, Data Stores, and IAM telemetry as an importable JSON snapshot.`
+   `/admin-adoption-dashboard Collect read-only Adoption, Developer Tools, Usage & Spend, Managed Users, Data Stores, and IAM telemetry and write directly to ~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<YOUR_PROJECT_ID>.json.`
 7. **Incremental Updater (Pinned Tag Dry-Run):**  
-   `/agy-admin-update Run with --dry-run --ref agy-admin-v1.3.1 to verify SHA-256 manifest connectivity.`
+   `/agy-admin-update Run with --dry-run --ref agy-admin-v1.4.0 to verify SHA-256 manifest connectivity.`

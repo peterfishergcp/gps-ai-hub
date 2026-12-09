@@ -1,4 +1,4 @@
-/* AGY Admin Center v1.3.1 — Frosted Clawy Live Aesthetic (Light + Dark), 6-Tab Governance & Embedded GE Analytics */
+/* AGY Admin Center v1.4.0 — 1-Click Keyless Live GCP REST Dashboards & Frosted Clawy Live Aesthetic */
 :root {
   --bg: #ffffff;
   --bg-subtle: #f6f9fd;
@@ -532,8 +532,7 @@ tr:last-child td { border-bottom: none; }
 }
 
 /* ============================================================================
- * v1.3.1 Frosted Glass Aesthetic, 4-Color Hairline, Clawy/Live Pill,
- * M-W-F Drop Banner & Numbered SVG Playbook Cards
+ * v1.4.0 Frosted Glass Aesthetic, Telemetry Source Pills & Numbered SVG Cards
  * ============================================================================ */
 :root,
 :root[data-theme="light"] {
@@ -1223,4 +1222,18 @@ body::before {
   .agy-mini-thumb {
     display: none;
   }
+}
+
+.telemetry-sources-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 2px;
+}
+
+.telemetry-source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }

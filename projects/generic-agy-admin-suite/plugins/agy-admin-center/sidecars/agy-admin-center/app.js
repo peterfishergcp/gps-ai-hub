@@ -1,4 +1,4 @@
-// AGY Admin Center Frontend v1.3.1 (Frosted Clawy Live Bar, M-W-F Drops, Numbered SVG Playbooks & 6-Tab Project Analytics)
+// AGY Admin Center Frontend v1.4.0 (1-Click Keyless Live GCP REST Dashboards, Frosted Clawy Live Bar, M-W-F Drops & Numbered SVG Playbooks)
 (function () {
   'use strict';
 
@@ -26,6 +26,9 @@
   let CONFIRM_PLAYBOOK_ID = null;
   let LAYER3_OPEN = false;
   let IMPORT_OPEN = false;
+  let LIVE_LOADING = false;
+  let LIVE_WINDOW_DAYS = 30;
+  let LIVE_ERROR = '';
 
   // Interactive Tokenomics estimator state (initialized from active project snapshot)
   let SIM = { seats: 1558, activePct: 28, pupm: 30, cloudFloor: 3500, softCap: 35 };
@@ -274,6 +277,54 @@
     render();
   }
 
+  async function refreshLiveDashboards(windowDaysOverride) {
+    if (LIVE_LOADING) return;
+    const cfg = (STATE && STATE.config) || {};
+    if (!hasActiveProject()) {
+      PROJECT_DRAWER_OPEN = true;
+      renderProjectHeader();
+      showToast('Select or enter a GCP Project ID first');
+      return;
+    }
+    const days = [7, 30, 90].includes(Number(windowDaysOverride)) ? Number(windowDaysOverride) : LIVE_WINDOW_DAYS;
+    LIVE_WINDOW_DAYS = days;
+    LIVE_LOADING = true;
+    LIVE_ERROR = '';
+    render();
+    try {
+      const res = await fetch('/api/dashboards/live', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: cfg.projectId,
+          region: cfg.region || 'us-east4',
+          windowDays: days
+        })
+      });
+      const out = await res.json();
+      if (!res.ok || !out.ok || !out.snapshot) {
+        LIVE_ERROR = (out && out.error) || 'Could not refresh live GCP REST dashboards.';
+        LIVE_LOADING = false;
+        render();
+        showToast(LIVE_ERROR);
+        return;
+      }
+      STATE.snapshot = out.snapshot;
+      if (out.config) STATE.config = out.config;
+      IMPORT_OPEN = false;
+      LIVE_LOADING = false;
+      syncSimFromSnapshot();
+      renderProjectHeader();
+      render();
+      showToast('Refreshed & saved live GCP snapshot for ' + cfg.projectId);
+    } catch {
+      LIVE_ERROR = 'Failed to reach /api/dashboards/live — check gcloud login or ADC session.';
+      LIVE_LOADING = false;
+      render();
+      showToast(LIVE_ERROR);
+    }
+  }
+
   function renderProjectHeader() {
     const pill = document.getElementById('project-pill-label');
     const dot = document.getElementById('project-dot');
@@ -347,7 +398,7 @@
           type: 'button',
           id: 'btn-restore-whats-new',
           className: 'btn btn-ghost btn-sm',
-          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.3.1') + ')',
+          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.4.0') + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
@@ -930,26 +981,119 @@
     }
   }
 
+  function setupAllSpansDryRunPrompt() {
+    runInAgent(
+      '/admin-model-lifecycle Check if Cloud Trace BigQuery _AllSpans export is configured for project <YOUR_PROJECT_ID>, and print the dry-run gcloud logging sinks create / trace link setup and rollback commands without executing them.',
+      'Setup _AllSpans Export (Dry-Run)'
+    );
+  }
+
+  function renderTelemetrySourcePills(snap) {
+    const ls = snap && snap.liveSources;
+    const items = ls
+      ? [
+          {
+            label: 'Discovery Engine',
+            ok: Boolean(ls.discoveryEngine && ls.discoveryEngine.ok),
+            warn: false,
+            title: (ls.discoveryEngine && ls.discoveryEngine.status) || ''
+          },
+          {
+            label: 'Cloud Run & IAM',
+            ok: Boolean(ls.cloudRunIam && ls.cloudRunIam.ok),
+            warn: Boolean(ls.cloudRunIam && ls.cloudRunIam.partial),
+            title: (ls.cloudRunIam && ls.cloudRunIam.status) || ''
+          },
+          {
+            label: ls.traceBigQuery && ls.traceBigQuery.ok
+              ? 'Trace -> BQ (' + (ls.traceBigQuery.dataset || '_AllSpans') + ')'
+              : 'Trace -> BQ _AllSpans',
+            ok: Boolean(ls.traceBigQuery && ls.traceBigQuery.ok),
+            warn: true,
+            title: (ls.traceBigQuery && ls.traceBigQuery.status) || 'Not linked',
+            setupBtn: !(ls.traceBigQuery && ls.traceBigQuery.ok)
+          },
+          {
+            label: 'Billing',
+            ok: Boolean(ls.billing && ls.billing.ok && ls.billing.enabled),
+            warn: false,
+            title: (ls.billing && ls.billing.status) || ''
+          }
+        ]
+      : [
+          { label: 'Discovery Engine', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' },
+          { label: 'Cloud Run & IAM', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' },
+          { label: 'Trace -> BQ _AllSpans', ok: false, warn: true, title: 'Click Refresh Live (GCP REST) to auto-discover _AllSpans', setupBtn: false },
+          { label: 'Billing', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' }
+        ];
+
+    return el('div', { id: 'telemetry-sources-strip', className: 'telemetry-sources-strip' }, items.map((item) => {
+      const dotCls = item.ok ? 'badge-green' : (ls ? 'badge-amber' : 'badge-neutral');
+      const stateWord = item.ok ? 'Live' : (ls ? (item.label.includes('Trace') ? 'Not Linked' : 'Check') : 'Sample');
+      const wrap = el('div', { className: 'telemetry-source-pill', title: item.title }, [
+        el('span', { className: 'badge ' + dotCls, text: item.label + ': ' + stateWord })
+      ]);
+      if (item.setupBtn) {
+        wrap.appendChild(el('button', {
+          type: 'button',
+          id: 'btn-setup-allspans-dryrun',
+          className: 'btn btn-ghost btn-sm',
+          text: 'Setup _AllSpans (Dry-Run) \u2192',
+          onClick: setupAllSpansDryRunPrompt
+        }));
+      }
+      return wrap;
+    }));
+  }
+
   function renderDashboards(root) {
     const cfg = (STATE && STATE.config) || {};
     const snap = (STATE && STATE.snapshot) || {};
     const pidLabel = hasActiveProject() ? cfg.projectId : (snap.projectId || 'Set Project ID');
 
+    const winSel = el('select', {
+      id: 'dash-window-select',
+      className: 'select',
+      style: 'max-width:128px;',
+      'aria-label': 'Live Telemetry Window',
+      onChange: (e) => {
+        const nextDays = Number(e.target.value) || 30;
+        LIVE_WINDOW_DAYS = nextDays;
+        if (!snap.sampleData) refreshLiveDashboards(nextDays);
+        else render();
+      }
+    }, [7, 30, 90].map((d) => {
+      const opt = el('option', { value: String(d), text: 'Last ' + d + 'd' });
+      if (LIVE_WINDOW_DAYS === d) opt.selected = true;
+      return opt;
+    }));
+
     // Top Project-Scoped Dashboards Bar
     const toolbarCard = el('section', { className: 'card' }, [
-      el('div', { className: 'card-head', style: 'margin-bottom:10px;' }, [
+      el('div', { className: 'card-head', style: 'margin-bottom:8px;' }, [
         el('div', null, [
           el('h2', { className: 'card-title', text: 'Project Analytics & Dashboards · ' + pidLabel }),
-          el('p', { className: 'card-sub', text: (snap.sampleData ? 'Labeled Sample Baseline — import live project JSON or run read-only Agent refresh' : 'Live Project Snapshot (' + snap.generatedAt + ')') + ' · Region: ' + (cfg.region || snap.region || 'us-east4') })
+          el('p', { className: 'card-sub', text: (snap.sampleData ? 'Labeled Sample Baseline — click Refresh Live (GCP REST) or Import JSON' : 'Live GCP Snapshot (' + snap.generatedAt + ') · Auto-saved') + ' · Region: ' + (cfg.region || snap.region || 'us-east4') })
         ]),
-        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
+          winSel,
+          el('button', {
+            id: 'btn-refresh-live-gcp',
+            type: 'button',
+            className: 'btn btn-primary btn-sm',
+            disabled: LIVE_LOADING,
+            text: LIVE_LOADING ? 'Fetching GCP REST...' : 'Refresh Live (GCP REST)',
+            onClick: () => refreshLiveDashboards()
+          }),
           el('button', { type: 'button', className: 'btn btn-sm', text: IMPORT_OPEN ? 'Close Import' : 'Import JSON', onClick: () => { IMPORT_OPEN = !IMPORT_OPEN; render(); } }),
-          el('button', { type: 'button', className: 'btn btn-sky btn-sm', text: 'Live Refresh via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect read-only adoption, developer metrics, Usage & Spend, Managed Users, Data Stores, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and return a JSON snapshot I can import.', 'Adoption Dashboard Refresh') }),
+          el('button', { type: 'button', className: 'btn btn-sky btn-sm', text: 'Deep Audit via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect read-only adoption, developer metrics, Usage & Spend, Managed Users, Data Stores, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and write the snapshot directly to ~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<YOUR_PROJECT_ID>.json.', 'Adoption Dashboard Deep Audit') }),
           el('button', { id: 'printViewBtn', type: 'button', className: 'btn btn-sm', text: 'Print / Save as PDF', onClick: triggerPrint }),
           el('button', { id: 'downloadHtmlBtn', type: 'button', className: 'btn btn-sm', text: 'Open / Download HTML \u2197', onClick: triggerDownloadHtml })
         ])
       ]),
-      el('div', { className: 'subtabs', role: 'tablist' }, [
+      renderTelemetrySourcePills(snap),
+      LIVE_ERROR ? el('div', { className: 'notice-box', style: 'margin-top:8px;', text: LIVE_ERROR }) : null,
+      el('div', { className: 'subtabs', role: 'tablist', style: 'margin-top:10px;' }, [
         { id: 'adoption', label: 'Adoption & Rollout' },
         { id: 'devtools', label: 'Developer Tools & Metrics' },
         { id: 'spend', label: 'Usage & Spend' },
@@ -1102,6 +1246,66 @@
 
   function renderDashDevTools(root, snap) {
     const dt = snap.devTools || {};
+    const isLiveSnapshot = Boolean(snap && snap.liveSources);
+
+    if (isLiveSnapshot && dt.available === false) {
+      root.appendChild(el('section', { className: 'card' }, [
+        el('div', { className: 'card-head' }, [
+          el('div', null, [
+            el('h3', { className: 'card-title', text: 'Cloud Trace -> BigQuery _AllSpans Not Linked' }),
+            el('p', { className: 'card-sub', text: dt.error || 'No _AllSpans OTel telemetry table found on this project yet.' })
+          ]),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sky btn-sm',
+            text: 'Setup _AllSpans Export (Dry-Run) \u2192',
+            onClick: setupAllSpansDryRunPrompt
+          })
+        ]),
+        el('div', { className: 'notice-box info' }, [
+          el('strong', { text: 'No placeholder zeros displayed: ' }),
+          el('span', { text: 'Link Cloud Trace Log Analytics to a BigQuery dataset (trace_link._AllSpans) or run the dry-run setup prompt above, then click Refresh Live (GCP REST).' })
+        ])
+      ]));
+      return;
+    }
+
+    if (isLiveSnapshot && dt.available) {
+      const dsName = dt.dataset || 'trace_link';
+      root.appendChild(el('div', { style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;' }, [
+        el('strong', { style: 'font-size:13px;', text: 'Live OTel Developer Telemetry · ' + snap.projectId + '.' + dsName + '._AllSpans (1 GB maxBytesBilled cap)' }),
+        el('span', { className: 'badge badge-green', text: 'Last ' + (snap.windowDays || LIVE_WINDOW_DAYS) + 'd (UTC)' })
+      ]));
+
+      root.appendChild(el('section', { className: 'grid-4' }, [
+        { label: 'Total OTel Spans', val: dt.totalOtelSpans, series: dt.apiCallsSeries, legend: 'Daily Spans', color: '#1a73e8' },
+        { label: 'LLM Spans (generate_content)', val: dt.llmSpans, series: dt.dailyTokensSeries, legend: 'Daily LLM Spans', color: '#137333' },
+        { label: 'Agent Spans (invoke_agent)', val: dt.agentSpans, series: dt.toolCallsSeries, legend: 'Daily Agent/Tool Spans', color: '#0f766e' },
+        { label: 'Tool & MCP Spans', val: (Number(dt.toolSpans) || 0) + (Number(dt.mcpSpans) || 0), series: dt.toolAcceptedSeries, legend: 'MCP: ' + fmtNum(dt.mcpSpans || 0), color: '#c1452c' }
+      ].map((c) => el('div', { className: 'card' }, [
+        el('div', { className: 'kpi-label', text: c.label }),
+        el('div', { className: 'kpi-val ge-green', text: fmtNum(c.val) }),
+        buildLineChart(c.series, { legend: c.legend, color: c.color })
+      ]))));
+
+      root.appendChild(el('section', { className: 'card' }, [
+        el('div', { className: 'card-head' }, [
+          el('h3', { className: 'card-title', text: 'Top OTel Operations (' + dsName + '._AllSpans)' }),
+          el('span', { className: 'badge badge-green', text: 'Parameterized Read-Only SQL' })
+        ]),
+        el('div', { className: 'bar-list' }, (dt.topSkills || []).map((sk) => el('div', { className: 'bar-row' }, [
+          el('div', { className: 'bar-meta' }, [
+            el('span', { className: 'mono', style: 'font-weight:600;', text: sk.name }),
+            el('span', { className: 'bar-right', text: fmtNum(sk.calls) + ' spans' })
+          ]),
+          el('div', { className: 'bar-track' }, [
+            el('div', { className: 'bar-fill', style: 'width:' + Math.max(4, sk.pct) + '%;' })
+          ])
+        ])))
+      ]));
+      return;
+    }
+
     const acceptRate = pct(dt.dailyToolCallsAccepted || 0, dt.dailyToolCalls || 1);
 
     // Time range selector mirroring GE Developer Tools Metrics console
@@ -1348,7 +1552,7 @@
           el('tbody', null, stores.map((d) => el('tr', null, [
             el('td', { className: 'mono', style: 'font-weight:600;', text: d.name }),
             el('td', { text: d.connector }),
-            el('td', { text: fmtNum(d.docs) }),
+            el('td', { text: d.docs === null || d.docs === undefined ? 'Live API' : fmtNum(d.docs) }),
             el('td', { text: d.aclMode }),
             el('td', null, [el('span', { className: 'badge ' + (d.syncStatus === 'Healthy' ? 'badge-green' : 'badge-amber'), text: d.syncStatus })]),
             el('td', { style: 'color:var(--text-muted);', text: d.lastSync })
@@ -1372,6 +1576,14 @@
           el('p', { className: 'card-sub', text: auditDone ? 'Verified from live imported project audit snapshot.' : 'Showing baseline guardrails (Audit Pending) — run a read-only drift audit to verify live state.' })
         ]),
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
+          el('button', {
+            type: 'button',
+            id: 'btn-security-refresh-live',
+            className: 'btn btn-sm',
+            disabled: LIVE_LOADING,
+            text: LIVE_LOADING ? 'Fetching GCP REST...' : 'Refresh Live (GCP REST)',
+            onClick: () => refreshLiveDashboards()
+          }),
           el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Run 5-Point IAM Audit \u2192', onClick: () => runInAgent('/admin-iam-drift-audit Run a read-only 5-point IAM, Service Account key, and Cloud Run IAP posture audit on project <YOUR_PROJECT_ID>.', '5-Point IAM Audit') }),
           el('button', { type: 'button', className: 'btn btn-sm', text: 'Check WIF Pools (Err 701) \u2192', onClick: () => runInAgent('/admin-wif-entra-setup List existing Workforce Identity Pools for project <YOUR_PROJECT_ID> org read-only and verify 1-provider IAP compliance.', 'WIF Pool Check') })
         ])
@@ -1387,11 +1599,12 @@
       ])))
     ]));
 
+    const keysPending = Boolean(sec.userManagedSaKeysPending);
     const checks = [
       { name: 'Primitive Roles (roles/owner, roles/editor)', val: sec.primitiveRoles, ok: auditDone && sec.primitiveRoles === 0, target: '0 bindings' },
       { name: 'Default Compute SA on Cloud Run', val: sec.defaultComputeSaServices, ok: auditDone && sec.defaultComputeSaServices === 0, target: '0 services' },
       { name: 'Unauthenticated Cloud Run Endpoints', val: sec.unauthenticatedServices, ok: auditDone && sec.unauthenticatedServices === 0, target: '0 allUsers' },
-      { name: 'User-Managed SA JSON Keys', val: sec.userManagedSaKeys, ok: auditDone && sec.userManagedSaKeys === 0, target: '0 keys' },
+      { name: 'User-Managed SA JSON Keys', val: keysPending ? 'Run /admin-iam-drift-audit' : sec.userManagedSaKeys, ok: auditDone && !keysPending && sec.userManagedSaKeys === 0, pendingOverride: keysPending, target: '0 keys' },
       { name: 'Org Policies (allowedIngress & Domain Sharing)', val: sec.orgPoliciesEnforced ? 'Configured' : 'Missing', ok: auditDone && sec.orgPoliciesEnforced, target: 'Enforced' },
       { name: 'SharePoint Sites.Selected Least-Privilege', val: sec.sharepointReadOnly ? 'Read-Only Default' : 'Elevated', ok: auditDone && sec.sharepointReadOnly, target: 'Read-First' }
     ];
@@ -1405,11 +1618,14 @@
         el('div', { className: 'table-wrap' }, [
           el('table', null, [
             el('thead', null, [el('tr', null, [el('th', { text: 'Control' }), el('th', { text: 'Observed' }), el('th', { text: 'Status' })])]),
-            el('tbody', null, checks.map((c) => el('tr', null, [
-              el('td', { style: 'font-weight:600;', text: c.name }),
-              el('td', { className: 'mono', text: auditDone ? String(c.val) : 'Pending (' + c.target + ')' }),
-              el('td', null, [el('span', { className: 'badge ' + (!auditDone ? 'badge-amber' : c.ok ? 'badge-green' : 'badge-red'), text: !auditDone ? 'Pending' : c.ok ? 'PASS' : 'ACTION' })])
-            ])))
+            el('tbody', null, checks.map((c) => {
+              const showPending = !auditDone || c.pendingOverride;
+              return el('tr', null, [
+                el('td', { style: 'font-weight:600;', text: c.name }),
+                el('td', { className: 'mono', text: auditDone ? String(c.val) : 'Pending (' + c.target + ')' }),
+                el('td', null, [el('span', { className: 'badge ' + (showPending ? 'badge-amber' : c.ok ? 'badge-green' : 'badge-red'), text: showPending ? 'Pending' : c.ok ? 'PASS' : 'ACTION' })])
+              ]);
+            }))
           ])
         ])
       ]),
@@ -1425,7 +1641,7 @@
               el('td', { className: 'mono', style: 'font-weight:600;', text: s.name }),
               el('td', { className: 'mono', style: 'font-size:10.5px;', text: s.sa }),
               el('td', { text: s.auth }),
-              el('td', null, [el('span', { className: 'badge badge-green', text: s.status })])
+              el('td', null, [el('span', { className: 'badge ' + (s.status === 'Compliant' ? 'badge-green' : 'badge-amber'), text: s.status })])
             ])))
           ])
         ])

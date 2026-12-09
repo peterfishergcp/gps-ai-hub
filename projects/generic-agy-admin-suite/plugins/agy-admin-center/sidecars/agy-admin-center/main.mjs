@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.3.1
- * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports; narrow gcloud ADC read-only helper in vertex_live_bridge).
+ * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.4.0
+ * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports; keyless gcloud/ADC REST telemetry in gcp_live_telemetry + Vertex Live in vertex_live_bridge).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-AGY-ADMIN
  */
 import fs from 'node:fs';
@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SidecarApp, Response } from 'sidecar_sdk';
 import { buildInlinedSidecarHtml } from './sidecar_html_inliner.mjs';
+import { fetchLiveProjectSnapshot } from './gcp_live_telemetry.mjs';
 import {
   closeLiveSession,
   getLiveCapabilityStatus,
@@ -34,7 +35,7 @@ const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
 const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
 const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
 
-const PINNED_RELEASE_TAG = 'agy-admin-v1.3.1';
+const PINNED_RELEASE_TAG = 'agy-admin-v1.4.0';
 const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
 const REMOTE_ANNOUNCEMENTS_URL =
   `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/generic-agy-admin-suite/admin-announcements.json`;
@@ -69,14 +70,14 @@ const DEFAULT_PREFS = {
 };
 
 const WHATS_NEW_BANNER = {
-  id: 'agy-admin-2026-12-09-v1-3-1',
-  badge: 'v1.3.1 Release',
+  id: 'agy-admin-2026-12-09-v1-4-0',
+  badge: 'v1.4.0 Release',
   date: '2026-12-09',
-  title: 'AGY Admin Center v1.3.1 — Sidebar Prompt Dispatch, Offline HTML Export & Theme Fixes',
-  body: 'Fixes sidebar startConversation prompt dispatch, eliminates theme double-toggle cancellation, strips live sidecar scripts on standalone HTML download, and adds clipboard fallback plus full 6-tab button verification.',
-  ctaLabel: 'Review Dry-Run',
+  title: 'AGY Admin Center v1.4.0 — 1-Click Keyless Live GCP REST Dashboards',
+  body: 'Adds 1-click keyless Refresh Live (GCP REST) across Discovery Engine, Cloud Run v2, IAM policy primitive roles, Billing, and auto-discovered BigQuery _AllSpans — auto-saved to snapshots with zero manual copy-paste.',
+  ctaLabel: 'Open Dashboards',
   targetTab: 'dashboards',
-  playbookId: 'admin-adoption-dashboard'
+  playbookId: ''
 };
 
 const MWF_DROPS = [
@@ -191,7 +192,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.3.1 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
+    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.4.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/agy-admin-update Check for updates to AGY Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -209,8 +210,8 @@ const PLAYBOOKS = [
     category: 'Analytics & Dashboards',
     risk: 'Read-Only',
     roles: 'Viewer / BigQuery Job User (optional)',
-    summary: 'Collect read-only project metrics (Provisioned -> Active -> MAU funnel, Developer Tools telemetry, Spend, Users, Data Stores, IAM hygiene) and render a standalone or embedded dashboard.',
-    prompt: '/admin-adoption-dashboard Collect read-only adoption, developer metrics, Cloud Run IAP, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and output a metrics JSON snapshot I can import into Admin Center Dashboards.'
+    summary: 'Collect read-only project metrics (Provisioned -> Active -> MAU funnel, _AllSpans telemetry, Spend, Users, Data Stores, IAM hygiene) directly to snapshots/<projectId>.json or refresh 1-click via keyless GCP REST.',
+    prompt: '/admin-adoption-dashboard Collect read-only adoption, developer metrics, Cloud Run IAP, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and write the snapshot directly to ~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<YOUR_PROJECT_ID>.json.'
   }
 ];
 
@@ -530,7 +531,7 @@ function writeConfigAndLayer3(cfgObj) {
     provenance: {
       creator: 'Peter Fisher',
       watermarkId: 'PF-AGY-ADMIN',
-      version: '1.3.1'
+      version: '1.4.0'
     }
   };
   const layer3Json = JSON.stringify(layer3, null, 2) + '\n';
@@ -546,7 +547,7 @@ function writeConfigAndLayer3(cfgObj) {
     `* Runtime Service Account: ${sa}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.3.1 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.4.0 -->'
   ].join('\n') + '\n';
   fs.writeFileSync(HANDOFF_MD_FILE, handoffMd, 'utf-8');
   return { layer3Json, handoffMd };
@@ -609,7 +610,7 @@ function sanitizeAnnouncementsPayload(raw) {
     });
   }
   return {
-    version: String((raw && raw.version) || '1.3.1').slice(0, 24),
+    version: String((raw && raw.version) || '1.4.0').slice(0, 24),
     updatedAt: String((raw && raw.updatedAt) || '').slice(0, 40),
     announcements: safeItems
   };
@@ -625,7 +626,7 @@ function readAnnouncements() {
       }
     } catch {}
   }
-  return { version: '1.3.1', updatedAt: '', announcements: [] };
+  return { version: '1.4.0', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -655,7 +656,7 @@ function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_GITHUB_HOST) {
       return reject(new Error('Blocked non-HTTPS or disallowed host'));
     }
-    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.3.1' } }, (res) => {
+    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.4.0' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error('Too many redirects'));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -768,7 +769,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'AGY Admin Center',
-      version: '1.3.1',
+      version: '1.4.0',
       releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-AGY-ADMIN',
       creator: 'Peter Fisher',
@@ -861,6 +862,48 @@ app.api('/api/snapshots/import', async (payload) => {
   }
   fs.writeFileSync(outPath, serialized + '\n', 'utf-8');
   return { ok: true, snapshot: readSnapshot(pid, cur.region) };
+}, 'POST');
+
+app.api('/api/dashboards/live', async (payload) => {
+  const gcloud = detectGcloudConfigs();
+  const cur = readConfig(gcloud);
+  const pid = String((payload && payload.projectId) || cur.projectId || '').trim();
+  if (!isValidProjectId(pid)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Select or enter a valid GCP Project ID before running live REST refresh.' }), {
+      contentType: 'application/json',
+      status: 400,
+    });
+  }
+  const rawReg = String((payload && payload.region) || cur.region || 'us-east4').trim();
+  const region = isValidRegion(rawReg) ? rawReg : 'us-east4';
+  const windowDays = [7, 30, 90].includes(Number(payload && payload.windowDays)) ? Number(payload.windowDays) : 30;
+
+  const liveRes = await fetchLiveProjectSnapshot(pid, region, windowDays);
+  if (!liveRes.ok || !liveRes.snapshot) {
+    return new Response(JSON.stringify({ ok: false, error: liveRes.error || 'Failed to collect live GCP REST telemetry.' }), {
+      contentType: 'application/json',
+      status: liveRes.status || 500,
+    });
+  }
+
+  const recent = [pid, ...(cur.recentProjects || []).filter((x) => isValidProjectId(x) && x !== pid)].slice(0, 8);
+  const nextCfg = {
+    ...cur,
+    projectId: pid,
+    region,
+    runtimeSa: `agyapp-runtime@${pid}.iam.gserviceaccount.com`,
+    recentProjects: recent,
+    autoDetected: false,
+  };
+  writeConfigAndLayer3(nextCfg);
+
+  ensureDirs();
+  const outPath = path.resolve(SNAPSHOTS_DIR, `${pid}.json`);
+  if (!outPath.startsWith(path.resolve(SNAPSHOTS_DIR) + path.sep)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Invalid snapshot path.' }), { contentType: 'application/json', status: 400 });
+  }
+  fs.writeFileSync(outPath, JSON.stringify(liveRes.snapshot, null, 2) + '\n', 'utf-8');
+  return { ok: true, config: nextCfg, snapshot: liveRes.snapshot, savedTo: outPath };
 }, 'POST');
 
 app.api('/api/tasks/toggle', async (payload) => {
