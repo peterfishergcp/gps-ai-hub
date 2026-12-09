@@ -831,19 +831,35 @@
     ]);
   }
 
-  async function runInAgent(rawPrompt) {
-    const finalPrompt = applyProjectContext(rawPrompt);
+  async function runInAgent(rawPrompt, title) {
+    const finalPrompt = applyProjectContext(rawPrompt).trim();
+    if (!finalPrompt) {
+      showToast('Enter a prompt or pick a playbook first.');
+      return;
+    }
+    const convTitle = title || 'WV Admin Center';
     try {
       if (window.sidecar && window.sidecar.agent) {
-        if (typeof window.sidecar.agent.sendMessage === 'function') {
+        if (window.sidecar.conversationId && typeof window.sidecar.agent.sendMessage === 'function') {
           await window.sidecar.agent.sendMessage(finalPrompt);
-        } else if (typeof window.sidecar.agent.startConversation === 'function') {
-          await window.sidecar.agent.startConversation(finalPrompt);
+          if (window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+            window.sidecar.ui.toggleConversation(window.sidecar.conversationId);
+          }
+          showToast('Sent to Antigravity chat');
+          return;
         }
-        if (window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
-          window.sidecar.ui.toggleConversation();
+        if (typeof window.sidecar.agent.startConversation === 'function') {
+          const created = await window.sidecar.agent.startConversation(finalPrompt, convTitle);
+          if (created && created.conversationId && window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+            window.sidecar.ui.toggleConversation(created.conversationId);
+          }
+          showToast('Started new conversation');
+          return;
         }
-        showToast('Sent to Antigravity chat');
+      }
+      if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+        window.sidecar.ui.toggleConversation('new', { initialPrompt: finalPrompt, title: convTitle });
+        showToast('Opened conversation with prompt');
         return;
       }
     } catch {}
