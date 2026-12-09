@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.4.1
+ * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.5.0
  * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports; keyless gcloud/ADC REST telemetry in gcp_live_telemetry + Vertex Live in vertex_live_bridge).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-AGY-ADMIN
  */
@@ -35,7 +35,7 @@ const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
 const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
 const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
 
-const PINNED_RELEASE_TAG = 'agy-admin-v1.4.1';
+const PINNED_RELEASE_TAG = 'agy-admin-v1.5.0';
 const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
 const REMOTE_ANNOUNCEMENTS_URL =
   `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/generic-agy-admin-suite/admin-announcements.json`;
@@ -70,13 +70,13 @@ const DEFAULT_PREFS = {
 };
 
 const WHATS_NEW_BANNER = {
-  id: 'agy-admin-2026-12-09-v1-4-1',
-  badge: 'v1.4.1 Release',
+  id: 'agy-admin-2026-12-09-v1-5-0',
+  badge: 'v1.5.0 Release',
   date: '2026-12-09',
-  title: 'AGY Admin Center v1.4.1 — Guided Live Telemetry Setup & Zone 3 Polish',
-  body: 'Adds 1-click Set Up Live Telemetry walkthrough plus per-pill Walk Me Through Setup buttons, human-readable pill labels, and clean nullable Zone 3 Deep Audit formatting.',
-  ctaLabel: 'Open Dashboards',
-  targetTab: 'dashboards',
+  title: 'AGY Admin Center v1.5.0 — Live Per-User Tokenomics, Multi-Model & Spend Caps',
+  body: 'Auto-discovers per-user Antigravity BAIC token/WTU/cache metrics, multi-model _AllSpans token counts, Paid vs Free Trial seat pools, Cloud Billing spend caps, and includes a 4-step Zero-PII Setup Guide.',
+  ctaLabel: 'Open Tokenomics',
+  targetTab: 'tokenomics',
   playbookId: ''
 };
 
@@ -192,7 +192,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.4.1 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
+    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.5.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/agy-admin-update Check for updates to AGY Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -371,6 +371,9 @@ function buildDefaultSnapshot(projectId, region) {
     },
     tokenomics: {
       seats: 1558,
+      paidSeats: 1558,
+      trialSeats: 0,
+      isTrialOnly: false,
       listPupmUsd: 30,
       pooledQuotaUsd: 46740,
       mtdPoolBurnUsd: 19420,
@@ -379,8 +382,95 @@ function buildDefaultSnapshot(projectId, region) {
       paygoAboveQuotaEnabled: false,
       allow3pModels: false,
       claudePaygoUsd: 0,
+      claudeTokens: 0,
+      claudeCalls: 0,
       monthlyCloudFloorUsd: 3500,
       perUserSoftCapUsd: 35,
+      singleUserQuotaMultiplier: '1x-10x (GE Console: Usage & spend)',
+      baicSummary: {
+        available: true,
+        mode: 'sample',
+        dataset: '',
+        table: '',
+        uniqueUsers: 3,
+        totalCalls: 1420,
+        totalSessions: 118,
+        inputTokens: 48200000,
+        cachedTokens: 41450000,
+        cacheHitPct: 86.0,
+        outputTokens: 690000,
+        thoughtsTokens: 410000,
+        totalTokens: 49300000,
+        totalWtu: 1640000,
+        estPaygUsd: 3.85,
+        estCacheSavingsUsd: 6.72,
+        anthropic3pCalls: 0,
+        anthropic3pTokens: 0,
+        anthropic3pPaygUsd: 0,
+      },
+      perUserBreakdown: [
+        {
+          user: `policy.director@${dom}`,
+          provider: 'Google',
+          models: ['gemini-4-neon', 'gemini-3.8-flash'],
+          surfaces: ['antigravity_hub'],
+          calls: 680,
+          sessions: 54,
+          inputTokens: 24100000,
+          cachedTokens: 21200000,
+          cacheHitPct: 88.0,
+          outputTokens: 340000,
+          thoughtsTokens: 210000,
+          totalTokens: 24650000,
+          wtu: 890000,
+          estPaygUsd: 2.15,
+          quotaTypes: ['REGULAR_QUOTA'],
+        },
+        {
+          user: `cloud.admin@${dom}`,
+          provider: 'Google',
+          models: ['gemini-4-carbon', 'gemini-4-hydrogen'],
+          surfaces: ['antigravity_cli', 'antigravity_hub'],
+          calls: 490,
+          sessions: 41,
+          inputTokens: 16800000,
+          cachedTokens: 14250000,
+          cacheHitPct: 84.8,
+          outputTokens: 245000,
+          thoughtsTokens: 140000,
+          totalTokens: 17185000,
+          wtu: 520000,
+          estPaygUsd: 1.25,
+          quotaTypes: ['REGULAR_QUOTA'],
+        },
+        {
+          user: `budget.lead@${dom}`,
+          provider: 'Google',
+          models: ['gemini-3.5-flash-lite'],
+          surfaces: ['antigravity_hub'],
+          calls: 250,
+          sessions: 23,
+          inputTokens: 7300000,
+          cachedTokens: 6000000,
+          cacheHitPct: 82.2,
+          outputTokens: 105000,
+          thoughtsTokens: 60000,
+          totalTokens: 7465000,
+          wtu: 230000,
+          estPaygUsd: 0.45,
+          quotaTypes: ['REGULAR_QUOTA'],
+        },
+      ],
+      baicModels: [
+        { model: 'gemini-4-neon', provider: 'Google', source: 'Antigravity (BAIC)', calls: 680, inputTokens: 24100000, cachedTokens: 21200000, cacheHitPct: 88.0, outputTokens: 340000, thoughtsTokens: 210000, totalTokens: 24650000, wtu: 890000, estPaygUsd: 2.15, status: 'Sample Baseline' },
+        { model: 'gemini-4-carbon', provider: 'Google', source: 'Antigravity (BAIC)', calls: 490, inputTokens: 16800000, cachedTokens: 14250000, cacheHitPct: 84.8, outputTokens: 245000, thoughtsTokens: 140000, totalTokens: 17185000, wtu: 520000, estPaygUsd: 1.25, status: 'Sample Baseline' },
+      ],
+      geModels: [
+        { model: 'gemini-3.8-flash', provider: 'Google', source: 'GE (_AllSpans)', calls: 18420, inputTokens: 82400000, cachedTokens: 0, cacheHitPct: 0, outputTokens: 1210000, thoughtsTokens: 0, totalTokens: 83610000, wtu: 0, estPaygUsd: 0, status: 'GA Recommended (1P)' },
+        { model: 'gemini-3.5-flash-lite', provider: 'Google', source: 'GE (_AllSpans)', calls: 9130, inputTokens: 31200000, cachedTokens: 0, cacheHitPct: 0, outputTokens: 540000, thoughtsTokens: 0, totalTokens: 31740000, wtu: 0, estPaygUsd: 0, status: 'GA Recommended (1P)' },
+      ],
+      geSummary: { available: true, dataset: 'sample', calls: 27550, llmSpans: 27550, inputTokens: 113600000, outputTokens: 1750000, totalTokens: 115350000 },
+      spendCaps: { status: 'sample', aiCap: null, cloudRunCap: null, projectBudgets: [], billingAccountWideCount: 0, error: '' },
       thirdPartyModels: [
         { name: 'Claude Opus 5.5 (Max)', enabled: false },
         { name: 'Claude Opus 5.5 (High)', enabled: false },
@@ -392,9 +482,9 @@ function buildDefaultSnapshot(projectId, region) {
         { name: 'Claude Sonnet 5.5 (Low)', enabled: false }
       ],
       models: [
-        { model: 'gemini-3.8-flash', calls: 18420, status: 'GA Recommended (1P)' },
-        { model: 'gemini-3.5-flash-lite', calls: 9130, status: 'GA Recommended (1P)' },
-        { model: 'gemini-2.5-pro', calls: 1120, status: 'Audit Before Disable' }
+        { model: 'gemini-3.8-flash', source: 'GE (_AllSpans)', calls: 18420, inputTokens: 82400000, outputTokens: 1210000, totalTokens: 83610000, status: 'GA Recommended (1P)' },
+        { model: 'gemini-3.5-flash-lite', source: 'GE (_AllSpans)', calls: 9130, inputTokens: 31200000, outputTokens: 540000, totalTokens: 31740000, status: 'GA Recommended (1P)' },
+        { model: 'gemini-2.5-pro', source: 'GE (_AllSpans)', calls: 1120, inputTokens: 4100000, outputTokens: 120000, totalTokens: 4220000, status: 'Audit Before Disable' }
       ]
     }
   };
@@ -531,7 +621,7 @@ function writeConfigAndLayer3(cfgObj) {
     provenance: {
       creator: 'Peter Fisher',
       watermarkId: 'PF-AGY-ADMIN',
-      version: '1.4.1'
+      version: '1.5.0'
     }
   };
   const layer3Json = JSON.stringify(layer3, null, 2) + '\n';
@@ -547,7 +637,7 @@ function writeConfigAndLayer3(cfgObj) {
     `* Runtime Service Account: ${sa}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.4.1 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.5.0 -->'
   ].join('\n') + '\n';
   fs.writeFileSync(HANDOFF_MD_FILE, handoffMd, 'utf-8');
   return { layer3Json, handoffMd };
@@ -610,7 +700,7 @@ function sanitizeAnnouncementsPayload(raw) {
     });
   }
   return {
-    version: String((raw && raw.version) || '1.4.1').slice(0, 24),
+    version: String((raw && raw.version) || '1.5.0').slice(0, 24),
     updatedAt: String((raw && raw.updatedAt) || '').slice(0, 40),
     announcements: safeItems
   };
@@ -626,7 +716,7 @@ function readAnnouncements() {
       }
     } catch {}
   }
-  return { version: '1.4.1', updatedAt: '', announcements: [] };
+  return { version: '1.5.0', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -656,7 +746,7 @@ function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_GITHUB_HOST) {
       return reject(new Error('Blocked non-HTTPS or disallowed host'));
     }
-    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.4.1' } }, (res) => {
+    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.5.0' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error('Too many redirects'));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -769,7 +859,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'AGY Admin Center',
-      version: '1.4.1',
+      version: '1.5.0',
       releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-AGY-ADMIN',
       creator: 'Peter Fisher',

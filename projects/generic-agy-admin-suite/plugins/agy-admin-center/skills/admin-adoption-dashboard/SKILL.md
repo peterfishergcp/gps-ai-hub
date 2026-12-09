@@ -8,18 +8,49 @@ description: Collects read-only project metrics (Provisioned -> Active -> MAU ac
 **Category:** Project-Wide Analytics & Dashboards | **Risk Level:** Read-Only | **Origin:** `PF-AGY-ADMIN`
 
 ## Step 1: Collect Metrics (1-Click Live GCP REST or Direct Snapshot Write)
-1. **Recommended (1-Click Zero-Copy-Paste):** Click **`Refresh Live (GCP REST)`** in **`AGY Admin Center -> Dashboards`** to pull read-only Discovery Engine (`licenseConfigs`, `userLicenses`, `engines`, `dataStores`), Cloud Run v2, IAM policy primitive role counts, Cloud Billing, and auto-discovered BigQuery `_AllSpans` telemetry via keyless workstation `gcloud` / ADC auth — auto-saved to `~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<projectId>.json`.
-2. **Agent-Driven Direct Snapshot Write (Deep Audit):** Gather strictly read-only metrics (`gcloud run services list --limit=50`, `gcloud projects get-iam-policy`, Discovery Engine REST APIs, optional parameterized read-only BigQuery SQL with `maximumBytesBilled=1073741824` cap) and write the validated JSON snapshot **directly** to:
-   `~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<projectId>.json`
-   so `AGY Admin Center -> Dashboards` and `Security` load it immediately on refresh without manual JSON copy-paste (`Import JSON` remains available as an offline fallback).
-3. **Optional Standalone HTML Export:** Render deterministically via the bundled zero-clipping script:
+1. **Recommended (1-Click Zero-Copy-Paste):** Click **`Refresh Live (GCP REST)`** in **`AGY Admin Center -> Dashboards`** or **`Tokenomics`** to pull read-only:
+   - Discovery Engine (`licenseConfigs` with strict `freeTrial` Paid vs Trial separation, `userLicenses`, `engines`, `dataStores` + SDP),
+   - Cloud Run v2 & Resource Manager (`v1:getIamPolicy` primitive role counts + `v3` projectNumber),
+   - Cloud Billing (`billingInfo` + read-only `billingbudgets.googleapis.com/v1/<billingAccount>/budgets` Spend Caps on Vertex AI `services/C7E2-9256-1C43` and Cloud Run `services/152E-C115-5142`),
+   - Auto-discovered BigQuery `_AllSpans` (span volumes + multi-model `gen_ai.request.model` input/output token totals),
+   - Auto-discovered per-user Antigravity / BAIC Tokenomics across: (a) any `businessaicode_googleapis_com_inference_response` BigQuery table, (b) Log Analytics `_AllLogs`, or (c) Cloud Logging `entries:list` fallback probe.
+   Results are auto-saved to `~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<projectId>.json`.
+2. **Official Token Counting Rule:** NEVER add `cachedContentTokenCount` onto `promptTokenCount` — `cachedContentTokenCount` is already a subset of `promptTokenCount`, and `totalTokenCount` is authoritative. Never multiply `freeTrial: true` license seats by list PUPM USD.
+3. **Agent-Driven Direct Snapshot Write (Deep Audit):** Gather strictly read-only metrics and write the validated JSON snapshot directly to `~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<projectId>.json` (`Import JSON` remains available as an offline fallback).
+4. **Optional Standalone HTML Export:** Render deterministically via the bundled zero-clipping script:
    ```bash
    node ~/.gemini/config/plugins/agy-admin-center/skills/admin-adoption-dashboard/scripts/render_adoption_dashboard.mjs \
      --out ~/.gemini/antigravity/plugin_data/agy-admin/dashboards/adoption_dashboard.html \
      --data ~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<projectId>.json
    ```
 
-## Step 2: Mandatory Zero-Clipping Visual & Security Rules
+## Step 2: New-Customer Zero-PII Token Logging & Spend Caps Setup (Dry-Run First)
+Always inspect read-only first, print exact commands + rollback commands, and pause for explicit admin approval before running mutating commands:
+1. **Enable Zero-PII Metadata Logging (Console):** Open **Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings** and set **Metadata logging -> Enabled**. Keep **Prompts & responses logging OFF** unless formally approved for eDiscovery.
+2. **Route `businessaicode.googleapis.com/inference_response` to BigQuery:**
+   - **Option A (`_Default` bucket Observability Log Analytics upgrade + link):**
+     ```bash
+     gcloud logging buckets update _Default --location=global --enable-analytics --project=<YOUR_PROJECT_ID>
+     gcloud logging links create default_logs_link --bucket=_Default --location=global --project=<YOUR_PROJECT_ID>
+     ```
+   - **Option B (>30d dedicated FinOps dataset + sink + writerIdentity `roles/bigquery.dataEditor`):**
+     ```bash
+     bq mk --dataset <YOUR_PROJECT_ID>:ai_token_analytics
+     gcloud logging sinks create ai-token-usage-bq-sink \
+       bigquery.googleapis.com/projects/<YOUR_PROJECT_ID>/datasets/ai_token_analytics \
+       --log-filter='logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response"' \
+       --use-partitioned-tables \
+       --project=<YOUR_PROJECT_ID>
+     ```
+3. **Link Cloud Trace `_AllSpans` to BigQuery:**
+   ```bash
+   gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>
+   ```
+4. **Configure Project Monthly Spend Caps & Single-User Quota Limit:**
+   - Dry-run enable `billingbudgets.googleapis.com` (`gcloud services enable billingbudgets.googleapis.com --project=<YOUR_PROJECT_ID>`).
+   - In Console **Gemini Enterprise -> Usage & spend -> Usage**, set **Project monthly spend limit** for Vertex AI (`aiplatform.googleapis.com` / `services/C7E2-9256-1C43`) + optional Cloud Run (`run.googleapis.com` / `services/152E-C115-5142`) and configure the **Single-User Quota Multiplier (`1x-10x`)** (note: customers on reseller-managed billing accounts may need the reseller or subaccount admin to create Cloud Billing budgets).
+
+## Step 3: Mandatory Zero-Clipping Visual & Security Rules
 - Never place centered/white text inside narrow proportional funnel bars — always render full-width horizontal tracks with labels, counts, and `%` badges cleanly outside the fill bar.
 - Auto-flag any cohort with `>1,000` provisioned seats and `<10%` active seats as an **Activation Blocker**.
 - Construct all DOM nodes via `document.createElement` and `textContent`; reject any write SQL (`DROP`, `DELETE`, `UPDATE`, `INSERT`, `ALTER`, `TRUNCATE`).

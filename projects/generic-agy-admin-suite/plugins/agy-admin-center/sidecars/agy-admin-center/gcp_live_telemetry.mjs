@@ -285,22 +285,33 @@ function buildAllSpansQueries(projectId, datasetId) {
     `FROM ${fqTable} ` +
     `WHERE start_time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL @windowDays DAY) ` +
     `GROUP BY name ORDER BY span_count DESC LIMIT 12`;
-  return { safeDs, summarySql, dailySql, topOpsSql };
+  const modelsSql =
+    `SELECT COALESCE(NULLIF(STRING(attributes['gen_ai.request.model']), ''), ` +
+    `CASE WHEN STARTS_WITH(name, 'generate_content ') THEN SUBSTR(name, 18) END) AS model, ` +
+    `COUNT(*) AS calls, ` +
+    `SUM(COALESCE(SAFE_CAST(STRING(attributes['gen_ai.usage.input_tokens']) AS INT64), 0)) AS input_tokens, ` +
+    `SUM(COALESCE(SAFE_CAST(STRING(attributes['gen_ai.usage.output_tokens']) AS INT64), 0)) AS output_tokens ` +
+    `FROM ${fqTable} ` +
+    `WHERE start_time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL @windowDays DAY) ` +
+    `AND (attributes['gen_ai.request.model'] IS NOT NULL OR STARTS_WITH(name, 'generate_content ')) ` +
+    `GROUP BY model ORDER BY calls DESC LIMIT 25`;
+  return { safeDs, summarySql, dailySql, topOpsSql, modelsSql };
 }
 
 async function queryAllSpansWithAutoDiscovery(cleanProj, accessToken, days) {
   const encProj = encodeURIComponent(cleanProj);
-  const { summarySql, dailySql, topOpsSql } = buildAllSpansQueries(cleanProj, 'trace_link');
+  const { summarySql, dailySql, topOpsSql, modelsSql } = buildAllSpansQueries(cleanProj, 'trace_link');
 
-  const [sumInit, topInit, dailyInit, dsListRes] = await Promise.all([
+  const [sumInit, topInit, dailyInit, modInit, dsListRes] = await Promise.all([
     runProjectReadOnlyBq(cleanProj, accessToken, summarySql, days),
     runProjectReadOnlyBq(cleanProj, accessToken, topOpsSql, days),
     runProjectReadOnlyBq(cleanProj, accessToken, dailySql, days),
-    gcpJsonCall(`https://bigquery.googleapis.com/bigquery/v2/projects/${encProj}/datasets?maxResults=50`, accessToken, cleanProj),
+    runProjectReadOnlyBq(cleanProj, accessToken, modelsSql, days),
+    gcpJsonCall(`https://bigquery.googleapis.com/bigquery/v2/projects/${encProj}/datasets?maxResults=100`, accessToken, cleanProj),
   ]);
 
   if (sumInit.ok) {
-    return { dataset: 'trace_link', sumRes: sumInit, topRes: topInit, dailyRes: dailyInit, dsListRes };
+    return { dataset: 'trace_link', sumRes: sumInit, topRes: topInit, dailyRes: dailyInit, modRes: modInit, dsListRes };
   }
 
   const rawDs = dsListRes.ok && Array.isArray(dsListRes.data.datasets) ? dsListRes.data.datasets : [];
@@ -311,7 +322,7 @@ async function queryAllSpansWithAutoDiscovery(cleanProj, accessToken, days) {
       const score = (x) => (/trace|otel|span|telemetry|observability|gemini/i.test(x) ? 0 : 1);
       return score(a) - score(b);
     })
-    .slice(0, 6);
+    .slice(0, 8);
 
   if (candidateIds.length > 0) {
     const probes = await Promise.all(
@@ -326,18 +337,569 @@ async function queryAllSpansWithAutoDiscovery(cleanProj, accessToken, days) {
     const matched = probes.find((p) => p.ok);
     if (matched) {
       const q = buildAllSpansQueries(cleanProj, matched.dsId);
-      const [sumRes, topRes, dailyRes] = await Promise.all([
+      const [sumRes, topRes, dailyRes, modRes] = await Promise.all([
         runProjectReadOnlyBq(cleanProj, accessToken, q.summarySql, days),
         runProjectReadOnlyBq(cleanProj, accessToken, q.topOpsSql, days),
         runProjectReadOnlyBq(cleanProj, accessToken, q.dailySql, days),
+        runProjectReadOnlyBq(cleanProj, accessToken, q.modelsSql, days),
       ]);
       if (sumRes.ok) {
-        return { dataset: matched.dsId, sumRes, topRes, dailyRes, dsListRes };
+        return { dataset: matched.dsId, sumRes, topRes, dailyRes, modRes, dsListRes };
       }
     }
   }
 
-  return { dataset: '', sumRes: sumInit, topRes: topInit, dailyRes: dailyInit, dsListRes };
+  return { dataset: '', sumRes: sumInit, topRes: topInit, dailyRes: dailyInit, modRes: modInit, dsListRes };
+}
+
+function splitDistinctList(rawStr) {
+  if (!rawStr) return [];
+  return String(rawStr)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function stripUserPrefix(rawUser) {
+  const cleaned = String(rawUser || 'unknown').replace(/^user:/i, '').trim();
+  return cleaned || 'unknown';
+}
+
+function estimatePromptCacheSavingsUsd(inputTokens, cachedTokens, outputTokens, thoughtsTokens, estPaygUsd) {
+  if (!cachedTokens || cachedTokens <= 0) return 0;
+  const uncachedInput = Math.max(0, Number(inputTokens || 0) - Number(cachedTokens || 0));
+  const weightedUnitsM = (uncachedInput + 0.1 * cachedTokens + 4 * (Number(outputTokens || 0) + Number(thoughtsTokens || 0))) / 1_000_000;
+  const impliedInputRate = estPaygUsd > 0 && weightedUnitsM > 0.05
+    ? Math.min(3.0, Math.max(0.18, estPaygUsd / weightedUnitsM))
+    : 0.18;
+  return Number(((cachedTokens / 1_000_000) * impliedInputRate * 0.9).toFixed(2));
+}
+
+function finalizeBaicAggregation({ mode, dataset = '', table = '', userRows = [], modelRows = [], probeNote = '' }) {
+  const perUserBreakdown = userRows.map((u) => {
+    const inputTokens = Math.max(0, Number(u.inputTokens || 0));
+    const cachedTokens = Math.max(0, Math.min(inputTokens, Number(u.cachedTokens || 0)));
+    const outputTokens = Math.max(0, Number(u.outputTokens || 0));
+    const thoughtsTokens = Math.max(0, Number(u.thoughtsTokens || 0));
+    // Official counting rule: totalTokenCount is authoritative (cachedContentTokenCount is already a subset of promptTokenCount)
+    const authoritativeTotal = Number(u.totalTokens || 0) > 0 ? Number(u.totalTokens) : (inputTokens + outputTokens + thoughtsTokens);
+    const cacheHitPct = inputTokens > 0 ? Number(((cachedTokens / inputTokens) * 100).toFixed(1)) : 0;
+    return {
+      user: stripUserPrefix(u.userId),
+      rawUserId: String(u.userId || ''),
+      provider: String(u.provider || 'Google'),
+      models: Array.isArray(u.models) ? u.models : splitDistinctList(u.models),
+      surfaces: Array.isArray(u.surfaces) ? u.surfaces : splitDistinctList(u.surfaces),
+      calls: Number(u.calls || 0),
+      sessions: Number(u.sessions || 0),
+      inputTokens,
+      cachedTokens,
+      cacheHitPct,
+      outputTokens,
+      thoughtsTokens,
+      totalTokens: authoritativeTotal,
+      wtu: Number(u.wtu || 0),
+      estPaygUsd: Number(Number(u.estPaygUsd || 0).toFixed(2)),
+      quotaTypes: Array.isArray(u.quotaTypes) ? u.quotaTypes : splitDistinctList(u.quotaTypes),
+    };
+  });
+
+  const baicModels = modelRows.map((m) => {
+    const inputTokens = Math.max(0, Number(m.inputTokens || 0));
+    const cachedTokens = Math.max(0, Math.min(inputTokens, Number(m.cachedTokens || 0)));
+    const outputTokens = Math.max(0, Number(m.outputTokens || 0));
+    const thoughtsTokens = Math.max(0, Number(m.thoughtsTokens || 0));
+    const authoritativeTotal = Number(m.totalTokens || 0) > 0 ? Number(m.totalTokens) : (inputTokens + outputTokens + thoughtsTokens);
+    const cacheHitPct = inputTokens > 0 ? Number(((cachedTokens / inputTokens) * 100).toFixed(1)) : 0;
+    const provider = String(m.provider || 'Google');
+    return {
+      model: String(m.model || 'unknown'),
+      provider,
+      source: 'Antigravity (BAIC)',
+      calls: Number(m.calls || 0),
+      inputTokens,
+      cachedTokens,
+      cacheHitPct,
+      outputTokens,
+      thoughtsTokens,
+      totalTokens: authoritativeTotal,
+      wtu: Number(m.wtu || 0),
+      estPaygUsd: Number(Number(m.estPaygUsd || 0).toFixed(2)),
+      status: provider.toLowerCase() === 'google' ? 'Live BAIC Telemetry (1P)' : `Live BAIC 3P (${provider})`,
+    };
+  });
+
+  const uniqueUsersSet = new Set(perUserBreakdown.map((u) => u.user));
+  const totalCalls = perUserBreakdown.reduce((acc, u) => acc + u.calls, 0);
+  const totalSessions = perUserBreakdown.reduce((acc, u) => acc + u.sessions, 0);
+  const inputTokens = perUserBreakdown.reduce((acc, u) => acc + u.inputTokens, 0);
+  const cachedTokens = perUserBreakdown.reduce((acc, u) => acc + u.cachedTokens, 0);
+  const outputTokens = perUserBreakdown.reduce((acc, u) => acc + u.outputTokens, 0);
+  const thoughtsTokens = perUserBreakdown.reduce((acc, u) => acc + u.thoughtsTokens, 0);
+  const totalTokens = perUserBreakdown.reduce((acc, u) => acc + u.totalTokens, 0);
+  const totalWtu = perUserBreakdown.reduce((acc, u) => acc + u.wtu, 0);
+  const estPaygUsd = Number(perUserBreakdown.reduce((acc, u) => acc + u.estPaygUsd, 0).toFixed(2));
+  const cacheHitPct = inputTokens > 0 ? Number(((cachedTokens / inputTokens) * 100).toFixed(1)) : 0;
+
+  let anthropic3pCalls = 0;
+  let anthropic3pTokens = 0;
+  let anthropic3pPaygUsd = 0;
+  for (const row of perUserBreakdown) {
+    if (String(row.provider || 'Google').toLowerCase() !== 'google') {
+      anthropic3pCalls += row.calls;
+      anthropic3pTokens += row.totalTokens;
+      anthropic3pPaygUsd += row.estPaygUsd;
+    }
+  }
+  anthropic3pPaygUsd = Number(anthropic3pPaygUsd.toFixed(2));
+
+  const estCacheSavingsUsd = estimatePromptCacheSavingsUsd(inputTokens, cachedTokens, outputTokens, thoughtsTokens, estPaygUsd);
+  const available = mode !== 'not-configured' && (perUserBreakdown.length > 0 || baicModels.length > 0 || totalCalls > 0);
+
+  return {
+    summary: {
+      available,
+      mode,
+      dataset,
+      table,
+      probeNote,
+      uniqueUsers: uniqueUsersSet.size,
+      totalCalls,
+      totalSessions,
+      inputTokens,
+      cachedTokens,
+      cacheHitPct,
+      outputTokens,
+      thoughtsTokens,
+      totalTokens,
+      totalWtu: Math.round(totalWtu),
+      estPaygUsd,
+      estCacheSavingsUsd,
+      anthropic3pCalls,
+      anthropic3pTokens,
+      anthropic3pPaygUsd,
+    },
+    perUserBreakdown,
+    baicModels,
+  };
+}
+
+function buildBaicBqQueries(projectId, datasetId, tableName) {
+  const safeDs = BQ_IDENT_RE.test(datasetId) ? datasetId : '';
+  const fqTable = `\`${projectId}.${safeDs}.${tableName}\``;
+  const isAllLogs = tableName === '_AllLogs';
+  const colUser = isAllLogs ? "COALESCE(JSON_VALUE(labels.user_id), 'unknown')" : "COALESCE(labels.user_id, 'unknown')";
+  const colProv = isAllLogs ? "COALESCE(JSON_VALUE(labels.model_provider), 'Google')" : "COALESCE(labels.model_provider, 'Google')";
+  const colModel = isAllLogs ? "COALESCE(JSON_VALUE(labels.model), 'unknown')" : "COALESCE(labels.model, 'unknown')";
+  const colClient = isAllLogs ? 'NULLIF(JSON_VALUE(labels.client_name), \'\')' : 'NULLIF(labels.client_name, \'\')';
+  const colTraj = isAllLogs ? 'JSON_VALUE(labels.trajectory_id)' : 'labels.trajectory_id';
+  const colQuota = isAllLogs
+    ? 'NULLIF(JSON_VALUE(json_payload.metadata.quotaType), \'\')'
+    : 'NULLIF(jsonpayload_v1_inferenceresponselog.metadata.quotaType, \'\')';
+  const colPromptTok = isAllLogs
+    ? 'SAFE_CAST(JSON_VALUE(json_payload.metadata.promptTokenCount) AS INT64)'
+    : 'SAFE_CAST(jsonpayload_v1_inferenceresponselog.metadata.promptTokenCount AS INT64)';
+  const colCachedTok = isAllLogs
+    ? 'SAFE_CAST(JSON_VALUE(json_payload.metadata.cachedContentTokenCount) AS INT64)'
+    : 'SAFE_CAST(jsonpayload_v1_inferenceresponselog.metadata.cachedContentTokenCount AS INT64)';
+  const colCandTok = isAllLogs
+    ? 'SAFE_CAST(JSON_VALUE(json_payload.metadata.candidatesTokenCount) AS INT64)'
+    : 'SAFE_CAST(jsonpayload_v1_inferenceresponselog.metadata.candidatesTokenCount AS INT64)';
+  const colThoughtTok = isAllLogs
+    ? 'SAFE_CAST(JSON_VALUE(json_payload.metadata.thoughtsTokenCount) AS INT64)'
+    : 'SAFE_CAST(jsonpayload_v1_inferenceresponselog.metadata.thoughtsTokenCount AS INT64)';
+  const colTotalTok = isAllLogs
+    ? 'SAFE_CAST(JSON_VALUE(json_payload.metadata.totalTokenCount) AS INT64)'
+    : 'SAFE_CAST(jsonpayload_v1_inferenceresponselog.metadata.totalTokenCount AS INT64)';
+  const colWtu = isAllLogs
+    ? 'SAFE_CAST(JSON_VALUE(json_payload.metadata.quotaUnitsConsumedWtu) AS FLOAT64)'
+    : 'SAFE_CAST(jsonpayload_v1_inferenceresponselog.metadata.quotaUnitsConsumedWtu AS FLOAT64)';
+  const colPayg = isAllLogs
+    ? 'SAFE_CAST(JSON_VALUE(json_payload.metadata.estimatedPaygCostUsd) AS FLOAT64)'
+    : 'SAFE_CAST(jsonpayload_v1_inferenceresponselog.metadata.estimatedPaygCostUsd AS FLOAT64)';
+  const whereExtra = isAllLogs ? " AND log_id = 'businessaicode.googleapis.com/inference_response'" : '';
+
+  const userSql =
+    `SELECT ${colUser} AS user_id, ${colProv} AS provider, ` +
+    `COUNT(*) AS calls, COUNT(DISTINCT ${colTraj}) AS sessions, ` +
+    `STRING_AGG(DISTINCT NULLIF(${colModel}, 'unknown'), ',') AS models, ` +
+    `STRING_AGG(DISTINCT ${colClient}, ',') AS surfaces, ` +
+    `STRING_AGG(DISTINCT ${colQuota}, ',') AS quota_types, ` +
+    `SUM(COALESCE(${colPromptTok}, 0)) AS input_tokens, ` +
+    `SUM(COALESCE(${colCachedTok}, 0)) AS cached_tokens, ` +
+    `SUM(COALESCE(${colCandTok}, 0)) AS output_tokens, ` +
+    `SUM(COALESCE(${colThoughtTok}, 0)) AS thoughts_tokens, ` +
+    `SUM(COALESCE(${colTotalTok}, 0)) AS total_tokens, ` +
+    `SUM(COALESCE(${colWtu}, 0)) AS wtu, ` +
+    `SUM(COALESCE(${colPayg}, 0)) AS payg_usd ` +
+    `FROM ${fqTable} ` +
+    `WHERE timestamp >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL @windowDays DAY)${whereExtra} ` +
+    `GROUP BY user_id, provider ORDER BY total_tokens DESC LIMIT 100`;
+
+  const modelSql =
+    `SELECT ${colModel} AS model, ${colProv} AS provider, COUNT(*) AS calls, ` +
+    `SUM(COALESCE(${colPromptTok}, 0)) AS input_tokens, ` +
+    `SUM(COALESCE(${colCachedTok}, 0)) AS cached_tokens, ` +
+    `SUM(COALESCE(${colCandTok}, 0)) AS output_tokens, ` +
+    `SUM(COALESCE(${colThoughtTok}, 0)) AS thoughts_tokens, ` +
+    `SUM(COALESCE(${colTotalTok}, 0)) AS total_tokens, ` +
+    `SUM(COALESCE(${colWtu}, 0)) AS wtu, ` +
+    `SUM(COALESCE(${colPayg}, 0)) AS payg_usd ` +
+    `FROM ${fqTable} ` +
+    `WHERE timestamp >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL @windowDays DAY)${whereExtra} ` +
+    `GROUP BY model, provider ORDER BY total_tokens DESC LIMIT 30`;
+
+  return { userSql, modelSql };
+}
+
+function mapBaicUserBqRows(rows) {
+  return (Array.isArray(rows) ? rows : []).map((r) => ({
+    userId: String(r.f?.[0]?.v || 'unknown'),
+    provider: String(r.f?.[1]?.v || 'Google'),
+    calls: Number(r.f?.[2]?.v || 0),
+    sessions: Number(r.f?.[3]?.v || 0),
+    models: splitDistinctList(r.f?.[4]?.v),
+    surfaces: splitDistinctList(r.f?.[5]?.v),
+    quotaTypes: splitDistinctList(r.f?.[6]?.v),
+    inputTokens: Number(r.f?.[7]?.v || 0),
+    cachedTokens: Number(r.f?.[8]?.v || 0),
+    outputTokens: Number(r.f?.[9]?.v || 0),
+    thoughtsTokens: Number(r.f?.[10]?.v || 0),
+    totalTokens: Number(r.f?.[11]?.v || 0),
+    wtu: Number(r.f?.[12]?.v || 0),
+    estPaygUsd: Number(r.f?.[13]?.v || 0),
+  }));
+}
+
+function mapBaicModelBqRows(rows) {
+  return (Array.isArray(rows) ? rows : []).map((r) => ({
+    model: String(r.f?.[0]?.v || 'unknown'),
+    provider: String(r.f?.[1]?.v || 'Google'),
+    calls: Number(r.f?.[2]?.v || 0),
+    inputTokens: Number(r.f?.[3]?.v || 0),
+    cachedTokens: Number(r.f?.[4]?.v || 0),
+    outputTokens: Number(r.f?.[5]?.v || 0),
+    thoughtsTokens: Number(r.f?.[6]?.v || 0),
+    totalTokens: Number(r.f?.[7]?.v || 0),
+    wtu: Number(r.f?.[8]?.v || 0),
+    estPaygUsd: Number(r.f?.[9]?.v || 0),
+  }));
+}
+
+function aggregateCloudLoggingEntries(entries) {
+  const userMap = new Map();
+  const modelMap = new Map();
+  for (const e of Array.isArray(entries) ? entries : []) {
+    const lbl = (e && e.labels) || {};
+    const meta = (e && e.jsonPayload && e.jsonPayload.metadata) || {};
+    const userId = String(lbl.user_id || 'unknown');
+    const provider = String(lbl.model_provider || 'Google');
+    const model = String(lbl.model || 'unknown');
+    const clientName = String(lbl.client_name || '');
+    const trajectoryId = String(lbl.trajectory_id || '');
+    const quotaType = String(meta.quotaType || '');
+    const inputTokens = Number(meta.promptTokenCount || 0) || 0;
+    const cachedTokens = Number(meta.cachedContentTokenCount || 0) || 0;
+    const outputTokens = Number(meta.candidatesTokenCount || 0) || 0;
+    const thoughtsTokens = Number(meta.thoughtsTokenCount || 0) || 0;
+    const totalTokens = Number(meta.totalTokenCount || 0) || (inputTokens + outputTokens + thoughtsTokens);
+    const wtu = Number(meta.quotaUnitsConsumedWtu || 0) || 0;
+    const estPaygUsd = Number(meta.estimatedPaygCostUsd || 0) || 0;
+
+    const uKey = `${userId}::${provider}`;
+    if (!userMap.has(uKey)) {
+      userMap.set(uKey, {
+        userId,
+        provider,
+        calls: 0,
+        sessionsSet: new Set(),
+        modelsSet: new Set(),
+        surfacesSet: new Set(),
+        quotaTypesSet: new Set(),
+        inputTokens: 0,
+        cachedTokens: 0,
+        outputTokens: 0,
+        thoughtsTokens: 0,
+        totalTokens: 0,
+        wtu: 0,
+        estPaygUsd: 0,
+      });
+    }
+    const uAcc = userMap.get(uKey);
+    uAcc.calls += 1;
+    if (trajectoryId) uAcc.sessionsSet.add(trajectoryId);
+    if (model && model !== 'unknown') uAcc.modelsSet.add(model);
+    if (clientName) uAcc.surfacesSet.add(clientName);
+    if (quotaType) uAcc.quotaTypesSet.add(quotaType);
+    uAcc.inputTokens += inputTokens;
+    uAcc.cachedTokens += cachedTokens;
+    uAcc.outputTokens += outputTokens;
+    uAcc.thoughtsTokens += thoughtsTokens;
+    uAcc.totalTokens += totalTokens;
+    uAcc.wtu += wtu;
+    uAcc.estPaygUsd += estPaygUsd;
+
+    const mKey = `${model}::${provider}`;
+    if (!modelMap.has(mKey)) {
+      modelMap.set(mKey, {
+        model,
+        provider,
+        calls: 0,
+        inputTokens: 0,
+        cachedTokens: 0,
+        outputTokens: 0,
+        thoughtsTokens: 0,
+        totalTokens: 0,
+        wtu: 0,
+        estPaygUsd: 0,
+      });
+    }
+    const mAcc = modelMap.get(mKey);
+    mAcc.calls += 1;
+    mAcc.inputTokens += inputTokens;
+    mAcc.cachedTokens += cachedTokens;
+    mAcc.outputTokens += outputTokens;
+    mAcc.thoughtsTokens += thoughtsTokens;
+    mAcc.totalTokens += totalTokens;
+    mAcc.wtu += wtu;
+    mAcc.estPaygUsd += estPaygUsd;
+  }
+
+  const userRows = Array.from(userMap.values())
+    .map((u) => ({
+      userId: u.userId,
+      provider: u.provider,
+      calls: u.calls,
+      sessions: u.sessionsSet.size,
+      models: Array.from(u.modelsSet),
+      surfaces: Array.from(u.surfacesSet),
+      quotaTypes: Array.from(u.quotaTypesSet),
+      inputTokens: u.inputTokens,
+      cachedTokens: u.cachedTokens,
+      outputTokens: u.outputTokens,
+      thoughtsTokens: u.thoughtsTokens,
+      totalTokens: u.totalTokens,
+      wtu: u.wtu,
+      estPaygUsd: u.estPaygUsd,
+    }))
+    .sort((a, b) => b.totalTokens - a.totalTokens);
+
+  const modelRows = Array.from(modelMap.values()).sort((a, b) => b.totalTokens - a.totalTokens);
+  return { userRows, modelRows };
+}
+
+async function discoverBaicTokenomics(cleanProj, accessToken, days, dsListRes) {
+  const encProj = encodeURIComponent(cleanProj);
+  const rawDs = dsListRes && dsListRes.ok && Array.isArray(dsListRes.data.datasets) ? dsListRes.data.datasets : [];
+  const allDsIds = rawDs
+    .map((d) => String((d.datasetReference && d.datasetReference.datasetId) || ''))
+    .filter((id) => id && BQ_IDENT_RE.test(id));
+
+  // Tier (a): Auto-discover ANY table named businessaicode_googleapis_com_inference_response
+  const baicCandidates = [...allDsIds]
+    .sort((a, b) => {
+      const s = (x) => (/ediscovery|token|antigravity|baic|analytics|finops|audit|telemetry/i.test(x) ? 0 : 1);
+      return s(a) - s(b);
+    })
+    .slice(0, 14);
+
+  if (baicCandidates.length > 0) {
+    const baicProbes = await Promise.all(
+      baicCandidates.map((dsId) =>
+        gcpJsonCall(
+          `https://bigquery.googleapis.com/bigquery/v2/projects/${encProj}/datasets/${encodeURIComponent(dsId)}/tables/businessaicode_googleapis_com_inference_response`,
+          accessToken,
+          cleanProj
+        ).then((r) => ({ dsId, ok: r.ok }))
+      )
+    );
+    const matchedBaic = baicProbes.find((p) => p.ok);
+    if (matchedBaic) {
+      const q = buildBaicBqQueries(cleanProj, matchedBaic.dsId, 'businessaicode_googleapis_com_inference_response');
+      const [uRes, mRes] = await Promise.all([
+        runProjectReadOnlyBq(cleanProj, accessToken, q.userSql, days),
+        runProjectReadOnlyBq(cleanProj, accessToken, q.modelSql, days),
+      ]);
+      if (uRes.ok || mRes.ok) {
+        return finalizeBaicAggregation({
+          mode: 'bq-export',
+          dataset: matchedBaic.dsId,
+          table: 'businessaicode_googleapis_com_inference_response',
+          userRows: mapBaicUserBqRows(uRes.rows),
+          modelRows: mapBaicModelBqRows(mRes.rows),
+        });
+      }
+    }
+  }
+
+  // Tier (b): Log Analytics _AllLogs table fallback
+  const logDsCandidates = [...allDsIds]
+    .sort((a, b) => {
+      const s = (x) => (/log|default|observability|analytics|telemetry|trace/i.test(x) ? 0 : 1);
+      return s(a) - s(b);
+    })
+    .slice(0, 8);
+
+  if (logDsCandidates.length > 0) {
+    const logProbes = await Promise.all(
+      logDsCandidates.map((dsId) =>
+        gcpJsonCall(
+          `https://bigquery.googleapis.com/bigquery/v2/projects/${encProj}/datasets/${encodeURIComponent(dsId)}/tables/_AllLogs`,
+          accessToken,
+          cleanProj
+        ).then((r) => ({ dsId, ok: r.ok }))
+      )
+    );
+    const matchedAllLogs = logProbes.find((p) => p.ok);
+    if (matchedAllLogs) {
+      const q = buildBaicBqQueries(cleanProj, matchedAllLogs.dsId, '_AllLogs');
+      const [uRes, mRes] = await Promise.all([
+        runProjectReadOnlyBq(cleanProj, accessToken, q.userSql, days),
+        runProjectReadOnlyBq(cleanProj, accessToken, q.modelSql, days),
+      ]);
+      if ((uRes.ok && uRes.rows.length > 0) || (mRes.ok && mRes.rows.length > 0)) {
+        return finalizeBaicAggregation({
+          mode: 'bq-all-logs',
+          dataset: matchedAllLogs.dsId,
+          table: '_AllLogs',
+          userRows: mapBaicUserBqRows(uRes.rows),
+          modelRows: mapBaicModelBqRows(mRes.rows),
+        });
+      }
+    }
+  }
+
+  // Tier (c): Cloud Logging entries:list fallback probe (detects Metadata logging before BQ sink is wired)
+  const sinceIso = new Date(Date.now() - days * 86400 * 1000).toISOString();
+  const logProbeRes = await gcpJsonCall('https://logging.googleapis.com/v2/entries:list', accessToken, cleanProj, {
+    method: 'POST',
+    bodyObj: {
+      resourceNames: [`projects/${cleanProj}`],
+      filter: `logName="projects/${cleanProj}/logs/businessaicode.googleapis.com%2Finference_response" AND timestamp>="${sinceIso}"`,
+      orderBy: 'timestamp desc',
+      pageSize: 100,
+    },
+  });
+  if (logProbeRes.ok && Array.isArray(logProbeRes.data.entries) && logProbeRes.data.entries.length > 0) {
+    const agg = aggregateCloudLoggingEntries(logProbeRes.data.entries);
+    return finalizeBaicAggregation({
+      mode: 'cloud-logging-live',
+      dataset: '',
+      table: 'businessaicode.googleapis.com/inference_response',
+      userRows: agg.userRows,
+      modelRows: agg.modelRows,
+      probeNote: `Live sample from Cloud Logging (last ${logProbeRes.data.entries.length} entries; export to BQ for full window).`,
+    });
+  }
+
+  return finalizeBaicAggregation({
+    mode: 'not-configured',
+    probeNote: logProbeRes.ok
+      ? 'No businessaicode.googleapis.com/inference_response logs or BigQuery export found yet.'
+      : (logProbeRes.error || 'Cloud Logging probe unavailable'),
+  });
+}
+
+async function fetchProjectSpendCaps(cleanProj, projectNumber, billingAccountName, accessToken) {
+  if (!billingAccountName) {
+    return {
+      status: 'no-billing',
+      billingAccount: '',
+      projectNumber,
+      aiCap: null,
+      cloudRunCap: null,
+      projectBudgets: [],
+      billingAccountWideCount: 0,
+      error: 'No Cloud Billing account linked to this project.',
+    };
+  }
+  const cleanAcct = String(billingAccountName).replace(/^billingAccounts\//, '');
+  const res = await gcpJsonCall(
+    `https://billingbudgets.googleapis.com/v1/${billingAccountName}/budgets?pageSize=100`,
+    accessToken,
+    cleanProj
+  );
+
+  if (!res.ok) {
+    const errText = String(res.error || '');
+    const apiDisabled = /SERVICE_DISABLED|has not been used|is disabled/i.test(errText);
+    const status = apiDisabled ? 'api-disabled' : (res.status === 403 ? 'permission-denied' : 'unavailable');
+    return {
+      status,
+      billingAccount: cleanAcct,
+      projectNumber,
+      aiCap: null,
+      cloudRunCap: null,
+      projectBudgets: [],
+      billingAccountWideCount: 0,
+      error: errText || 'Could not query billingbudgets.googleapis.com',
+    };
+  }
+
+  const allBudgets = Array.isArray(res.data.budgets) ? res.data.budgets : [];
+  let billingAccountWideCount = 0;
+  const projectBudgets = [];
+  let aiCap = null;
+  let cloudRunCap = null;
+
+  for (const b of allBudgets) {
+    if (!b || typeof b !== 'object') continue;
+    const bf = b.budgetFilter || {};
+    const projFilters = Array.isArray(bf.projects) ? bf.projects : [];
+    if (projFilters.length === 0) {
+      billingAccountWideCount += 1;
+      continue;
+    }
+    const matchesProject = projFilters.some((p) => {
+      const s = String(p || '');
+      return (
+        (projectNumber && (s === `projects/${projectNumber}` || s === projectNumber)) ||
+        s === `projects/${cleanProj}` ||
+        s === cleanProj
+      );
+    });
+    if (!matchesProject) continue;
+
+    const spec = b.amount && b.amount.specifiedAmount;
+    const amountUsd = spec ? Number((Number(spec.units || 0) + Number(spec.nanos || 0) / 1e9).toFixed(2)) : null;
+    const currency = (spec && spec.currencyCode) || 'USD';
+    const services = Array.isArray(bf.services) ? bf.services.map((x) => String(x || '')) : [];
+    const displayName = String(b.displayName || String(b.name || '').split('/').pop() || 'Budget');
+    const outputState =
+      (b.spendCap && b.spendCap.outputState) ||
+      (b.spendCap ? 'CONFIGURED' : (Array.isArray(b.thresholdRules) && b.thresholdRules.length ? 'ALERT_ONLY' : 'CONFIGURED'));
+
+    const svcLower = services.join(',').toLowerCase();
+    const nameLower = displayName.toLowerCase();
+    const isAi = svcLower.includes('c7e2-9256-1c43') || svcLower.includes('aiplatform.googleapis.com') || /vertex|aiplatform|gemini|claude|antigravity|\bai\b/.test(nameLower);
+    const isRun = svcLower.includes('152e-c115-5142') || svcLower.includes('run.googleapis.com') || /cloud\s*run|zone\s*2|floor/.test(nameLower);
+    const kind = isAi ? 'vertex-ai' : (isRun ? 'cloud-run' : 'project-other');
+
+    const item = {
+      name: String(b.name || ''),
+      displayName,
+      amountUsd,
+      currency,
+      lastPeriodAmount: Boolean(b.amount && b.amount.lastPeriodAmount),
+      services,
+      spendCapState: String(outputState),
+      kind,
+    };
+    projectBudgets.push(item);
+    if (isAi && !aiCap) aiCap = item;
+    if (isRun && !cloudRunCap) cloudRunCap = item;
+  }
+
+  return {
+    status: 'ok',
+    billingAccount: cleanAcct,
+    projectNumber,
+    aiCap,
+    cloudRunCap,
+    projectBudgets,
+    billingAccountWideCount,
+    error: '',
+  };
 }
 
 function fmtShortDate(iso) {
@@ -381,12 +943,13 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
         method: 'POST',
         bodyObj: { options: { requestedPolicyVersion: 3 } },
       }),
+      gcpJsonCall(`https://cloudresourcemanager.googleapis.com/v3/projects/${encProj}`, token, cleanProj),
       gcpJsonCall(`https://cloudbilling.googleapis.com/v1/projects/${encProj}/billingInfo`, token, cleanProj),
       queryAllSpansWithAutoDiscovery(cleanProj, token, days),
     ]);
   }
 
-  let [dsRes, engRes, ulRes, lcRes, runRes, iamRes, billRes, bqBundle] = await executeBatch(auth.token);
+  let [dsRes, engRes, ulRes, lcRes, runRes, iamRes, projV3Res, billRes, bqBundle] = await executeBatch(auth.token);
 
   if (
     dsRes.status === 401 &&
@@ -396,9 +959,19 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     const refreshed = await resolveAdminAccessToken({ forceRefresh: true });
     if (refreshed && refreshed.token !== auth.token) {
       auth = refreshed;
-      [dsRes, engRes, ulRes, lcRes, runRes, iamRes, billRes, bqBundle] = await executeBatch(auth.token);
+      [dsRes, engRes, ulRes, lcRes, runRes, iamRes, projV3Res, billRes, bqBundle] = await executeBatch(auth.token);
     }
   }
+
+  const projectNumber = projV3Res && projV3Res.ok && projV3Res.data && projV3Res.data.name
+    ? String(projV3Res.data.name).replace(/^projects\//, '')
+    : '';
+  const billingAccountName = billRes.ok ? String(billRes.data.billingAccountName || '') : '';
+
+  const [baicData, spendCaps] = await Promise.all([
+    discoverBaicTokenomics(cleanProj, auth.token, days, bqBundle.dsListRes),
+    fetchProjectSpendCaps(cleanProj, projectNumber, billingAccountName, auth.token),
+  ]);
 
   // Paginate userLicenses up to 4 additional pages (1,000 total users) when present
   let rawUsers = ulRes.ok && Array.isArray(ulRes.data.userLicenses) ? [...ulRes.data.userLicenses] : [];
@@ -417,7 +990,7 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
   const nowMs = Date.now();
   const dayMs = 86400 * 1000;
 
-  // 1. License Configs & Subscriptions
+  // 1. License Configs & Subscriptions (explicit Paid vs Free Trial separation)
   const rawConfigs = lcRes.ok && Array.isArray(lcRes.data.licenseConfigs) ? lcRes.data.licenseConfigs : [];
   const configLookup = new Map();
   const subscriptions = rawConfigs.map((c) => {
@@ -425,12 +998,18 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     const state = String(c.state || 'UNKNOWN');
     const tier = toFriendlyTier(c.subscriptionTier);
     const total = Number(c.licenseCount) || 0;
+    const freeTrial = Boolean(c.freeTrial);
+    const term = String(c.subscriptionTerm || '').replace(/^SUBSCRIPTION_TERM_/, '');
     const startDt = c.startDate ? `${c.startDate.year}-${String(c.startDate.month).padStart(2, '0')}-${String(c.startDate.day).padStart(2, '0')}` : fmtShortDate(c.createTime);
     const endDt = c.endDate ? `${c.endDate.year}-${String(c.endDate.month).padStart(2, '0')}-${String(c.endDate.day).padStart(2, '0')}` : '';
     const obj = {
       id,
       status: state === 'ACTIVE' ? 'Active' : state,
+      state,
       tier,
+      freeTrial,
+      subscriptionType: freeTrial ? 'Free Trial' : 'Paid',
+      term,
       total,
       assigned: 0,
       start: startDt || 'Unknown',
@@ -456,6 +1035,7 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     if (daysSinceLogin !== null && daysSinceLogin <= 30) active30dUsers++;
     if (daysSinceLogin !== null && daysSinceLogin <= 90) active90dUsers++;
     const cfgObj = cfgId ? configLookup.get(cfgId) : null;
+    const trialTag = cfgObj && cfgObj.freeTrial ? ' · Trial' : '';
     const userState =
       daysSinceLogin === null
         ? stateStr === 'ASSIGNED'
@@ -466,7 +1046,7 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
         : 'Dormant >30d';
     return {
       email: String(u.userPrincipal || '(unknown)'),
-      license: cfgObj ? `${cfgObj.tier} (${cfgId})` : cfgId || 'Discovery Engine',
+      license: cfgObj ? `${cfgObj.tier}${trialTag} (${cfgId})` : cfgId || 'Discovery Engine',
       assigned: fmtShortDate(u.createTime) || '-',
       lastUsed: u.lastLoginTime ? fmtShortDate(u.lastLoginTime) : 'Never',
       state: userState,
@@ -475,6 +1055,19 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
 
   const activeConfigs = subscriptions.filter((s) => s.status === 'Active');
   const provisionedSeats = activeConfigs.reduce((acc, c) => acc + c.total, 0);
+  const paidSeats = activeConfigs.filter((c) => !c.freeTrial).reduce((acc, c) => acc + c.total, 0);
+  const trialSeats = activeConfigs.filter((c) => c.freeTrial).reduce((acc, c) => acc + c.total, 0);
+  const isTrialOnly = paidSeats === 0 && trialSeats > 0;
+  const editionBreakdown = activeConfigs.map((c) => ({
+    id: c.id,
+    tier: c.tier,
+    freeTrial: c.freeTrial,
+    subscriptionType: c.subscriptionType,
+    seats: c.total,
+    assigned: c.assigned,
+    start: c.start,
+    renewal: c.renewal,
+  }));
 
   // 3. Engines & Data Stores (+ SDP check)
   const rawEngines = engRes.ok && Array.isArray(engRes.data.engines) ? engRes.data.engines : [];
@@ -556,8 +1149,8 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     }
   }
 
-  // 5. BigQuery _AllSpans Telemetry
-  const { dataset: bqDataset, sumRes: bqSumRes, topRes: bqTopRes, dailyRes: bqDailyRes, dsListRes } = bqBundle;
+  // 5. BigQuery _AllSpans Telemetry + Multi-Model Token Breakdown
+  const { dataset: bqDataset, sumRes: bqSumRes, topRes: bqTopRes, dailyRes: bqDailyRes, modRes: bqModRes, dsListRes } = bqBundle;
   const sumRow = bqSumRes && bqSumRes.ok && bqSumRes.rows[0] && Array.isArray(bqSumRes.rows[0].f) ? bqSumRes.rows[0].f : null;
   const traceAvailable = Boolean(sumRow);
   const totalOtelSpans = sumRow ? Number(sumRow[0]?.v || 0) : 0;
@@ -586,7 +1179,38 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     pct: Math.max(4, Math.round((o.calls / maxOpCalls) * 100)),
   }));
 
-  // 6. Billing Info
+  const geModels = traceAvailable && bqModRes && bqModRes.ok
+    ? bqModRes.rows
+        .map((r) => {
+          const model = String(r.f?.[0]?.v || '').trim();
+          if (!model) return null;
+          const calls = Number(r.f?.[1]?.v || 0);
+          const inputTokens = Number(r.f?.[2]?.v || 0);
+          const outputTokens = Number(r.f?.[3]?.v || 0);
+          return {
+            model,
+            provider: 'Google',
+            source: 'GE (_AllSpans)',
+            calls,
+            inputTokens,
+            cachedTokens: 0,
+            cacheHitPct: 0,
+            outputTokens,
+            thoughtsTokens: 0,
+            totalTokens: inputTokens + outputTokens,
+            wtu: 0,
+            estPaygUsd: 0,
+            status: 'Live OTel Export',
+          };
+        })
+        .filter(Boolean)
+    : [];
+  const geTotalCalls = geModels.reduce((acc, m) => acc + m.calls, 0);
+  const geInputTokens = geModels.reduce((acc, m) => acc + m.inputTokens, 0);
+  const geOutputTokens = geModels.reduce((acc, m) => acc + m.outputTokens, 0);
+  const geTotalTokens = geInputTokens + geOutputTokens;
+
+  // 6. Billing Info & Tokenomics Aggregation
   const billingEnabled = Boolean(billRes.ok && billRes.data.billingEnabled);
   const billingAccount = billRes.ok ? String(billRes.data.billingAccountName || '').replace(/^billingAccounts\//, '') : '';
 
@@ -596,8 +1220,20 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
   const runIamOk = runRes.ok && iamRes.ok;
   const anyBqDatasetCount = dsListRes && dsListRes.ok && Array.isArray(dsListRes.data.datasets) ? dsListRes.data.datasets.length : 0;
 
+  const baicSummary = baicData.summary;
+  const combinedTotalTokens = (baicSummary.totalTokens || 0) + geTotalTokens;
+  const combinedModels = [...baicData.baicModels, ...geModels];
+  const paidPoolUsd = paidSeats * 30;
+
+  const spendCapMonthlyUsd = Number(
+    (spendCaps.aiCap && spendCaps.aiCap.amountUsd) ||
+    (spendCaps.cloudRunCap && spendCaps.cloudRunCap.amountUsd) ||
+    0
+  );
+
   const snapshot = {
     projectId: cleanProj,
+    projectNumber,
     region: region || 'us-east4',
     sampleData: false,
     generatedAt: checkedAtDisplay,
@@ -607,7 +1243,9 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     liveSources: {
       discoveryEngine: {
         ok: deOk,
-        status: deOk ? `Live (${provisionedSeats} prov · ${users.length} users · ${dataStores.length} stores)` : (lcRes.error || ulRes.error || dsRes.error || 'Unavailable'),
+        status: deOk
+          ? `Live (${paidSeats} paid · ${trialSeats} trial · ${users.length} users · ${dataStores.length} stores)`
+          : (lcRes.error || ulRes.error || dsRes.error || 'Unavailable'),
       },
       cloudRunIam: {
         ok: runIamOk,
@@ -620,19 +1258,34 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
         ok: traceAvailable,
         dataset: bqDataset,
         status: traceAvailable
-          ? `Live (${bqDataset}._AllSpans · ${totalOtelSpans} spans)`
+          ? `Live (${bqDataset}._AllSpans · ${geModels.length} models · ${totalOtelSpans} spans)`
           : `Not Linked (${anyBqDatasetCount} BQ dataset${anyBqDatasetCount === 1 ? '' : 's'} scanned)`,
         error: traceAvailable ? '' : (bqSumRes && bqSumRes.error ? bqSumRes.error : 'Cloud Trace -> BigQuery _AllSpans sink not found on this project'),
+      },
+      baicTokenomics: {
+        ok: baicSummary.available,
+        mode: baicSummary.mode,
+        dataset: baicSummary.dataset,
+        status: baicSummary.available
+          ? (baicSummary.mode === 'bq-export'
+              ? `Live (${baicSummary.dataset}.businessaicode_... · ${baicSummary.uniqueUsers} user${baicSummary.uniqueUsers === 1 ? '' : 's'})`
+              : baicSummary.mode === 'bq-all-logs'
+              ? `Live (${baicSummary.dataset}._AllLogs · ${baicSummary.uniqueUsers} user${baicSummary.uniqueUsers === 1 ? '' : 's'})`
+              : `Live Log Probe (${baicSummary.totalCalls} calls)`)
+          : 'Not Configured',
       },
       billing: {
         ok: billRes.ok,
         enabled: billingEnabled,
         account: billingAccount,
+        spendCapsStatus: spendCaps.status,
         status: billRes.ok ? (billingEnabled ? `Active (${billingAccount || 'Linked'})` : 'Billing Disabled') : (billRes.error || 'Denied'),
       },
     },
     funnel: {
       provisioned: provisionedSeats,
+      paid: paidSeats,
+      trial: trialSeats,
       active: assignedSeats,
       mau: active30dUsers,
       active90d: active90dUsers,
@@ -643,8 +1296,8 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
       zone3StagingGraduates: null,
     },
     devTools: {
-      available: traceAvailable,
-      dataset: bqDataset,
+      available: traceAvailable || baicSummary.available,
+      dataset: bqDataset || baicSummary.dataset,
       error: traceAvailable ? '' : (bqSumRes && bqSumRes.error ? bqSumRes.error : '_AllSpans table not linked on this project'),
       totalOtelSpans,
       llmSpans,
@@ -660,16 +1313,27 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
       dauSeries: llmSeries.length ? llmSeries : [0, 0],
       wauSeries: toolSeries.length ? toolSeries : [0, 0],
       mauSeries: spanSeries.length ? spanSeries : [0, 0],
-      totalTokensSum: traceAvailable ? `${totalOtelSpans.toLocaleString('en-US')} spans` : 'Not Linked',
-      contextCacheHitPct: traceAvailable ? (totalOtelSpans > 0 ? Math.round((llmSpans / totalOtelSpans) * 100) : 0) : 0,
+      totalTokensSum: combinedTotalTokens > 0
+        ? combinedTotalTokens.toLocaleString('en-US') + ' tokens'
+        : (traceAvailable ? `${totalOtelSpans.toLocaleString('en-US')} spans` : 'Not Linked'),
+      contextCacheHitPct: baicSummary.available
+        ? baicSummary.cacheHitPct
+        : (traceAvailable && totalOtelSpans > 0 ? Math.round((llmSpans / totalOtelSpans) * 100) : 0),
       dailyTokensSeries: llmSeries.length ? llmSeries : [0, 0],
       cacheHitSeries: spanSeries.length ? spanSeries : [0, 0],
       tokensByType: {
-        cachedPct: traceAvailable && totalOtelSpans > 0 ? Math.round((llmSpans / totalOtelSpans) * 100) : 0,
+        cachedPct: baicSummary.available ? baicSummary.cacheHitPct : (traceAvailable && totalOtelSpans > 0 ? Math.round((llmSpans / totalOtelSpans) * 100) : 0),
         inputPct: traceAvailable && totalOtelSpans > 0 ? Math.round((toolSpans / totalOtelSpans) * 100) : 0,
         outputPct: traceAvailable && totalOtelSpans > 0 ? Math.round((agentSpans / totalOtelSpans) * 100) : 0,
       },
-      tokensByQuota: { pooledPct: 100, paygoPct: 0 },
+      tokensByQuota: {
+        pooledPct: baicSummary.anthropic3pTokens > 0 && baicSummary.totalTokens > 0
+          ? Math.max(0, Math.round(((baicSummary.totalTokens - baicSummary.anthropic3pTokens) / baicSummary.totalTokens) * 100))
+          : 100,
+        paygoPct: baicSummary.anthropic3pTokens > 0 && baicSummary.totalTokens > 0
+          ? Math.min(100, Math.round((baicSummary.anthropic3pTokens / baicSummary.totalTokens) * 100))
+          : 0,
+      },
       dailyApiCalls: Math.round(totalOtelSpans / activeDays),
       dailyToolCalls: Math.round((toolSpans + agentSpans) / activeDays),
       dailyToolCallsAccepted: Math.round(toolSpans / activeDays),
@@ -681,20 +1345,22 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     usageSpend: {
       location: 'global',
       dailyResetNote: billingEnabled
-        ? `Cloud Billing active (${billingAccount || 'billing linked'}). BQ _AllSpans read queries capped at 1 GB maximumBytesBilled.`
+        ? `Cloud Billing active (${billingAccount || 'billing linked'}). BQ _AllSpans & BAIC queries capped at 1 GB maximumBytesBilled.`
         : 'Cloud Billing metadata unavailable or billing disabled on this project.',
       billingEnabled,
       billingAccount,
-      monthlyBudgetFloorUsd: 0,
-      mtdSpendUsd: 0,
-      projectedMonthEndUsd: 0,
-      costPerActiveBuilderUsd: 0,
+      monthlyBudgetFloorUsd: spendCapMonthlyUsd,
+      mtdSpendUsd: baicSummary.estPaygUsd,
+      projectedMonthEndUsd: baicSummary.estPaygUsd,
+      costPerActiveBuilderUsd: active30dUsers > 0 && baicSummary.estPaygUsd > 0
+        ? Number((baicSummary.estPaygUsd / active30dUsers).toFixed(2))
+        : 0,
       pooledLayers: [
         {
-          layer: 'Discovery Engine Active Subscriptions',
+          layer: 'Discovery Engine Active Subscriptions (Paid vs Free Trial)',
           items: activeConfigs.length
             ? activeConfigs.map((c) => ({
-                name: `${c.tier} (${c.id})`,
+                name: `${c.tier} (${c.id} · ${c.subscriptionType})`,
                 used: c.assigned,
                 limit: Math.max(1, c.total),
                 unit: 'assigned seats',
@@ -717,8 +1383,17 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
         },
         {
           service: 'Discovery Engine Licenses',
-          costUsd: provisionedSeats * 30,
-          note: `${provisionedSeats} provisioned seats x $30 est. list PUPM (run Billing export for actual invoice)`,
+          costUsd: paidPoolUsd,
+          note: isTrialOnly
+            ? `0 paid + ${trialSeats} Free Trial seats ($0 paid pool)`
+            : `${paidSeats} paid ($30 est. PUPM) + ${trialSeats} Free Trial seat(s)`,
+        },
+        {
+          service: 'Antigravity / BAIC Metadata Est.',
+          costUsd: baicSummary.estPaygUsd,
+          note: baicSummary.available
+            ? `${baicSummary.totalCalls.toLocaleString('en-US')} calls · ${baicSummary.totalWtu.toLocaleString('en-US')} WTU · ${baicSummary.cacheHitPct}% cache hit`
+            : 'Enable Metadata logging -> BQ export for per-user cost',
         },
         {
           service: 'Cloud Run Services',
@@ -757,28 +1432,50 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
       cloudRunServices,
     },
     tokenomics: {
-      seats: provisionedSeats || assignedSeats || 50,
+      seats: provisionedSeats,
+      paidSeats,
+      trialSeats,
+      isTrialOnly,
+      editionBreakdown,
       listPupmUsd: 30,
-      pooledQuotaUsd: (provisionedSeats || assignedSeats) * 30,
-      mtdPoolBurnUsd: 0,
+      pooledQuotaUsd: paidPoolUsd,
+      mtdPoolBurnUsd: baicSummary.estPaygUsd,
       thinkingMeterUsd: 0,
       vmSandboxMeterUsd: 0,
-      paygoAboveQuotaEnabled: false,
-      allow3pModels: false,
-      claudePaygoUsd: 0,
-      monthlyCloudFloorUsd: 3500,
+      paygoAboveQuotaEnabled: Boolean(spendCaps.aiCap),
+      allow3pModels: baicSummary.anthropic3pTokens > 0 || baicSummary.anthropic3pCalls > 0,
+      claudePaygoUsd: baicSummary.anthropic3pPaygUsd,
+      claudeTokens: baicSummary.anthropic3pTokens,
+      claudeCalls: baicSummary.anthropic3pCalls,
+      monthlyCloudFloorUsd: (spendCaps.cloudRunCap && spendCaps.cloudRunCap.amountUsd) || 3500,
       perUserSoftCapUsd: 35,
+      singleUserQuotaMultiplier: '1x-10x (GE Console: Usage & spend)',
+      baicSummary,
+      perUserBreakdown: baicData.perUserBreakdown,
+      baicModels: baicData.baicModels,
+      geModels,
+      geSummary: {
+        available: traceAvailable,
+        dataset: bqDataset,
+        calls: geTotalCalls,
+        llmSpans,
+        inputTokens: geInputTokens,
+        outputTokens: geOutputTokens,
+        totalTokens: geTotalTokens,
+      },
+      spendCaps,
       thirdPartyModels: [
         { name: 'Claude Opus 5.5 (Max)', enabled: false },
         { name: 'Claude Sonnet 5.5 (High)', enabled: false },
       ],
-      models: traceAvailable
-        ? [{ model: `${bqDataset}._AllSpans (All LLM Spans)`, calls: llmSpans, status: 'Live OTel Export' }]
-        : [{ model: '_AllSpans Not Linked', calls: 0, status: 'Setup Trace -> BQ Sink' }],
+      models: combinedModels.length
+        ? combinedModels
+        : [{ model: '_AllSpans & BAIC Not Linked', source: 'Setup Needed', calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0, status: 'Setup Trace -> BQ Sink' }],
     },
     telemetryMeta: {
       authSource: auth.source,
       windowDays: days,
+      projectNumber,
       enginesCount: engines.length,
       dataStoresCount: dataStores.length,
       sdpProtectedCount,
@@ -789,6 +1486,11 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
       iamBindingsCount: bindings.length,
       primitiveRoles,
       traceDataset: bqDataset,
+      baicMode: baicSummary.mode,
+      baicDataset: baicSummary.dataset,
+      spendCapsStatus: spendCaps.status,
+      paidSeats,
+      trialSeats,
       maximumBytesBilled: 1073741824,
     },
   };
