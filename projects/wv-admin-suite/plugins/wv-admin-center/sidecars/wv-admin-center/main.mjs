@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * WV Admin Center Sidecar Backend (`main.mjs`) — v1.3.0
+ * WV Admin Center Sidecar Backend (`main.mjs`) — v1.3.1
  * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-WV-ADMIN
  */
@@ -34,7 +34,7 @@ const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
 const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
 const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
 
-const PINNED_RELEASE_TAG = 'wv-admin-v1.3.0';
+const PINNED_RELEASE_TAG = 'wv-admin-v1.3.1';
 const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
 const REMOTE_ANNOUNCEMENTS_URL =
   `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/wv-admin-suite/admin-announcements.json`;
@@ -69,10 +69,10 @@ const DEFAULT_PREFS = {
 };
 
 const WHATS_NEW_BANNER = {
-  id: 'wv-admin-2026-12-07-v1-3-0',
-  badge: 'Monday Admin Drop',
-  date: '2026-12-07',
-  title: 'WV Admin Center v1.3.0 - Frosted Playbooks, Clawy + Live & IAM Drift Audit',
+  id: 'wv-admin-2026-12-09-v1-3-1',
+  badge: 'Sidebar Patch · v1.3.1',
+  date: '2026-12-09',
+  title: 'WV Admin Center v1.3.1 - Frosted Playbooks, Clawy + Live & IAM Drift Audit',
   body: 'Run read-only 5-point IAM, Service Account key, and Cloud Run IAP checks or inspect all 7 color-coded Admin Playbooks with Clawy and Gemini Live.',
   ctaLabel: 'Try /admin-iam-drift-audit \u2192',
   targetTab: '',
@@ -161,7 +161,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh WV Admin Center playbooks and UI in <1 second from pinned release tag wv-admin-v1.3.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
+    summary: 'Refresh WV Admin Center playbooks and UI in <1 second from pinned release tag wv-admin-v1.3.1 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/wv-admin-update Check for updates to WV Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -500,7 +500,7 @@ function writeConfigAndLayer3(cfgObj) {
     provenance: {
       creator: 'Peter Fisher',
       watermarkId: 'PF-WV-ADMIN',
-      version: '1.3.0'
+      version: '1.3.1'
     }
   };
   const layer3Json = JSON.stringify(layer3, null, 2) + '\n';
@@ -516,7 +516,7 @@ function writeConfigAndLayer3(cfgObj) {
     `* Runtime Service Account: ${sa}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-WV-ADMIN v1.3.0 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-WV-ADMIN v1.3.1 -->'
   ].join('\n') + '\n';
   fs.writeFileSync(HANDOFF_MD_FILE, handoffMd, 'utf-8');
   return { layer3Json, handoffMd };
@@ -579,7 +579,7 @@ function sanitizeAnnouncementsPayload(raw) {
     });
   }
   return {
-    version: String((raw && raw.version) || '1.3.0').slice(0, 24),
+    version: String((raw && raw.version) || '1.3.1').slice(0, 24),
     updatedAt: String((raw && raw.updatedAt) || '').slice(0, 40),
     announcements: safeItems
   };
@@ -595,7 +595,7 @@ function readAnnouncements() {
       }
     } catch {}
   }
-  return { version: '1.3.0', updatedAt: '', announcements: [] };
+  return { version: '1.3.1', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -625,7 +625,7 @@ function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_GITHUB_HOST) {
       return reject(new Error('Blocked non-HTTPS or disallowed host'));
     }
-    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'wv-admin-center/1.3.0' } }, (res) => {
+    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'wv-admin-center/1.3.1' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error('Too many redirects'));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -766,7 +766,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'WV Admin Center',
-      version: '1.3.0',
+      version: '1.3.1',
       releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-WV-ADMIN',
       creator: 'Peter Fisher',

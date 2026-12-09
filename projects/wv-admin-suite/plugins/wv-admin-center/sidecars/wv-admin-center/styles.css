@@ -1,4 +1,4 @@
-/* WV Admin Center v1.3.0 — Frosted Pastel-Wash Governance UI (Light + Dark), 6-Tab Governance & Embedded GE Analytics */
+/* WV Admin Center v1.3.1 — Frosted Pastel-Wash Governance UI (Light + Dark), 6-Tab Governance & Embedded GE Analytics */
 :root {
   --bg: #ffffff;
   --bg-subtle: #f6f9fd;
@@ -497,11 +497,15 @@ tr:last-child td { border-bottom: none; }
 .toast.show { opacity: 1; transform: translateY(0); }
 
 @media print {
-  .topbar-actions, .tabs, .subtabs, .btn, .project-drawer, .toast, .whats-new-actions, .day-pills, .hub-ask-pill { display: none !important; }
-  .shell, .card, .wv-cat-card { box-shadow: none !important; }
+  body { background-image: none !important; background: #ffffff !important; color: #111827 !important; }
+  .topbar { position: static !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .topbar-actions, .tabs, .subtabs, .btn, .ai-sky-pill, .project-drawer, .toast, .whats-new-actions, .whats-new-restore-row, .day-pills, .hub-ask-pill, .clawy-drawer, .confirm-drawer, .pb-controls-row { display: none !important; }
+  .shell, .card, .kpi-card, .wv-cat-card { box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; break-inside: avoid; page-break-inside: avoid; }
+  .table-wrap { overflow: visible !important; }
+  .pre-code { max-height: none !important; overflow: visible !important; }
 }
 
-/* === v1.3.0: 4-Color Hairline, Frosted Pastel Canvas, M-W-F What's New, Ask Clawy + Live Pill & Playbook Cards === */
+/* === v1.3.1: 4-Color Hairline, Frosted Pastel Canvas, M-W-F What's New, Ask Clawy + Live Pill & Playbook Cards === */
 :root,
 :root[data-theme="light"] {
   --wv-bg: #f7f9fc;

@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.3.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live & Embedded GE Analytics)
+// WV Admin Center Frontend v1.3.1 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live & Embedded GE Analytics)
 (function () {
   'use strict';
 
@@ -56,7 +56,7 @@
 
   const WV_ADMIN_MWF_DROPS = [
     {
-      id: 'wv-admin-2026-12-07-v1-3-0',
+      id: 'wv-admin-2026-12-09-v1-3-1',
       daySlot: 'MON',
       pill: "What's New",
       badge: 'Monday Admin Drop \u00B7 /admin-iam-drift-audit',
@@ -831,29 +831,67 @@
     ]);
   }
 
-  async function runInAgent(rawPrompt) {
-    const finalPrompt = applyProjectContext(rawPrompt);
-    try {
-      if (window.sidecar && window.sidecar.agent) {
-        if (typeof window.sidecar.agent.sendMessage === 'function') {
-          await window.sidecar.agent.sendMessage(finalPrompt);
-        } else if (typeof window.sidecar.agent.startConversation === 'function') {
-          await window.sidecar.agent.startConversation(finalPrompt);
-        }
-        if (window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
-          window.sidecar.ui.toggleConversation();
-        }
-        showToast('Sent to Antigravity chat');
-        return;
-      }
-    } catch {}
+  async function copyTextSafe(text) {
+    const str = String(text || '');
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(finalPrompt);
-        showToast('Copied prompt to clipboard');
+        await navigator.clipboard.writeText(str);
+        return true;
+      }
+    } catch {}
+    try {
+      if (document.body && typeof document.execCommand === 'function') {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.setAttribute('readonly', 'readonly');
+        ta.setAttribute('style', 'position:fixed;opacity:0;pointer-events:none;');
+        document.body.appendChild(ta);
+        ta.focus();
+        if (typeof ta.select === 'function') ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      }
+    } catch {}
+    return false;
+  }
+
+  async function runInAgent(rawPrompt, title) {
+    const finalPrompt = applyProjectContext(rawPrompt).trim();
+    if (!finalPrompt) {
+      showToast('Enter a prompt or pick a playbook first.');
+      return;
+    }
+    const convTitle = title || 'WV Admin Center';
+    try {
+      if (window.sidecar && window.sidecar.agent) {
+        if (window.sidecar.conversationId && typeof window.sidecar.agent.sendMessage === 'function') {
+          await window.sidecar.agent.sendMessage(finalPrompt);
+          if (window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+            window.sidecar.ui.toggleConversation(window.sidecar.conversationId);
+          }
+          showToast('Sent to Antigravity chat');
+          return;
+        }
+        if (typeof window.sidecar.agent.startConversation === 'function') {
+          const created = await window.sidecar.agent.startConversation(finalPrompt, convTitle);
+          if (created && created.conversationId && window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+            window.sidecar.ui.toggleConversation(created.conversationId);
+          }
+          showToast('Started new conversation');
+          return;
+        }
+      }
+      if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+        window.sidecar.ui.toggleConversation('new', { initialPrompt: finalPrompt, title: convTitle });
+        showToast('Opened conversation with prompt');
         return;
       }
     } catch {}
+    if (await copyTextSafe(finalPrompt)) {
+      showToast('Copied prompt to clipboard');
+      return;
+    }
     showToast('Ready: paste prompt into Antigravity chat');
   }
 
@@ -1151,7 +1189,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.3.0') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.3.1') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -1331,6 +1369,10 @@
     }));
     const clawyDrawer = buildAdminClawyDrawer();
     if (clawyDrawer) root.appendChild(clawyDrawer);
+    if (CONFIRM_PLAYBOOK_ID) {
+      const confirmBox = buildConfirmPlaybookDrawer(CONFIRM_PLAYBOOK_ID);
+      if (confirmBox) root.appendChild(confirmBox);
+    }
 
     const setPlaybookLayout = (mode) => {
       PLAYBOOK_VIEW = mode;
@@ -1482,27 +1524,50 @@
   }
 
   function triggerPrint() {
-    const actionType = (STATE && STATE.suite && STATE.suite.previewActionType) || 'agy-preview-action';
+    const actionType = (STATE && STATE.suite && STATE.suite.previewActionType) || 'wv-preview-action';
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: actionType, action: 'print' }, '*');
     }
-    window.print();
+    try {
+      if (typeof window.print === 'function') {
+        window.print();
+        return;
+      }
+    } catch {}
+    showToast('Use your browser Print / Save as PDF menu');
   }
 
   function triggerDownloadHtml() {
-    const actionType = (STATE && STATE.suite && STATE.suite.previewActionType) || 'agy-preview-action';
+    const actionType = (STATE && STATE.suite && STATE.suite.previewActionType) || 'wv-preview-action';
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: actionType, action: 'open-or-save' }, '*');
     }
-    const serialized = new XMLSerializer().serializeToString(document);
-    const blob = new Blob([serialized], { type: 'text/html;charset=utf-8' });
-    const a = document.createElement('a');
-    const pid = (STATE && STATE.config && STATE.config.projectId) || 'admin-snapshot';
-    a.href = URL.createObjectURL(blob);
-    a.download = 'admin_dashboard_' + pid + '.html';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    showToast('Downloaded standalone HTML dashboard');
+    try {
+      const rootEl = document.documentElement;
+      const exportDoc = rootEl && typeof rootEl.cloneNode === 'function' ? rootEl.cloneNode(true) : rootEl;
+      if (exportDoc && typeof exportDoc.querySelectorAll === 'function') {
+        exportDoc.querySelectorAll('script').forEach((sc) => sc.remove());
+        exportDoc.querySelectorAll('#toast, .project-drawer, .clawy-drawer, .confirm-drawer').forEach((elNode) => elNode.remove());
+      }
+      const serialized = '<!doctype html>\n' + new XMLSerializer().serializeToString(exportDoc);
+      const blob = new Blob([serialized], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      const pid = (STATE && STATE.config && STATE.config.projectId) || 'admin-snapshot';
+      const url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = 'admin_dashboard_' + pid + '.html';
+      if (document.body) {
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } else {
+        a.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Downloaded standalone HTML dashboard');
+    } catch {
+      showToast('Export blocked in this frame \u2014 open standalone preview in browser');
+    }
   }
 
   function renderDashboards(root) {
@@ -1860,6 +1925,7 @@
         el('h3', { className: 'card-title', text: 'Licensed Users & Activity' }),
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
           el('input', {
+            id: 'user-filter-input',
             className: 'input',
             style: 'max-width:210px;',
             placeholder: 'Filter email or license...',
@@ -2042,6 +2108,24 @@
     ]));
 
     // Interactive What-If Floor & Quota Estimator + 3P Model Governance Matrix (Screenshot 6)
+    const seatsValEl = el('strong', { id: 'sim-seats-val', text: fmtNum(SIM.seats) });
+    const activeValEl = el('strong', { id: 'sim-active-val', text: SIM.activePct + '% (' + fmtNum(simActiveUsers) + ' builders)' });
+    const floorValEl = el('strong', { id: 'sim-floor-val', text: fmtUsd(SIM.cloudFloor) + ' / mo' });
+    const simHeadlineEl = el('div', {
+      id: 'sim-summary-headline',
+      style: 'font-weight:700;margin-bottom:3px;',
+      text: 'Projected Pooled Quota: ' + fmtUsd(simPoolUsd) + ' / mo  |  Zone 2 Floor / Active Builder: $' + simCostPerActive.toFixed(2)
+    });
+    const refreshSimDisplay = () => {
+      const nextPool = SIM.seats * SIM.pupm;
+      const nextBuilders = Math.max(1, Math.round(SIM.seats * (SIM.activePct / 100)));
+      const nextPerActive = SIM.cloudFloor / nextBuilders;
+      seatsValEl.textContent = fmtNum(SIM.seats);
+      activeValEl.textContent = SIM.activePct + '% (' + fmtNum(nextBuilders) + ' builders)';
+      floorValEl.textContent = fmtUsd(SIM.cloudFloor) + ' / mo';
+      simHeadlineEl.textContent = 'Projected Pooled Quota: ' + fmtUsd(nextPool) + ' / mo  |  Zone 2 Floor / Active Builder: $' + nextPerActive.toFixed(2);
+    };
+
     const simCard = el('section', { className: 'card' }, [
       el('div', { className: 'card-head' }, [
         el('h3', { className: 'card-title', text: 'Floor-First Commercial & Quota Simulator' }),
@@ -2049,19 +2133,19 @@
       ]),
       el('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, [
         el('div', { className: 'slider-row' }, [
-          el('div', { className: 'bar-meta' }, [el('span', { text: 'Licensed Seats' }), el('strong', { text: fmtNum(SIM.seats) })]),
-          el('input', { type: 'range', min: '50', max: '10000', step: '50', value: SIM.seats, onInput: (e) => { SIM.seats = Number(e.target.value); render(); } })
+          el('div', { className: 'bar-meta' }, [el('span', { text: 'Licensed Seats' }), seatsValEl]),
+          el('input', { id: 'sim-seats-slider', type: 'range', min: '50', max: '10000', step: '50', value: SIM.seats, onInput: (e) => { SIM.seats = Number(e.target.value); refreshSimDisplay(); } })
         ]),
         el('div', { className: 'slider-row' }, [
-          el('div', { className: 'bar-meta' }, [el('span', { text: 'Active Builder %' }), el('strong', { text: SIM.activePct + '% (' + fmtNum(simActiveUsers) + ' builders)' })]),
-          el('input', { type: 'range', min: '5', max: '100', step: '1', value: SIM.activePct, onInput: (e) => { SIM.activePct = Number(e.target.value); render(); } })
+          el('div', { className: 'bar-meta' }, [el('span', { text: 'Active Builder %' }), activeValEl]),
+          el('input', { id: 'sim-active-slider', type: 'range', min: '5', max: '100', step: '1', value: SIM.activePct, onInput: (e) => { SIM.activePct = Number(e.target.value); refreshSimDisplay(); } })
         ]),
         el('div', { className: 'slider-row' }, [
-          el('div', { className: 'bar-meta' }, [el('span', { text: 'Ring-Fenced Zone 2 Cloud Floor (Monthly)' }), el('strong', { text: fmtUsd(SIM.cloudFloor) + ' / mo' })]),
-          el('input', { type: 'range', min: '500', max: '25000', step: '250', value: SIM.cloudFloor, onInput: (e) => { SIM.cloudFloor = Number(e.target.value); render(); } })
+          el('div', { className: 'bar-meta' }, [el('span', { text: 'Ring-Fenced Zone 2 Cloud Floor (Monthly)' }), floorValEl]),
+          el('input', { id: 'sim-floor-slider', type: 'range', min: '500', max: '25000', step: '250', value: SIM.cloudFloor, onInput: (e) => { SIM.cloudFloor = Number(e.target.value); refreshSimDisplay(); } })
         ]),
         el('div', { className: 'notice-box info' }, [
-          el('div', { style: 'font-weight:700;margin-bottom:3px;', text: 'Projected Pooled Quota: ' + fmtUsd(simPoolUsd) + ' / mo  |  Zone 2 Floor / Active Builder: $' + simCostPerActive.toFixed(2) }),
+          simHeadlineEl,
           el('div', { style: 'font-size:11.5px;color:var(--text-muted);', text: 'Anchor Day-1 activation inside pooled seats + ring-fenced floor before expanding into multi-year FSP or GCP commits.' })
         ])
       ])
@@ -2212,8 +2296,8 @@
           className: 'btn btn-sm',
           text: 'Copy JSON',
           onClick: async () => {
-            if (navigator.clipboard) await navigator.clipboard.writeText(preview.textContent).catch(() => {});
-            showToast('Copied Layer 3 agency-config.json');
+            const ok = await copyTextSafe(preview.textContent);
+            showToast(ok ? 'Copied Layer 3 agency-config.json' : 'Select and copy the JSON preview above');
           }
         }),
         el('button', {
@@ -2257,7 +2341,7 @@
     const root = document.getElementById('view-root');
     if (!root || !STATE) return;
     const activeEl = document.activeElement;
-    const focusId = activeEl && activeEl.id === 'playbooks-search-input' ? activeEl.id : '';
+    const focusId = activeEl && (activeEl.id === 'playbooks-search-input' || activeEl.id === 'user-filter-input') ? activeEl.id : '';
     const selStart = focusId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
     root.textContent = '';
     if (ACTIVE_TAB === 'admin') renderAdminHome(root);
