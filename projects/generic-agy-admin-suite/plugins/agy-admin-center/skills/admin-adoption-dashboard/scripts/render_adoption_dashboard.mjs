@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AGY Admin Center — Deterministic Zero-Clipping Adoption, IAM & Model Dashboard Renderer (v1.5.0)
+ * AGY Admin Center — Deterministic Zero-Clipping Adoption, IAM & Model Dashboard Renderer (v1.5.1)
  * Zero npm dependencies, zero unsafe DOM sinks, works offline & opens directly in Chrome/Edge or Antigravity Side Pane.
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-AGY-ADMIN
  */
@@ -393,7 +393,7 @@ const html = `<!doctype html>
 
       root.appendChild(el('footer', { className: 'footer' }, [
         el('span', { text: 'Created by Peter Fisher · github.com/peterfishergcp/gps-ai-hub' }),
-        el('span', { text: 'PF-AGY-ADMIN · v1.5.0' })
+        el('span', { text: 'PF-AGY-ADMIN · v1.5.1' })
       ]));
     }
 
