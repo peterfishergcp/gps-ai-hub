@@ -1,17 +1,17 @@
 {
   "suite": "generic-agy-admin-suite",
-  "version": "1.3.1",
-  "releaseTag": "agy-admin-v1.3.1",
-  "updatedAt": "2026-12-09T16:00:00Z",
+  "version": "1.4.0",
+  "releaseTag": "agy-admin-v1.4.0",
+  "updatedAt": "2026-12-09T17:00:00Z",
   "announcements": [
     {
-      "id": "ann-v1-3-1",
+      "id": "ann-v1-4-0",
       "date": "2026-12-09",
       "kind": "Release",
       "badge": "NEW",
-      "title": "AGY Admin Center v1.3.1 - Sidebar Prompt Dispatch, Offline HTML Export & Theme Fixes",
-      "body": "Fixes sidebar startConversation prompt dispatch, eliminates #btn-theme double-toggle cancellation, strips live sidecar scripts in standalone HTML exports, and adds clipboard fallback plus verified 6-tab control handlers.",
-      "targetTab": "playbooks",
+      "title": "AGY Admin Center v1.4.0 - 1-Click Keyless Live GCP REST Dashboards",
+      "body": "Adds 1-click keyless Refresh Live (GCP REST) across Discovery Engine (licenseConfigs, userLicenses, engines, dataStores), Cloud Run v2, IAM policy primitive roles, Billing, and auto-discovered BigQuery _AllSpans — auto-saved to snapshots with zero copy-paste.",
+      "targetTab": "dashboards",
       "playbookId": ""
     },
     {
