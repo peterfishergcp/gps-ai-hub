@@ -7,9 +7,10 @@ description: Collects read-only project metrics (Provisioned -> Active -> MAU ac
 
 **Category:** Project-Wide Analytics & Dashboards | **Risk Level:** Read-Only | **Origin:** `PF-WV-ADMIN`
 
-## Step 1: Collect Metrics (Embedded Admin Center JSON or Standalone HTML)
-1. **Direct Embedded View (`WV Admin Center -> Dashboards`):** Gather strictly read-only metrics (`gcloud run services list --limit=50`, `gcloud projects get-iam-policy`, optional parameterized read-only BigQuery SQL with `maximumBytesBilled` cap) and output a clean JSON snapshot the admin can paste into **`WV Admin Center -> Dashboards -> Import JSON`** to populate all 5 sub-tabs (`Adoption & Rollout`, `Developer Tools & Metrics`, `Usage & Spend`, `Managed Users`, `Data Stores`), `Security`, and `Tokenomics`.
-2. **Optional Standalone HTML Export:** Render deterministically via the bundled zero-clipping script:
+## Step 1: Collect Metrics (1-Click Live GCP REST, Direct Snapshot Write, or Standalone HTML)
+1. **1-Click Keyless Live Dashboards (`WV Admin Center -> Dashboards -> Refresh Live (GCP REST)`):** Calls `POST /api/dashboards/live` to query read-only GCP REST APIs (`Discovery Engine` licenseConfigs/userLicenses/engines/dataStores, `Cloud Run v2`, `projects:getIamPolicy`, `Cloud Billing`, and auto-discovered `BigQuery _AllSpans` with `maximumBytesBilled=1073741824`) using your local `gcloud auth print-access-token` / ADC session in ~2 seconds and auto-saves `~/.gemini/antigravity/plugin_data/wv-admin/snapshots/<YOUR_PROJECT_ID>.json` with zero JSON copy-paste.
+2. **Agent Deep Audit (Direct Snapshot Persistence):** When running `/admin-adoption-dashboard` for additional deep telemetry (Org Policies, SA JSON keys, Cloud Billing Export, or historical cohorts), query strictly read-only (`gcloud`, parameterized `bq query` with `--maximum_bytes_billed=1073741824`) and **write the verified JSON snapshot directly to `~/.gemini/antigravity/plugin_data/wv-admin/snapshots/<YOUR_PROJECT_ID>.json`** (validate the GCP project ID first and refuse symlinks) so **WV Admin Center -> Dashboards** loads it automatically without manual paste (`Import JSON` remains available as an offline fallback).
+3. **Optional Standalone HTML Export:** Render deterministically via the bundled zero-clipping script:
    ```bash
    node ~/.gemini/config/plugins/wv-admin-center/skills/admin-adoption-dashboard/scripts/render_adoption_dashboard.mjs \
      --out ~/.gemini/antigravity/plugin_data/wv-admin/dashboards/adoption_dashboard.html \

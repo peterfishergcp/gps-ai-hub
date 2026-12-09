@@ -1,4 +1,4 @@
-/* WV Admin Center v1.3.1 — Frosted Pastel-Wash Governance UI (Light + Dark), 6-Tab Governance & Embedded GE Analytics */
+/* WV Admin Center v1.4.0 — Frosted Pastel-Wash Governance UI (Light + Dark), 6-Tab Governance & 1-Click Live GCP REST Analytics */
 :root {
   --bg: #ffffff;
   --bg-subtle: #f6f9fd;
@@ -1254,4 +1254,55 @@ body::before {
   .wv-mini-thumb {
     display: none;
   }
+}
+
+/* Telemetry Source Status Pills (Keyless Live GCP REST Dashboards v1.4.0) */
+.telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.telemetry-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--wv-border);
+  background: var(--wv-card);
+  min-width: 0;
+}
+
+.telemetry-pill-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.telemetry-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.telemetry-dot.ok {
+  background: #137333;
+}
+
+.telemetry-dot.warn {
+  background: #b06000;
+}
+
+.telemetry-dot.muted {
+  background: var(--wv-muted);
+}
+
+.telemetry-pill-detail {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--wv-muted);
+  word-break: break-word;
 }
