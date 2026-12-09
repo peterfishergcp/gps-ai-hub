@@ -1,4 +1,4 @@
-/* AGY Admin Center v1.3.0 — Frosted Clawy Live Aesthetic (Light + Dark), 6-Tab Governance & Embedded GE Analytics */
+/* AGY Admin Center v1.3.1 — Frosted Clawy Live Aesthetic (Light + Dark), 6-Tab Governance & Embedded GE Analytics */
 :root {
   --bg: #ffffff;
   --bg-subtle: #f6f9fd;
@@ -495,12 +495,44 @@ tr:last-child td { border-bottom: none; }
 .toast.show { opacity: 1; transform: translateY(0); }
 
 @media print {
-  .topbar-actions, .tabs, .subtabs, .btn, .project-drawer, .toast, .whats-new-actions, .agy-bulletin-actions { display: none !important; }
-  .shell, .card { box-shadow: none !important; }
+  :root, :root[data-theme="dark"], :root.dark {
+    --agy-bg: #ffffff;
+    --agy-surface: #ffffff;
+    --agy-card: #ffffff;
+    --agy-topbar: #ffffff;
+    --agy-fg: #111827;
+    --agy-muted: #4b5563;
+    --agy-border: #d0d7de;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --text: #111827;
+    --text-muted: #4b5563;
+  }
+  body, :root[data-theme="dark"] body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111827 !important;
+  }
+  body::before { display: none !important; }
+  .topbar { position: static !important; }
+  .topbar-actions, .tabs, .subtabs, .btn, .project-drawer, .toast,
+  .whats-new-actions, .whats-new-restore-row, .agy-bulletin-actions,
+  .hub-ask-pill, .clawy-drawer, .confirm-drawer, .ai-sky-pill, .agy-layout-btn {
+    display: none !important;
+  }
+  .shell, .card, .kpi-card, .agy-cat-card {
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    break-inside: avoid;
+  }
+  .table-wrap { overflow: visible !important; }
+  .pre-code { max-height: none !important; overflow: visible !important; }
 }
 
 /* ============================================================================
- * v1.3.0 Frosted Glass Aesthetic, 4-Color Hairline, Clawy/Live Pill,
+ * v1.3.1 Frosted Glass Aesthetic, 4-Color Hairline, Clawy/Live Pill,
  * M-W-F Drop Banner & Numbered SVG Playbook Cards
  * ============================================================================ */
 :root,
@@ -816,6 +848,21 @@ body::before {
   border-left: 4px solid var(--agy-accent);
   background: var(--agy-card);
   margin: 10px 0 4px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.clawy-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .clawy-avatar {

@@ -1,4 +1,4 @@
-// AGY Admin Center Frontend v1.3.0 (Frosted Clawy Live Bar, M-W-F Drops, Numbered SVG Playbooks & 6-Tab Project Analytics)
+// AGY Admin Center Frontend v1.3.1 (Frosted Clawy Live Bar, M-W-F Drops, Numbered SVG Playbooks & 6-Tab Project Analytics)
 (function () {
   'use strict';
 
@@ -106,29 +106,70 @@
     return out;
   }
 
-  async function runInAgent(rawPrompt) {
+  async function copyTextSafely(text) {
+    const str = String(text || '');
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(str);
+        return true;
+      } catch {}
+    }
+    try {
+      if (typeof document !== 'undefined' && document.body && typeof document.execCommand === 'function') {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.setAttribute('readonly', '');
+        ta.setAttribute('aria-hidden', 'true');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        if (typeof ta.focus === 'function') ta.focus();
+        if (typeof ta.select === 'function') ta.select();
+        const ok = Boolean(document.execCommand('copy'));
+        if (typeof ta.remove === 'function') ta.remove();
+        else if (ta.parentNode) ta.parentNode.removeChild(ta);
+        if (ok) return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  async function runInAgent(rawPrompt, title) {
     const finalPrompt = applyProjectContext(rawPrompt);
+    const convTitle = title || 'AGY Admin Center';
     try {
       if (window.sidecar && window.sidecar.agent) {
-        if (typeof window.sidecar.agent.sendMessage === 'function') {
+        if (window.sidecar.conversationId && typeof window.sidecar.agent.sendMessage === 'function') {
           await window.sidecar.agent.sendMessage(finalPrompt);
-        } else if (typeof window.sidecar.agent.startConversation === 'function') {
-          await window.sidecar.agent.startConversation(finalPrompt);
+          if (window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+            window.sidecar.ui.toggleConversation(window.sidecar.conversationId);
+          }
+          showToast('Sent to Antigravity chat');
+          return;
         }
-        if (window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
-          window.sidecar.ui.toggleConversation();
+        if (typeof window.sidecar.agent.startConversation === 'function') {
+          const created = await window.sidecar.agent.startConversation(finalPrompt, convTitle);
+          if (created && created.conversationId && window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+            window.sidecar.ui.toggleConversation(created.conversationId);
+          }
+          showToast('Started new Antigravity conversation');
+          return;
         }
-        showToast('Sent to Antigravity chat');
-        return;
       }
     } catch {}
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(finalPrompt);
-        showToast('Copied prompt to clipboard');
+      if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
+        window.sidecar.ui.toggleConversation('new', { initialPrompt: finalPrompt, title: convTitle });
+        showToast('Opened conversation with prompt');
         return;
       }
     } catch {}
+    if (await copyTextSafely(finalPrompt)) {
+      showToast('Copied prompt to clipboard');
+      return;
+    }
     showToast('Ready: paste prompt into Antigravity chat');
   }
 
@@ -306,7 +347,7 @@
           type: 'button',
           id: 'btn-restore-whats-new',
           className: 'btn btn-ghost btn-sm',
-          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.3.0') + ')',
+          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.3.1') + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
@@ -399,7 +440,7 @@
     const pb = pbs.find((p) => p.id === playbookId);
     if (!pb) return null;
     const resolvedPrompt = applyProjectContext(pb.prompt);
-    return el('div', { className: 'confirm-drawer' }, [
+    return el('div', { className: 'confirm-drawer', id: 'confirm-playbook-drawer' }, [
       el('div', { className: 'card-head', style: 'margin-bottom:0;' }, [
         el('strong', { style: 'font-size:12px;', text: 'Review Local Playbook Prompt Before Running: ' + pb.title }),
         el('span', { className: 'badge badge-blue', text: pb.risk })
@@ -407,7 +448,7 @@
       el('pre', { className: 'pre-code', text: resolvedPrompt }),
       el('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' }, [
         el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Cancel', onClick: () => { CONFIRM_PLAYBOOK_ID = null; render(); } }),
-        el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Confirm & Send to Chat', onClick: () => { CONFIRM_PLAYBOOK_ID = null; render(); runInAgent(pb.prompt); } })
+        el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Confirm & Send to Chat', onClick: () => { CONFIRM_PLAYBOOK_ID = null; render(); runInAgent(pb.prompt, pb.title); } })
       ])
     ]);
   }
@@ -439,7 +480,7 @@
       }
       const prefix = hasActiveProject() ? '[Target GCP Project: ' + cfg.projectId + ' | Region: ' + (cfg.region || 'us-east4') + '] ' : '';
       askInp.value = '';
-      runInAgent(prefix + q);
+      runInAgent(prefix + q, 'AGY Admin Center');
     };
     askInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendAsk(); } });
 
@@ -535,13 +576,20 @@
     ]));
 
     // Action Queue + Advisories side by side
-    const addInp = el('input', { className: 'input', style: 'max-width:260px;', placeholder: 'Add admin action item...' });
+    const addInp = el('input', { id: 'admin-task-add-input', className: 'input', style: 'max-width:260px;', placeholder: 'Add admin action item...' });
     const addTask = async () => {
       const title = addInp.value.trim();
       if (!title) return;
-      const res = await fetch('/api/tasks/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, prio: 'P1' }) });
-      const out = await res.json();
-      if (out.ok) { STATE.tasks = out.tasks; addInp.value = ''; render(); }
+      try {
+        const res = await fetch('/api/tasks/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, prio: 'P1' }) });
+        const out = await res.json();
+        if (!res.ok || !out.ok) { showToast((out && out.error) || 'Failed to add action item'); return; }
+        STATE.tasks = out.tasks;
+        addInp.value = '';
+        render();
+      } catch {
+        showToast('Failed to add action item');
+      }
     };
     addInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTask(); });
 
@@ -559,9 +607,15 @@
             className: 'task-check',
             text: t.done ? '\u2713' : '',
             onClick: async () => {
-              const res = await fetch('/api/tasks/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: t.id }) });
-              const out = await res.json();
-              if (out.ok) { STATE.tasks = out.tasks; render(); }
+              try {
+                const res = await fetch('/api/tasks/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: t.id }) });
+                const out = await res.json();
+                if (!res.ok || !out.ok) { showToast((out && out.error) || 'Could not update task'); return; }
+                STATE.tasks = out.tasks;
+                render();
+              } catch {
+                showToast('Could not update task');
+              }
             }
           }),
           el('div', null, [
@@ -597,11 +651,15 @@
           className: 'btn btn-sm',
           text: 'Sync Tag Feed',
           onClick: async () => {
-            const res = await fetch('/api/announcements/sync', { method: 'POST' });
-            const out = await res.json();
-            if (out.announcements) STATE.announcements = out.announcements;
-            render();
-            showToast(out.synced ? 'Synced advisories from pinned release tag' : (out.error || 'Using bundled advisories'));
+            try {
+              const res = await fetch('/api/announcements/sync', { method: 'POST' });
+              const out = await res.json();
+              if (out.announcements) STATE.announcements = out.announcements;
+              render();
+              showToast(out.synced ? 'Synced advisories from pinned release tag' : (out.error || 'Using bundled advisories'));
+            } catch {
+              showToast('Could not reach advisory feed — using bundled advisories');
+            }
           }
         })
       ]),
@@ -736,11 +794,15 @@
               text: VIEW_DOC_ID === pb.id ? 'Hide SKILL.md' : 'SKILL.md',
               onClick: async () => {
                 if (VIEW_DOC_ID === pb.id) { VIEW_DOC_ID = null; VIEW_DOC_CONTENT = ''; render(); return; }
-                const res = await fetch('/api/skill-doc?id=' + encodeURIComponent(pb.id));
-                const out = await res.json();
-                VIEW_DOC_ID = pb.id;
-                VIEW_DOC_CONTENT = out.ok ? out.content : (out.error || 'Unavailable');
-                render();
+                try {
+                  const res = await fetch('/api/skill-doc?id=' + encodeURIComponent(pb.id));
+                  const out = await res.json();
+                  VIEW_DOC_ID = pb.id;
+                  VIEW_DOC_CONTENT = out.ok ? out.content : (out.error || 'Unavailable');
+                  render();
+                } catch {
+                  showToast('Failed to load SKILL.md');
+                }
               }
             }),
             el('button', {
@@ -755,7 +817,7 @@
               className: 'ai-sky-pill',
               'data-cta': 'run-' + pb.id,
               text: 'Run \u2192',
-              onClick: () => runInAgent(pb.prompt)
+              onClick: () => runInAgent(pb.prompt, pb.title)
             })
           ])
         ])
@@ -771,11 +833,17 @@
               className: 'btn btn-ghost btn-sm',
               text: 'Reset Default',
               onClick: async () => {
-                await fetch('/api/prompts/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pb.id, reset: true }) });
-                pb.prompt = pb.defaultPrompt || pb.prompt;
-                EDIT_CARD_ID = null;
-                render();
-                showToast('Reset prompt to default');
+                try {
+                  const res = await fetch('/api/prompts/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pb.id, reset: true }) });
+                  const out = await res.json();
+                  if (!res.ok || !out.ok) { showToast((out && out.error) || 'Failed to reset prompt'); return; }
+                  pb.prompt = pb.defaultPrompt || pb.prompt;
+                  EDIT_CARD_ID = null;
+                  render();
+                  showToast('Reset prompt to default');
+                } catch {
+                  showToast('Failed to reset prompt');
+                }
               }
             }),
             el('button', {
@@ -785,11 +853,17 @@
               onClick: async () => {
                 const txt = ta.value.trim();
                 if (!txt) return;
-                await fetch('/api/prompts/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pb.id, prompt: txt }) });
-                pb.prompt = txt;
-                EDIT_CARD_ID = null;
-                render();
-                runInAgent(txt);
+                try {
+                  const res = await fetch('/api/prompts/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pb.id, prompt: txt }) });
+                  const out = await res.json();
+                  if (!res.ok || !out.ok) { showToast((out && out.error) || 'Failed to save custom prompt'); return; }
+                  pb.prompt = txt;
+                  EDIT_CARD_ID = null;
+                  render();
+                  runInAgent(txt, pb.title);
+                } catch {
+                  showToast('Failed to save custom prompt');
+                }
               }
             })
           ])
@@ -816,15 +890,44 @@
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: actionType, action: 'open-or-save' }, '*');
     }
-    const serialized = new XMLSerializer().serializeToString(document);
-    const blob = new Blob([serialized], { type: 'text/html;charset=utf-8' });
-    const a = document.createElement('a');
-    const pid = (STATE && STATE.config && STATE.config.projectId) || 'admin-snapshot';
-    a.href = URL.createObjectURL(blob);
-    a.download = 'admin_dashboard_' + pid + '.html';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    showToast('Downloaded standalone HTML dashboard');
+    try {
+      const rootEl = document.documentElement;
+      const clone = rootEl && typeof rootEl.cloneNode === 'function' ? rootEl.cloneNode(true) : rootEl;
+      if (clone && typeof clone.querySelectorAll === 'function') {
+        clone.querySelectorAll('script').forEach((s) => {
+          if (typeof s.remove === 'function') s.remove();
+          else if (s.parentNode) s.parentNode.removeChild(s);
+        });
+        clone.querySelectorAll('#toast, .project-drawer.hidden').forEach((n) => {
+          if (typeof n.remove === 'function') n.remove();
+          else if (n.parentNode) n.parentNode.removeChild(n);
+        });
+      }
+      const htmlBody = typeof XMLSerializer === 'function'
+        ? '<!doctype html>\n' + new XMLSerializer().serializeToString(clone || rootEl)
+        : '';
+      if (!htmlBody) {
+        showToast('Could not serialize standalone HTML');
+        return;
+      }
+      const blob = new Blob([htmlBody], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      const pid = (STATE && STATE.config && STATE.config.projectId) || 'admin-snapshot';
+      const objUrl = URL.createObjectURL(blob);
+      a.href = objUrl;
+      a.download = 'admin_dashboard_' + pid + '.html';
+      a.style.display = 'none';
+      if (document.body && typeof document.body.appendChild === 'function') {
+        document.body.appendChild(a);
+      }
+      a.click();
+      if (typeof a.remove === 'function') a.remove();
+      else if (a.parentNode) a.parentNode.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+      showToast('Downloaded offline HTML dashboard');
+    } catch {
+      showToast('HTML export unavailable in this frame');
+    }
   }
 
   function renderDashboards(root) {
@@ -841,7 +944,7 @@
         ]),
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
           el('button', { type: 'button', className: 'btn btn-sm', text: IMPORT_OPEN ? 'Close Import' : 'Import JSON', onClick: () => { IMPORT_OPEN = !IMPORT_OPEN; render(); } }),
-          el('button', { type: 'button', className: 'btn btn-sky btn-sm', text: 'Live Refresh via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect read-only adoption, developer metrics, Usage & Spend, Managed Users, Data Stores, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and return a JSON snapshot I can import.') }),
+          el('button', { type: 'button', className: 'btn btn-sky btn-sm', text: 'Live Refresh via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect read-only adoption, developer metrics, Usage & Spend, Managed Users, Data Stores, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and return a JSON snapshot I can import.', 'Adoption Dashboard Refresh') }),
           el('button', { id: 'printViewBtn', type: 'button', className: 'btn btn-sm', text: 'Print / Save as PDF', onClick: triggerPrint }),
           el('button', { id: 'downloadHtmlBtn', type: 'button', className: 'btn btn-sm', text: 'Open / Download HTML \u2197', onClick: triggerDownloadHtml })
         ])
@@ -861,29 +964,35 @@
     ]);
 
     if (IMPORT_OPEN) {
-      const ta = el('textarea', { className: 'textarea', style: 'margin-top:10px;', placeholder: 'Paste read-only metrics JSON snapshot for project ' + pidLabel + '...' });
+      const ta = el('textarea', { id: 'import-snapshot-textarea', className: 'textarea', style: 'margin-top:10px;', placeholder: 'Paste read-only metrics JSON snapshot for project ' + pidLabel + '...' });
       toolbarCard.appendChild(el('div', { style: 'margin-top:8px;display:flex;flex-direction:column;gap:8px;' }, [
         ta,
         el('div', { style: 'display:flex;gap:8px;justify-content:flex-end;' }, [
           el('button', {
             type: 'button',
+            id: 'btn-save-import-snapshot',
             className: 'btn btn-primary btn-sm',
             text: 'Save Snapshot for ' + pidLabel,
             onClick: async () => {
               let parsed;
               try { parsed = JSON.parse(ta.value.trim()); } catch { showToast('Invalid JSON syntax'); return; }
-              const res = await fetch('/api/snapshots/import', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ projectId: cfg.projectId, snapshot: parsed })
-              });
-              const out = await res.json();
-              if (!out.ok) { showToast(out.error || 'Import failed'); return; }
-              STATE.snapshot = out.snapshot;
-              IMPORT_OPEN = false;
-              syncSimFromSnapshot();
-              render();
-              showToast('Imported live snapshot for ' + cfg.projectId);
+              try {
+                const targetPid = cfg.projectId || (parsed && typeof parsed.projectId === 'string' ? parsed.projectId.trim() : '');
+                const res = await fetch('/api/snapshots/import', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ projectId: targetPid, snapshot: parsed })
+                });
+                const out = await res.json();
+                if (!res.ok || !out.ok) { showToast((out && out.error) || 'Import failed'); return; }
+                STATE.snapshot = out.snapshot;
+                IMPORT_OPEN = false;
+                syncSimFromSnapshot();
+                render();
+                showToast('Imported live snapshot for ' + (out.snapshot && out.snapshot.projectId ? out.snapshot.projectId : targetPid));
+              } catch {
+                showToast('Import failed');
+              }
             }
           })
         ])
@@ -1182,6 +1291,7 @@
         el('h3', { className: 'card-title', text: 'Licensed Users & Activity' }),
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
           el('input', {
+            id: 'managed-users-filter-input',
             className: 'input',
             style: 'max-width:210px;',
             placeholder: 'Filter email or license...',
@@ -1226,7 +1336,7 @@
           type: 'button',
           className: 'btn btn-sky btn-sm',
           text: 'Run SharePoint Pre-Flight \u2192',
-          onClick: () => runInAgent('/admin-sharepoint-preflight Generate the 5-section read-only Windows PowerShell Day-0 SharePoint Data Ingestion pre-flight script for project <YOUR_PROJECT_ID>.')
+          onClick: () => runInAgent('/admin-sharepoint-preflight Generate the 5-section read-only Windows PowerShell Day-0 SharePoint Data Ingestion pre-flight script for project <YOUR_PROJECT_ID>.', 'SharePoint Pre-Flight')
         })
       ]),
       el('div', { className: 'table-wrap' }, [
@@ -1262,8 +1372,8 @@
           el('p', { className: 'card-sub', text: auditDone ? 'Verified from live imported project audit snapshot.' : 'Showing baseline guardrails (Audit Pending) — run a read-only drift audit to verify live state.' })
         ]),
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
-          el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Run 5-Point IAM Audit \u2192', onClick: () => runInAgent('/admin-iam-drift-audit Run a read-only 5-point IAM, Service Account key, and Cloud Run IAP posture audit on project <YOUR_PROJECT_ID>.') }),
-          el('button', { type: 'button', className: 'btn btn-sm', text: 'Check WIF Pools (Err 701) \u2192', onClick: () => runInAgent('/admin-wif-entra-setup List existing Workforce Identity Pools for project <YOUR_PROJECT_ID> org read-only and verify 1-provider IAP compliance.') })
+          el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Run 5-Point IAM Audit \u2192', onClick: () => runInAgent('/admin-iam-drift-audit Run a read-only 5-point IAM, Service Account key, and Cloud Run IAP posture audit on project <YOUR_PROJECT_ID>.', '5-Point IAM Audit') }),
+          el('button', { type: 'button', className: 'btn btn-sm', text: 'Check WIF Pools (Err 701) \u2192', onClick: () => runInAgent('/admin-wif-entra-setup List existing Workforce Identity Pools for project <YOUR_PROJECT_ID> org read-only and verify 1-provider IAP compliance.', 'WIF Pool Check') })
         ])
       ]),
       el('div', { className: 'grid-3' }, [
@@ -1372,15 +1482,15 @@
       el('div', { style: 'display:flex;flex-direction:column;gap:10px;' }, [
         el('div', { className: 'slider-row' }, [
           el('div', { className: 'bar-meta' }, [el('span', { text: 'Licensed Seats' }), el('strong', { text: fmtNum(SIM.seats) })]),
-          el('input', { type: 'range', min: '50', max: '10000', step: '50', value: SIM.seats, onInput: (e) => { SIM.seats = Number(e.target.value); render(); } })
+          el('input', { id: 'sim-seats-range', type: 'range', min: '50', max: '10000', step: '50', value: SIM.seats, onInput: (e) => { SIM.seats = Number(e.target.value); render(); } })
         ]),
         el('div', { className: 'slider-row' }, [
           el('div', { className: 'bar-meta' }, [el('span', { text: 'Active Builder %' }), el('strong', { text: SIM.activePct + '% (' + fmtNum(simActiveUsers) + ' builders)' })]),
-          el('input', { type: 'range', min: '5', max: '100', step: '1', value: SIM.activePct, onInput: (e) => { SIM.activePct = Number(e.target.value); render(); } })
+          el('input', { id: 'sim-active-range', type: 'range', min: '5', max: '100', step: '1', value: SIM.activePct, onInput: (e) => { SIM.activePct = Number(e.target.value); render(); } })
         ]),
         el('div', { className: 'slider-row' }, [
           el('div', { className: 'bar-meta' }, [el('span', { text: 'Ring-Fenced Zone 2 Cloud Floor (Monthly)' }), el('strong', { text: fmtUsd(SIM.cloudFloor) + ' / mo' })]),
-          el('input', { type: 'range', min: '500', max: '25000', step: '250', value: SIM.cloudFloor, onInput: (e) => { SIM.cloudFloor = Number(e.target.value); render(); } })
+          el('input', { id: 'sim-floor-range', type: 'range', min: '500', max: '25000', step: '250', value: SIM.cloudFloor, onInput: (e) => { SIM.cloudFloor = Number(e.target.value); render(); } })
         ]),
         el('div', { className: 'notice-box info' }, [
           el('div', { style: 'font-weight:700;margin-bottom:3px;', text: 'Projected Pooled Quota: ' + fmtUsd(simPoolUsd) + ' / mo  |  Zone 2 Floor / Active Builder: $' + simCostPerActive.toFixed(2) }),
@@ -1396,7 +1506,7 @@
           el('h3', { className: 'card-title', text: 'AI Developer Tools — 3P Model Posture (Read-Only)' }),
           el('p', { className: 'card-sub', text: 'Default policy: 1P Gemini Frontier first; enable 3P models only on explicit budget approval.' })
         ]),
-        el('button', { type: 'button', className: 'btn btn-sm', text: 'Run _AllSpans Check \u2192', onClick: () => runInAgent('/admin-model-lifecycle Run the read-only Cloud Trace _AllSpans SQL query on project <YOUR_PROJECT_ID> to inventory active models.') })
+        el('button', { type: 'button', className: 'btn btn-sm', text: 'Run _AllSpans Check \u2192', onClick: () => runInAgent('/admin-model-lifecycle Run the read-only Cloud Trace _AllSpans SQL query on project <YOUR_PROJECT_ID> to inventory active models.', '_AllSpans Model Check') })
       ]),
       el('div', { style: 'border:1px solid var(--border);border-radius:9px;overflow:hidden;' }, (tk.thirdPartyModels || []).map((m) => el('div', { className: 'toggle-row' }, [
         el('span', { text: m.name }),
@@ -1447,7 +1557,7 @@
           type: 'button',
           className: 'btn btn-primary btn-sm',
           text: 'Dry-Run Bootstrap Plan \u2192',
-          onClick: () => runInAgent('/admin-project-bootstrap Inspect project <YOUR_PROJECT_ID> (region <YOUR_REGION>) read-only and print the strict least-privilege dry-run provisioning plan.')
+          onClick: () => runInAgent('/admin-project-bootstrap Inspect project <YOUR_PROJECT_ID> (region <YOUR_REGION>) read-only and print the strict least-privilege dry-run provisioning plan.', 'Dry-Run Bootstrap Plan')
         })
       ]),
       el('div', { className: 'chip-row', style: 'margin-bottom:10px;' }, [
@@ -1495,11 +1605,11 @@
     ]);
 
     if (LAYER3_OPEN) {
-      const fProj = el('input', { className: 'input', value: hasActiveProject() ? cfg.projectId : '', placeholder: 'my-agency-project-id' });
-      const fReg = el('input', { className: 'input', value: cfg.region || 'us-east4', placeholder: 'us-east4' });
-      const fDom = el('input', { className: 'input', value: cfg.domain || '', placeholder: 'agency.gov' });
-      const fGrp = el('input', { className: 'input', value: cfg.groupEmail || '', placeholder: 'agy-cloudrun-deployers@agency.gov' });
-      const preview = el('pre', { className: 'pre-code' });
+      const fProj = el('input', { id: 'layer3-proj-input', className: 'input', value: hasActiveProject() ? cfg.projectId : '', placeholder: 'my-agency-project-id' });
+      const fReg = el('input', { id: 'layer3-reg-input', className: 'input', value: cfg.region || 'us-east4', placeholder: 'us-east4' });
+      const fDom = el('input', { id: 'layer3-dom-input', className: 'input', value: cfg.domain || '', placeholder: 'agency.gov' });
+      const fGrp = el('input', { id: 'layer3-grp-input', className: 'input', value: cfg.groupEmail || '', placeholder: 'agy-cloudrun-deployers@agency.gov' });
+      const preview = el('pre', { className: 'pre-code', id: 'layer3-json-preview' });
 
       const refreshPreview = () => {
         const pVal = fProj.value.trim() || '<YOUR_PROJECT_ID>';
@@ -1531,35 +1641,41 @@
       l3Card.appendChild(el('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:8px;' }, [
         el('button', {
           type: 'button',
+          id: 'btn-layer3-copy',
           className: 'btn btn-sm',
           text: 'Copy JSON',
           onClick: async () => {
-            if (navigator.clipboard) await navigator.clipboard.writeText(preview.textContent).catch(() => {});
-            showToast('Copied Layer 3 agency-config.json');
+            const copied = await copyTextSafely(preview.textContent);
+            showToast(copied ? 'Copied Layer 3 agency-config.json' : 'Copy blocked by host — select JSON above manually');
           }
         }),
         el('button', {
           type: 'button',
+          id: 'btn-layer3-save',
           className: 'btn btn-primary btn-sm',
           text: 'Validate & Save Locally',
           onClick: async () => {
-            const res = await fetch('/api/layer3/save', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                projectId: fProj.value.trim(),
-                region: fReg.value.trim(),
-                domain: fDom.value.trim(),
-                groupEmail: fGrp.value.trim(),
-                accessMode: 'iap',
-                profile: 'strict-least-privilege'
-              })
-            });
-            const out = await res.json();
-            if (!out.ok) { showToast(out.error || 'Validation failed'); return; }
-            STATE.config = out.config;
-            renderProjectHeader();
-            showToast('Saved validated Layer 3 config & Antigravity Templates');
+            try {
+              const res = await fetch('/api/layer3/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  projectId: fProj.value.trim(),
+                  region: fReg.value.trim(),
+                  domain: fDom.value.trim(),
+                  groupEmail: fGrp.value.trim(),
+                  accessMode: 'iap',
+                  profile: 'strict-least-privilege'
+                })
+              });
+              const out = await res.json();
+              if (!res.ok || !out.ok) { showToast((out && out.error) || 'Validation failed'); return; }
+              STATE.config = out.config;
+              renderProjectHeader();
+              showToast('Saved validated Layer 3 config & Antigravity Templates');
+            } catch {
+              showToast('Could not save Layer 3 config');
+            }
           }
         })
       ]));
@@ -1628,7 +1744,7 @@
           }
           return parsed || { ok: true };
         },
-        dispatchPrompt: (prompt) => runInAgent(prompt),
+        dispatchPrompt: (prompt, title) => runInAgent(prompt, title),
         showToast,
       });
     }
@@ -1638,10 +1754,21 @@
     const pillBtn = document.getElementById('btn-project-pill');
     if (pillBtn) pillBtn.addEventListener('click', () => { PROJECT_DRAWER_OPEN = !PROJECT_DRAWER_OPEN; renderProjectHeader(); });
     const themeBtn = document.getElementById('btn-theme');
-    if (themeBtn) themeBtn.addEventListener('click', () => {
-      const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
-      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    });
+    if (themeBtn && !themeBtn.__agyBound) {
+      themeBtn.__agyBound = true;
+      themeBtn.addEventListener('click', () => {
+        if (typeof window.__toggleAgyTheme === 'function') {
+          window.__toggleAgyTheme();
+          return;
+        }
+        const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        if (document.documentElement.classList) {
+          document.documentElement.classList.toggle('dark', dark);
+        }
+        themeBtn.textContent = dark ? '\u2600\uFE0F' : '\uD83C\uDF19';
+      });
+    }
     const refBtn = document.getElementById('btn-refresh');
     if (refBtn) refBtn.addEventListener('click', () => { loadState(); showToast('Reloaded local state & gcloud configs'); });
     loadState();

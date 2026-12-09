@@ -1,8 +1,8 @@
 {
   "suite": "generic-agy-admin-suite",
-  "suiteVersion": "1.3.0",
-  "releaseTag": "agy-admin-v1.3.0",
-  "updatedAt": "2026-12-08T00:44:19Z",
+  "suiteVersion": "1.3.1",
+  "releaseTag": "agy-admin-v1.3.1",
+  "updatedAt": "2026-12-09T15:58:55Z",
   "provenance": {
     "creator": "Peter Fisher",
     "watermarkId": "PF-AGY-ADMIN",
@@ -14,7 +14,7 @@
       "skill": "admin-adoption-dashboard",
       "files": {
         "SKILL.md": "027650a68c197ff00fb7184a1bfc022b6a96a3d91503bc3c93036c202c8a20d7",
-        "scripts/render_adoption_dashboard.mjs": "315309263575304c534ce6030ea2bf099e8bccc3059bc943ef906c720f902741"
+        "scripts/render_adoption_dashboard.mjs": "1fc72e5471cdf838a08808e95a5a07449920f0e00147b053860738f46c59a3d3"
       }
     },
     "admin-iam-drift-audit": {
@@ -56,8 +56,8 @@
       "plugin": "agy-admin-center",
       "skill": "agy-admin-update",
       "files": {
-        "SKILL.md": "8c085651ee6b77ef836dc040690637d1ddb165bd7ef781627bda9be395a24105",
-        "scripts/incremental-sync.mjs": "187ab0c6fd85dd1b793fe70c368011e5059e97821d6a7c7f558140b4fcdc62de"
+        "SKILL.md": "703c6bf2b868bf8f2996673ac42c510e6ece48df97f04fff6d2d142930fff4fa",
+        "scripts/incremental-sync.mjs": "df9168d9fc2e8d840303dd5db94c7672585d6901504fced584a3e6b7835bd241"
       }
     }
   },
@@ -67,16 +67,16 @@
       "sidecar": "agy-admin-center",
       "files": {
         "agy_showcase_ui.js": "558902d6ef7e570df8228a06dfeda022cf9ee96bdfa271bde2c68add3a8f4df3",
-        "announcements.json": "5845456757b58885301d56b0348aef42c3a6352e29f8254b6345ccc6e180fed8",
-        "app.js": "8df3e75f87a7d0d73437901f91bc1c1c4e3d0f15b23d6b54900e2b9e1a4f6b29",
+        "announcements.json": "000ac2a72e3443ed74a1bb89154812462946c5aa9b80a55f221d817f95413318",
+        "app.js": "5fc70a6c48337370d611d0b7ed3866d0db3275f3904bc3275f1cb22318c033c9",
         "assets/clawy_mascot.png": "5e7c18d4a1fa045d580d2366e713dcf099f3c15963c33fb3ab98490d2f448b63",
-        "clawy_live_ui.js": "aaaab8a8408f43427b9ec867b648fdc71ac580d9cbea80583b04dc7e7959691a",
-        "index.html": "0207d10ea1f0008cafe79d89fea73994e9c171f8229d1028b9ad1da57bf0e202",
-        "main.mjs": "9333e5b77c77773103d74e4fefa89114e2bfaeea5010fb142427b86a89694535",
-        "package.json": "2a9398e80f783e93a7c386e7c2c01c6749bb4da33971ce840444d115e64ae879",
-        "sidecar.json": "15c903b2194510ececa55f328c945226a4422188f9d33c80cac9e166963e7d77",
+        "clawy_live_ui.js": "5a6eb3cce527e093885360b260a212514a3df8e100e42a7d0148cf227c1b2e6d",
+        "index.html": "d65908241f35f1cd4cc07a96db00e4ae3c4278327e0763e8a357659a60b20687",
+        "main.mjs": "1f9c5734667968b6489b44f16ddd2962e7964f7ef679fe8b88eb5f698d111685",
+        "package.json": "ca2f45b361e688d669ae55f41334777c2875ab64d9f7957f9884111e0cfc3765",
+        "sidecar.json": "72c0e7451aadbb7afe342bb74cb3a5eb8617ea1e7570a5be3811a66438c73062",
         "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
-        "styles.css": "5137c7df58dd6fb857a3932d08683c7f4a2a3126d7cdb00a3bfdc30a0819f371",
+        "styles.css": "ef3696c0e45e046cd2727123e2aa9448ec75c73d191f20209d4de3a4f63f7807",
         "vertex_live_bridge.mjs": "99c41bc546039d1717df712c1a925bf8d1d1ce0c70477683368cfd5ba17a58bd"
       }
     }
