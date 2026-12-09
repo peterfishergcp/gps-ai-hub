@@ -1,4 +1,4 @@
-# Public Sector Antigravity Admin Suite (`v1.4.1`)
+# Public Sector Antigravity Admin Suite (`v1.5.0`)
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
@@ -8,24 +8,24 @@ A dedicated, **opt-in IT Admin & Project Owner plugin** (`AGY Admin Center`) for
 
 ## Safe Tag-Pinned Install (Immutable Release Tag, Zero Pipe-to-Shell, Zero Temp Writes)
 
-Always download and execute from an **immutable release tag** (`agy-admin-v1.4.1` — never pipe mutable `main` into a shell):
+Always download and execute from an **immutable release tag** (`agy-admin-v1.5.0` — never pipe mutable `main` into a shell):
 
 - **macOS / Linux / Cloud Shell:**
   ```bash
-  TAG="agy-admin-v1.4.1"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" \
+  TAG="agy-admin-v1.5.0"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" \
     && curl --proto '=https' --tlsv1.2 -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/generic-agy-admin-suite/scripts/install-agy-admin.sh" -o "$S/install-agy-admin.sh" \
     && bash "$S/install-agy-admin.sh" --ref "$TAG" \
     && rm -rf "$S"
   ```
 - **Windows PowerShell 5.1+:**
   ```powershell
-  $Tag="agy-admin-v1.4.1"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null;
+  $Tag="agy-admin-v1.5.0"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null;
   Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/generic-agy-admin-suite/scripts/install-agy-admin.ps1" -OutFile "$s\install-agy-admin.ps1";
   powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-agy-admin.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s
   ```
 - **Incremental `<1s` Updates (Path-Confined & SHA-256 Verified):** Run `/agy-admin-update` inside Antigravity (supports `--ref <tag>` for pinned upgrades or rollback).
 
-## 6-Tab `AGY Admin Center` Sidecar UI (`v1.4.1`)
+## 6-Tab `AGY Admin Center` Sidecar UI (`v1.5.0`)
 
 1. **Admin** - Top frosted **Clawy Ask & Vertex AI Gemini Live** pill, dismissible warm-cream **M-W-F Scheduled Drop** banner, computed Security Posture KPI (never hardcoded), interactive action queue, display-only advisories (zero remote prompt execution), and local `admin_audit_log.md` ledger.
 2. **Playbooks (7)** - Numbered color-coded cards with pure-SVG mini schematic previews, `2-Col Grid` / `Detailed List` toggle, category & risk filters, 1-click `Run ->`, inline `Edit Prompt`, and `SKILL.md` viewer.
@@ -36,5 +36,5 @@ Always download and execute from an **immutable release tag** (`agy-admin-v1.4.1
 
 ## Provenance & 9-Gate Verification
 
-- **Watermark ID:** `PF-AGY-ADMIN · v1.4.1` (subtle sidecar footer, native `plugin.json` metadata, and `version-manifest.json` provenance block — zero telemetry or phone-home).
+- **Watermark ID:** `PF-AGY-ADMIN · v1.5.0` (subtle sidecar footer, native `plugin.json` metadata, and `version-manifest.json` provenance block — zero telemetry or phone-home).
 - **9-Gate Admin Audit:** Run `node scripts/verify-admin-suite.mjs` to verify zero unsafe DOM sinks, zero internal leaks/secrets, mandatory rollback guidance, tag-pinned installers, brand isolation, and dist zip / manifest SHA-256 integrity.

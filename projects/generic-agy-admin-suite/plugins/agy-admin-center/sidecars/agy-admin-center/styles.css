@@ -1,4 +1,4 @@
-/* AGY Admin Center v1.4.1 — Guided Live Telemetry Setup, Keyless Live GCP REST Dashboards & Frosted Clawy Live Aesthetic */
+/* AGY Admin Center v1.5.0 — Tokenomics Per-User Telemetry, Spend Caps, Frosted Clawy Live & Numbered SVG Cards */
 :root {
   --bg: #ffffff;
   --bg-subtle: #f6f9fd;
@@ -1235,5 +1235,46 @@ body::before {
 .telemetry-source-pill {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+}
+
+.tok-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.tok-readiness-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.tok-readiness-item {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--agy-border);
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tok-cap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.tok-cap-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--agy-border);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
   gap: 4px;
 }
