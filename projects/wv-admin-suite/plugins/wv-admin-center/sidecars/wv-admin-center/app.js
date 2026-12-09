@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.4.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live & 1-Click Live GCP REST Dashboards)
+// WV Admin Center Frontend v1.4.1 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live & Guided Live GCP REST Dashboards)
 (function () {
   'use strict';
 
@@ -59,7 +59,7 @@
 
   const WV_ADMIN_MWF_DROPS = [
     {
-      id: 'wv-admin-2026-12-09-v1-4-0',
+      id: 'wv-admin-2026-12-09-v1-4-1',
       daySlot: 'MON',
       pill: "What's New",
       badge: 'Monday Admin Drop \u00B7 /admin-adoption-dashboard',
@@ -1242,7 +1242,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.4.0') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.4.1') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -1623,6 +1623,33 @@
     }
   }
 
+  const TELEMETRY_LABELS = {
+    discoveryEngine: 'Discovery Engine',
+    cloudRunAndIam: 'Cloud Run & IAM',
+    traceBigQuery: 'Trace -> BQ _AllSpans',
+    billing: 'Billing',
+  };
+
+  function buildLiveSetupPrompt(focusKey) {
+    const focusLine = focusKey === 'discoveryEngine'
+      ? 'Focus first on Discovery Engine API (discoveryengine.googleapis.com) and roles/discoveryengine.viewer plus licenseConfigs / userLicenses / dataStores read-only.'
+      : focusKey === 'cloudRunAndIam'
+        ? 'Focus first on Cloud Run & IAM APIs (run.googleapis.com, cloudresourcemanager.googleapis.com) plus roles/run.viewer and roles/iam.securityReviewer read-only.'
+        : focusKey === 'traceBigQuery'
+          ? 'Focus first on Trace -> BigQuery _AllSpans linking (bigquery.googleapis.com, logging.googleapis.com, roles/bigquery.jobUser, roles/logging.viewer) and print dry-run gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID> plus rollback commands.'
+          : focusKey === 'billing'
+            ? 'Focus first on Cloud Billing API (cloudbilling.googleapis.com), project billing attachment, and roles/billing.viewer read-only.'
+            : 'Walk me through verifying all 4 live telemetry sources cleanly.';
+
+    return (
+      'Guide me step-by-step to enable 1-click Live Telemetry for project <YOUR_PROJECT_ID> in WV Admin Center (' + focusLine + '): ' +
+      '(1) Verify active gcloud sign-in and target project <YOUR_PROJECT_ID> read-only (assume gcloud CLI is installed); ' +
+      '(2) Audit read-only viewer IAM roles (roles/discoveryengine.viewer, roles/run.viewer, roles/iam.securityReviewer, roles/bigquery.jobUser, roles/logging.viewer, roles/billing.viewer) and required GCP APIs (discoveryengine.googleapis.com, run.googleapis.com, cloudresourcemanager.googleapis.com, bigquery.googleapis.com, logging.googleapis.com, cloudbilling.googleapis.com) read-only, printing exact dry-run + rollback commands for any missing role or API; ' +
+      '(3) Check the Cloud Trace Log Analytics link and print the exact dry-run command `gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>` plus rollback command (`gcloud logging links delete`), PAUSING for my explicit approval before running any mutating command; ' +
+      '(4) Remind me to click Refresh Live (GCP REST) in WV Admin Center -> Dashboards to confirm all 4 pills turn green.'
+    );
+  }
+
   function renderTelemetrySourcesStrip(snap) {
     const cfg = (STATE && STATE.config) || {};
     const pidLabel = hasActiveProject() ? cfg.projectId : (snap.projectId || 'your project');
@@ -1632,7 +1659,15 @@
         el('div', null, [
           el('strong', { text: 'Sample Baseline Active: ' }),
           el('span', { text: 'Click "Refresh Live (GCP REST)" above to fetch keyless read-only Discovery Engine seats, Cloud Run IAP, IAM primitive roles, Billing, and BigQuery _AllSpans for ' + pidLabel + '.' })
-        ])
+        ]),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-sky btn-sm',
+          id: 'btn-sample-setup-live-telemetry',
+          'data-cta': 'dashboards-sample-setup-live-telemetry',
+          text: 'Set Up Live Telemetry \u2192',
+          onClick: () => runInAgent(buildLiveSetupPrompt())
+        })
       ]);
     }
     if (!sources || typeof sources !== 'object') return null;
@@ -1643,24 +1678,26 @@
 
     return el('div', { className: 'telemetry-strip', id: 'telemetry-sources-strip', style: 'margin-top:10px;' }, items.map(({ key, src }) => {
       const lbl = String(src.statusLabel || '');
+      const cleanLabel = (src.label && src.label !== key) ? src.label : (TELEMETRY_LABELS[key] || key);
       const cls = src.ok ? 'badge-green' : (lbl.includes('Permission') || lbl.includes('Not Configured') ? 'badge-amber' : 'badge-neutral');
       const dotCls = src.ok ? 'ok' : (lbl.includes('Permission') || lbl.includes('Not Configured') ? 'warn' : 'muted');
       const pillChildren = [
         el('div', { className: 'telemetry-pill-head' }, [
           el('span', { className: 'telemetry-dot ' + dotCls }),
-          el('strong', { style: 'font-size:11.5px;', text: src.label || key }),
+          el('strong', { style: 'font-size:11.5px;', text: cleanLabel }),
           el('span', { className: 'badge ' + cls, text: lbl || (src.ok ? 'Live' : 'Pending') })
         ]),
         el('div', { className: 'telemetry-pill-detail', text: src.detail || '' })
       ];
-      if (key === 'traceBigQuery' && !src.ok) {
+      if (!src.ok) {
         pillChildren.push(el('button', {
           type: 'button',
           className: 'btn btn-sky btn-sm',
-          id: 'btn-setup-allspans-dryrun',
+          id: 'btn-pill-setup-' + key,
+          'data-cta': 'telemetry-pill-setup-' + key,
           style: 'margin-top:6px;align-self:flex-start;',
-          text: 'Set Up _AllSpans Sink (Dry-Run) \u2192',
-          onClick: () => runInAgent('/admin-model-lifecycle Check Cloud Trace Log Analytics linking for project <YOUR_PROJECT_ID> and print exact dry-run gcloud commands to enable trace_link._AllSpans (pause before mutating).')
+          text: 'Walk Me Through Setup \u2192',
+          onClick: () => runInAgent(buildLiveSetupPrompt(key))
         }));
       }
       return el('div', { className: 'telemetry-pill', 'data-source-key': key }, pillChildren);
@@ -1716,6 +1753,7 @@
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
           winSelect,
           el('button', liveBtnAttrs),
+          el('button', { id: 'btn-setup-live-telemetry', type: 'button', className: 'btn btn-sky btn-sm', 'data-cta': 'dashboards-setup-live-telemetry', text: 'Set Up Live Telemetry \u2192', onClick: () => runInAgent(buildLiveSetupPrompt()) }),
           el('button', { id: 'btn-import-json', type: 'button', className: 'btn btn-sm', text: IMPORT_OPEN ? 'Close Import' : 'Import JSON', onClick: () => { IMPORT_OPEN = !IMPORT_OPEN; render(); } }),
           el('button', { id: 'btn-deep-audit', type: 'button', className: 'btn btn-sky btn-sm', text: 'Deep Audit via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect deep read-only adoption, Cloud Billing export, Org Policies, SA keys, and SharePoint ACL telemetry for project <YOUR_PROJECT_ID> and write the verified JSON snapshot directly to ~/.gemini/antigravity/plugin_data/wv-admin/snapshots/<YOUR_PROJECT_ID>.json.') }),
           el('button', { id: 'printViewBtn', type: 'button', className: 'btn btn-sm', text: 'Print / Save as PDF', onClick: triggerPrint }),
@@ -1737,9 +1775,12 @@
     ]);
 
     if (LIVE_ERROR) {
-      toolbarCard.appendChild(el('div', { className: 'notice-box', style: 'margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;' }, [
+      toolbarCard.appendChild(el('div', { className: 'notice-box', id: 'live-error-banner', style: 'margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;' }, [
         el('span', { text: 'Live GCP REST Error: ' + LIVE_ERROR }),
-        el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Dismiss', onClick: () => { LIVE_ERROR = ''; render(); } })
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
+          el('button', { type: 'button', id: 'btn-error-setup-live-telemetry', className: 'btn btn-sky btn-sm', 'data-cta': 'dashboards-error-setup-live-telemetry', text: 'Set Up Live Telemetry \u2192', onClick: () => runInAgent(buildLiveSetupPrompt()) }),
+          el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Dismiss', onClick: () => { LIVE_ERROR = ''; render(); } })
+        ])
       ]));
     }
 

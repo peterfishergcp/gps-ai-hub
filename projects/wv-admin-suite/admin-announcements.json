@@ -1,16 +1,16 @@
 {
   "suite": "wv-admin-suite",
-  "version": "1.4.0",
-  "releaseTag": "wv-admin-v1.4.0",
-  "updatedAt": "2026-12-09T17:00:00Z",
+  "version": "1.4.1",
+  "releaseTag": "wv-admin-v1.4.1",
+  "updatedAt": "2026-12-09T18:05:00Z",
   "announcements": [
     {
-      "id": "ann-v1-4-0",
+      "id": "ann-v1-4-1",
       "date": "2026-12-09",
       "kind": "Release",
       "badge": "NEW",
-      "title": "WV Admin Center v1.4.0 - 1-Click Keyless Live GCP REST Dashboards",
-      "body": "Click Refresh Live (GCP REST) in Dashboards to query real Discovery Engine seats, 30d/90d MAU, Cloud Run IAP, IAM primitive roles, Billing, and BigQuery _AllSpans with zero JSON copy-paste.",
+      "title": "WV Admin Center v1.4.1 - Guided Live Telemetry Setup & Clean Pill Labels",
+      "body": "Adds 1-click Set Up Live Telemetry walkthroughs in Dashboards toolbar, error banner, and unconfigured telemetry pills plus clean pill labels and honest Zone 3 Deep Audit state.",
       "targetTab": "dashboards",
       "playbookId": ""
     },

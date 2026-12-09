@@ -1,4 +1,4 @@
-# West Virginia Antigravity Admin Suite (`v1.4.0`)
+# West Virginia Antigravity Admin Suite (`v1.4.1`)
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
@@ -8,24 +8,24 @@ A dedicated, **opt-in IT Admin & Project Owner plugin** (`WV Admin Center`) for 
 
 ## Safe Tag-Pinned Install (Immutable Release Tag, Zero Pipe-to-Shell, Zero Temp Writes)
 
-Always download and execute from an **immutable release tag** (`wv-admin-v1.4.0` — never pipe mutable `main` into a shell):
+Always download and execute from an **immutable release tag** (`wv-admin-v1.4.1` — never pipe mutable `main` into a shell):
 
 - **macOS / Linux / Cloud Shell:**
   ```bash
-  TAG="wv-admin-v1.4.0"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" \
+  TAG="wv-admin-v1.4.1"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" \
     && curl --proto '=https' --tlsv1.2 -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-admin-suite/scripts/install-wv-admin.sh" -o "$S/install-wv-admin.sh" \
     && bash "$S/install-wv-admin.sh" --ref "$TAG" \
     && rm -rf "$S"
   ```
 - **Windows PowerShell 5.1+:**
   ```powershell
-  $Tag="wv-admin-v1.4.0"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null;
+  $Tag="wv-admin-v1.4.1"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null;
   Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-admin-suite/scripts/install-wv-admin.ps1" -OutFile "$s\install-wv-admin.ps1";
   powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-admin.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s
   ```
 - **Incremental `<1s` Updates (Path-Confined & SHA-256 Verified):** Run `/wv-admin-update` inside Antigravity (supports `--ref <tag>` for pinned upgrades or rollback).
 
-## 6-Tab `WV Admin Center` Sidecar UI (`v1.4.0`)
+## 6-Tab `WV Admin Center` Sidecar UI (`v1.4.1`)
 
 1. **Admin** - Tasteful dismissible **M-W-F What's New** drop banner (`MON` / `WED` / `FRI`), frosted Ask pill with Clawy mascot + Vertex AI Gemini Live voice controls, computed Security Posture KPI (never hardcoded), interactive action queue, display-only advisories (zero remote prompt execution), and local `admin_audit_log.md` ledger.
 2. **Playbooks (7)** - Numbered, color-coded frosted showcase cards (`01`..`07`) with pure-SVG mini schematic previews, `Detailed List` / `2-Col Grid` toggle, 1-click `Run ->`, inline `Edit Prompt`, and `SKILL.md` viewer.
@@ -36,5 +36,5 @@ Always download and execute from an **immutable release tag** (`wv-admin-v1.4.0`
 
 ## Provenance & 9-Gate Verification
 
-- **Watermark ID:** `PF-WV-ADMIN · v1.4.0` (subtle sidecar footer, native `plugin.json` metadata, and `version-manifest.json` provenance block — zero telemetry or phone-home).
+- **Watermark ID:** `PF-WV-ADMIN · v1.4.1` (subtle sidecar footer, native `plugin.json` metadata, and `version-manifest.json` provenance block — zero telemetry or phone-home).
 - **9-Gate Admin Audit:** Run `node scripts/verify-admin-suite.mjs` to verify zero unsafe DOM sinks, zero internal leaks/secrets, mandatory rollback guidance, tag-pinned installers, brand isolation, and dist zip / manifest SHA-256 integrity.

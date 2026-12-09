@@ -625,12 +625,14 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
 
   const telemetrySources = {
     discoveryEngine: {
+      label: 'Discovery Engine',
       ...classifySourceStatus(lcRes.ok ? lcRes : (ulRes.ok ? ulRes : (engRes.ok ? engRes : dsRes)), 'Live'),
       detail: discoveryOk
         ? `${provisionedSeats} provisioned · ${assignedSeats} assigned · ${engines.length} engines · ${dataStores.length} stores`
         : (lcRes.error || ulRes.error || dsRes.error || 'Discovery Engine API unavailable'),
     },
     cloudRunAndIam: {
+      label: 'Cloud Run & IAM',
       ok: runIamOk,
       statusLabel: runRes.ok && iamRes.ok ? 'Live' : runIamOk ? 'Partial' : classifySourceStatus(runRes).statusLabel,
       error: !runRes.ok ? runRes.error : (!iamRes.ok ? iamRes.error : ''),
@@ -639,6 +641,7 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
         : (runRes.error || iamRes.error || 'Cloud Run / IAM API unavailable'),
     },
     traceBigQuery: {
+      label: 'Trace -> BQ _AllSpans',
       ok: traceLive,
       statusLabel: traceLive ? 'Live' : 'Not Configured',
       error: traceLive ? '' : (bqTrace.sumRes.error || `${bqTrace.tablePath} not linked`),
@@ -649,6 +652,7 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
         : `${bqTrace.tablePath} not linked`,
     },
     billing: {
+      label: 'Billing',
       ...classifySourceStatus(billRes, billingEnabled ? 'Live (Active)' : 'Live (Disabled)'),
       billingEnabled,
       billingAccount,
@@ -688,7 +692,7 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
     zones: {
       zone1LocalPreviews: null,
       zone2InternalApps: cloudRunServices.length,
-      zone3StagingGraduates: iapEnabledCount,
+      zone3StagingGraduates: null,
     },
     devTools: {
       available: traceLive,
