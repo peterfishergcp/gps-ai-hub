@@ -1127,6 +1127,62 @@ class TestEdiscoveryAntiSpoliationAndSecurity(unittest.TestCase):
             ge_harvest.load_rows_to_bigquery(sample_rows, "proj")
         self.assertEqual(merge_calls["count"], 3)
 
+    def test_wif_deploy_32char_display_name_clean_stderr_and_schema_safe_realtime_view(self) -> None:
+        """Regression tests for field issues: <=32-char WIF pool display name, stderr isolation on JSON CLI outputs, and TO_JSON realtime view."""
+        import re
+        import deploy_portal_wif
+
+        # 1. All WIF pool/provider/OAuth client display names in deploy_portal_wif.py must be <= 32 chars
+        wif_src = (REPO_DIR / "deploy_portal_wif.py").read_text(encoding="utf-8")
+        display_names = [
+            n
+            for n in re.findall(r"--display-name=([^\"'\n]+)", wif_src)
+            if "Portal SA" not in n
+        ]
+        self.assertGreaterEqual(len(display_names), 4)
+        for name in display_names:
+            self.assertLessEqual(
+                len(name),
+                32,
+                f"IAM WIF/OAuth display name exceeds 32-char limit ({len(name)} chars): {name!r}",
+            )
+
+        # 2. run_cmd(separate_stderr=True) ignores Python/Cloud Shell stderr warnings when parsing JSON
+        fake_res = mock.MagicMock(
+            returncode=0,
+            stdout='{"access": [{"role": "OWNER"}]}',
+            stderr='RequestsDependencyWarning: urllib3 ({}) or chardet ({}) mismatch',
+        )
+        with mock.patch("subprocess.run", return_value=fake_res):
+            wif_out = deploy_portal_wif.run_cmd(["bq", "show", "--format=prettyjson", "p:ds"], separate_stderr=True)
+            portal_out = deploy_portal.run_cmd(["bq", "show", "--format=prettyjson", "p:ds"], separate_stderr=True)
+        self.assertEqual(json.loads(wif_out)["access"][0]["role"], "OWNER")
+        self.assertEqual(json.loads(portal_out)["access"][0]["role"], "OWNER")
+
+        # 3. v_realtime_agent_and_file_activity uses TO_JSON(jsonPayload) + JSON_VALUE (never direct struct dot access on optional agentinfo.displayname)
+        captured_ddls: list[str] = []
+
+        def fake_bq_run(cmd, *args, **kwargs):
+            if cmd and cmd[0] == "bq" and "query" in cmd:
+                captured_ddls.append(cmd[-1])
+            return mock.MagicMock(returncode=0, stdout="", stderr="")
+
+        orig_proj = setup_storage_and_bigquery.PROJECT_ID
+        try:
+            setup_storage_and_bigquery.PROJECT_ID = "active-proj"
+            with mock.patch("subprocess.run", side_effect=fake_bq_run):
+                setup_storage_and_bigquery.ensure_bq_views_and_functions()
+        finally:
+            setup_storage_and_bigquery.PROJECT_ID = orig_proj
+
+        self.assertEqual(len(captured_ddls), 2)
+        auditor_batch, realtime_batch = captured_ddls[0], captured_ddls[1]
+        self.assertIn("v_portal_auditor_activity", auditor_batch)
+        self.assertIn("fn_auditor_access_report", auditor_batch)
+        self.assertIn("TO_JSON(jsonPayload)", realtime_batch)
+        self.assertIn("JSON_VALUE(payload, '$.response.agentinfo.displayname')", realtime_batch)
+        self.assertNotIn("jsonPayload.response.agentinfo.displayname", realtime_batch)
+
 
 if __name__ == "__main__":
     unittest.main()

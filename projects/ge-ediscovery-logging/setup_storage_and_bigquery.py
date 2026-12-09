@@ -372,53 +372,63 @@ def ensure_bq_views_and_functions() -> None:
     if has_raw_sink_table:
         realtime_view_ddl = f"""
     CREATE OR REPLACE VIEW `{PROJECT_ID}.{BQ_DATASET}.v_realtime_agent_and_file_activity` AS
-    WITH raw_events AS (
+    WITH raw_json AS (
       SELECT
         timestamp,
         insertId,
-        jsonPayload.useriamprincipal AS user_iam_principal,
-        jsonPayload.logmetadata.methodname AS method_name,
+        TO_JSON(jsonPayload) AS payload
+      FROM `{PROJECT_ID}.{BQ_DATASET}.discoveryengine_googleapis_com_gemini_enterprise_user_activity`
+    ),
+    raw_events AS (
+      SELECT
+        timestamp,
+        insertId,
+        JSON_VALUE(payload, '$.useriamprincipal') AS user_iam_principal,
+        JSON_VALUE(payload, '$.logmetadata.methodname') AS method_name,
         REGEXP_EXTRACT(
           COALESCE(
-            jsonPayload.response.answer.name,
-            jsonPayload.response.session,
-            jsonPayload.request.name,
-            jsonPayload.logmetadata.name
+            JSON_VALUE(payload, '$.response.answer.name'),
+            JSON_VALUE(payload, '$.response.session'),
+            JSON_VALUE(payload, '$.request.name'),
+            JSON_VALUE(payload, '$.logmetadata.name')
           ),
           r"/engines/([^/]+)"
         ) AS engine_id,
         REGEXP_EXTRACT(
           COALESCE(
-            jsonPayload.response.answer.name,
-            jsonPayload.response.session,
-            jsonPayload.request.name,
-            jsonPayload.logmetadata.name
+            JSON_VALUE(payload, '$.response.answer.name'),
+            JSON_VALUE(payload, '$.response.session'),
+            JSON_VALUE(payload, '$.request.name'),
+            JSON_VALUE(payload, '$.logmetadata.name')
           ),
           r"/sessions/([^/]+)"
         ) AS session_id,
         REGEXP_EXTRACT(
-          jsonPayload.response.answer.name,
+          JSON_VALUE(payload, '$.response.answer.name'),
           r"/assistAnswers/([^/]+)"
         ) AS assist_answer_id,
         COALESCE(
-          jsonPayload.request.query.text,
-          jsonPayload.request.query.parts[SAFE_OFFSET(0)].text
+          JSON_VALUE(payload, '$.request.query.text'),
+          JSON_VALUE(payload, '$.request.query.parts[0].text')
         ) AS user_prompt,
-        jsonPayload.servicetextreply AS service_text_reply,
+        JSON_VALUE(payload, '$.servicetextreply') AS service_text_reply,
         COALESCE(
-          jsonPayload.response.agentinfo.displayname,
+          JSON_VALUE(payload, '$.response.agentinfo.displayname'),
           "core_assistant"
         ) AS agent_display_name,
-        jsonPayload.response.agentinfo.spiffeid AS agent_spiffe_id,
-        jsonPayload.response.agentinfo.agent AS agent_resource_name,
-        jsonPayload.response.fileid AS file_id,
+        JSON_VALUE(payload, '$.response.agentinfo.spiffeid') AS agent_spiffe_id,
+        JSON_VALUE(payload, '$.response.agentinfo.agent') AS agent_resource_name,
+        JSON_VALUE(payload, '$.response.fileid') AS file_id,
         COALESCE(
-          jsonPayload.response.filename,
-          jsonPayload.request.filename
+          JSON_VALUE(payload, '$.response.filename'),
+          JSON_VALUE(payload, '$.request.filename')
         ) AS file_name,
-        jsonPayload.response.mimetype AS mime_type,
-        SAFE_CAST(jsonPayload.response.bytecount AS INT64) AS byte_count
-      FROM `{PROJECT_ID}.{BQ_DATASET}.discoveryengine_googleapis_com_gemini_enterprise_user_activity`
+        JSON_VALUE(payload, '$.response.mimetype') AS mime_type,
+        COALESCE(
+          LAX_INT64(payload.response.bytecount),
+          SAFE_CAST(JSON_VALUE(payload, '$.response.bytecount') AS INT64)
+        ) AS byte_count
+      FROM raw_json
     ),
     stream_turns AS (
       SELECT *
@@ -746,14 +756,16 @@ def ensure_bq_views_and_functions() -> None:
     FROM `{PROJECT_ID}.{BQ_DATASET}.{BQ_TABLE}` AS t
     WHERE STARTS_WITH(t.engine_id, 'notebooklm-enterprise-');
 
-    {realtime_view_ddl}
-
     {auditor_view_ddl}
 
     {auditor_tvf_ddl}
     """
     subprocess.run(
         ["bq", f"--project_id={PROJECT_ID}", "query", "--use_legacy_sql=false", "--quiet", ddl],
+        check=True,
+    )
+    subprocess.run(
+        ["bq", f"--project_id={PROJECT_ID}", "query", "--use_legacy_sql=false", "--quiet", realtime_view_ddl],
         check=True,
     )
     print(

@@ -36,8 +36,20 @@ DEFAULT_WIF_PROVIDER = os.environ.get("WIF_PROVIDER_ID", "")
 DEFAULT_OAUTH_CLIENT_NAME = os.environ.get("WIF_IAM_OAUTH_CLIENT", "ge-ediscovery-wif-client")
 
 
-def run_cmd(cmd: list[str], redact_output: bool = False) -> str:
+def run_cmd(cmd: list[str], redact_output: bool = False, separate_stderr: bool = False) -> str:
     print(f"  $ {' '.join(cmd)}")
+    if separate_stderr:
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            if not redact_output:
+                if res.stdout:
+                    print(res.stdout)
+                if res.stderr:
+                    print(res.stderr)
+            raise subprocess.CalledProcessError(
+                res.returncode, cmd, output=res.stdout, stderr=res.stderr
+            )
+        return (res.stdout or "").strip()
     try:
         out = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
         decoded = out.decode("utf-8").strip()
@@ -107,7 +119,7 @@ def ensure_iam_oauth_client_for_iap(project_id: str, oauth_client_name: str) -> 
             f"--project={project_id}",
             "--format=value(clientId)",
             "--quiet",
-        ])
+        ], separate_stderr=True)
     else:
         client_id = desc.stdout.strip()
 
@@ -152,6 +164,7 @@ def ensure_iam_oauth_client_for_iap(project_id: str, oauth_client_name: str) -> 
                 "--quiet",
             ],
             redact_output=True,
+            separate_stderr=True,
         )
     else:
         client_secret = cred_desc.stdout.strip()
@@ -167,7 +180,7 @@ def resolve_organization_id(project_id: str, explicit_org_id: str = "") -> str:
         "gcloud", "projects", "get-ancestors", project_id,
         "--format=json",
         "--quiet",
-    ])
+    ], separate_stderr=True)
     for entry in json.loads(anc_raw):
         if entry.get("type") == "organization" and entry.get("id"):
             return str(entry["id"]).strip()
@@ -223,7 +236,7 @@ def ensure_auditor_wif_pool_and_provider(
             "gcloud", "iam", "workforce-pools", "create", pool_id,
             f"--organization={resolved_org}",
             "--location=global",
-            "--display-name=eDiscovery Compliance Auditors Pool",
+            "--display-name=eDiscovery Auditors Pool",
             "--description=Dedicated 1-provider WIF pool for Cloud Run Compliance Review Portal",
             "--quiet",
         ])
@@ -476,7 +489,7 @@ def main() -> None:
     ])
 
     ds_ref = f"{args.project_id}:{args.bq_dataset}"
-    ds_json_raw = run_cmd(["bq", "show", "--format=prettyjson", ds_ref])
+    ds_json_raw = run_cmd(["bq", "show", "--format=prettyjson", ds_ref], separate_stderr=True)
     ds_meta = json.loads(ds_json_raw)
     access_list = ds_meta.get("access", [])
     reader_entry = {"role": "READER", "userByEmail": sa_email}
@@ -508,7 +521,7 @@ def main() -> None:
 
     proj_num = run_cmd([
         "gcloud", "projects", "describe", args.project_id, "--format=value(projectNumber)", "--quiet"
-    ])
+    ], separate_stderr=True)
     iap_aud = f"/projects/{proj_num}/locations/{args.region}/services/{args.service_name}"
 
     env_pairs = [
@@ -618,7 +631,7 @@ def main() -> None:
         f"--region={args.region}",
         "--format=value(status.url)",
         "--quiet",
-    ])
+    ], separate_stderr=True)
     print("\n======================================================================")
     print("WIF PORTAL DEPLOYMENT COMPLETE")
     print("======================================================================")

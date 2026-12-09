@@ -18,8 +18,19 @@ DEFAULT_REGION = os.environ.get("CLOUD_RUN_REGION", "us-central1")
 SERVICE_NAME = os.environ.get("PORTAL_SERVICE_NAME", "ge-ediscovery-portal")
 
 
-def run_cmd(cmd: list[str]) -> str:
+def run_cmd(cmd: list[str], separate_stderr: bool = False) -> str:
     print(f"  $ {' '.join(cmd)}")
+    if separate_stderr:
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            if res.stdout:
+                print(res.stdout)
+            if res.stderr:
+                print(res.stderr)
+            raise subprocess.CalledProcessError(
+                res.returncode, cmd, output=res.stdout, stderr=res.stderr
+            )
+        return (res.stdout or "").strip()
     try:
         out = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
         return out.decode("utf-8").strip()
@@ -111,7 +122,7 @@ def main() -> None:
     import json
     import tempfile
     ds_ref = f"{args.project_id}:{args.bq_dataset}"
-    ds_json_raw = run_cmd(["bq", "show", "--format=prettyjson", ds_ref])
+    ds_json_raw = run_cmd(["bq", "show", "--format=prettyjson", ds_ref], separate_stderr=True)
     ds_meta = json.loads(ds_json_raw)
     access_list = ds_meta.get("access", [])
     reader_entry = {"role": "READER", "userByEmail": sa_email}
@@ -170,7 +181,7 @@ def main() -> None:
     if args.iap and not iap_aud:
         proj_num = run_cmd([
             "gcloud", "projects", "describe", args.project_id, "--format=value(projectNumber)"
-        ])
+        ], separate_stderr=True)
         if proj_num:
             iap_aud = f"/projects/{proj_num}/locations/{args.region}/services/{args.service_name}"
 
