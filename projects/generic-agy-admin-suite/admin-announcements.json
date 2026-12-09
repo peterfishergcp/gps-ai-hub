@@ -1,17 +1,17 @@
 {
   "suite": "generic-agy-admin-suite",
-  "version": "1.5.0",
-  "releaseTag": "agy-admin-v1.5.0",
-  "updatedAt": "2026-12-09T19:00:00Z",
+  "version": "1.5.1",
+  "releaseTag": "agy-admin-v1.5.1",
+  "updatedAt": "2026-12-09T19:25:00Z",
   "announcements": [
     {
-      "id": "ann-v1-5-0",
+      "id": "ann-v1-5-1",
       "date": "2026-12-09",
       "kind": "Release",
       "badge": "NEW",
-      "title": "AGY Admin Center v1.5.0 - Live Per-User Tokenomics, Multi-Model & Spend Caps",
-      "body": "Auto-discovers per-user Antigravity BAIC token/WTU/cache telemetry, multi-model _AllSpans tokens, Paid vs Free Trial seat pools, Cloud Billing spend caps, and includes a 4-step Zero-PII Tokenomics Setup Guide.",
-      "targetTab": "tokenomics",
+      "title": "AGY Admin Center v1.5.1 - Multi-Region Discovery Engine (global + us)",
+      "body": "Queries both locations/global and us-discoveryengine.googleapis.com/locations/us in parallel with deduplicated licenseConfigs seats, deduplicated userLicenses principals, location-tagged Engines & Data Stores, and a Default Deploy Region drawer label.",
+      "targetTab": "dashboards",
       "playbookId": ""
     },
     {

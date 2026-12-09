@@ -1,4 +1,4 @@
-// AGY Admin Center Frontend v1.5.0 (Live Per-User BAIC Tokenomics, _AllSpans Multi-Model Tokens, Billing Spend Caps & Zero-PII Setup Guide)
+// AGY Admin Center Frontend v1.5.1 (Live Per-User BAIC Tokenomics, _AllSpans Multi-Model Tokens, Billing Spend Caps & Zero-PII Setup Guide)
 (function () {
   'use strict';
 
@@ -361,8 +361,14 @@
     }
     drawer.classList.remove('hidden');
 
-    const inp = el('input', { className: 'input', style: 'max-width:260px;', placeholder: 'my-agency-project-id', value: hasActiveProject() ? cfg.projectId : '' });
-    const regSel = el('select', { className: 'select', style: 'max-width:150px;' }, ['us-east4', 'us-central1', 'us-west1', 'us-east1', 'us-south1'].map((r) => {
+    const inp = el('input', { className: 'input', style: 'max-width:240px;', placeholder: 'my-agency-project-id', value: hasActiveProject() ? cfg.projectId : '' });
+    const regSel = el('select', {
+      id: 'default-deploy-region-select',
+      className: 'select',
+      style: 'max-width:140px;',
+      'aria-label': 'Default Deploy Region',
+      title: 'Default Cloud Run / Playbook deploy region. Dashboards & Tokenomics are project-wide across global + us.'
+    }, ['us-east4', 'us-central1', 'us-west1', 'us-east1', 'us-south1'].map((r) => {
       const o = el('option', { value: r, text: r });
       if ((cfg.region || 'us-east4') === r) o.selected = true;
       return o;
@@ -370,12 +376,19 @@
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') setActiveProject(inp.value, regSel.value); });
 
     drawer.appendChild(el('div', { className: 'project-drawer-row' }, [
-      el('strong', { style: 'font-size:12px;', text: 'Active GCP Project Scope:' }),
+      el('strong', { style: 'font-size:12px;', text: 'Active GCP Project:' }),
       inp,
-      regSel,
+      el('label', {
+        style: 'display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-muted);font-weight:600;',
+        title: 'Dashboards & Tokenomics query project-wide (global + us); this sets default Cloud Run / Playbook deploy region.'
+      }, ['Default Deploy Region:', regSel]),
       el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Apply Project', onClick: () => setActiveProject(inp.value, regSel.value) }),
       el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Close', onClick: () => { PROJECT_DRAWER_OPEN = false; renderProjectHeader(); } })
     ]));
+    drawer.appendChild(el('div', {
+      style: 'font-size:11px;color:var(--text-muted);',
+      text: 'Dashboards & Tokenomics are project-wide across Discovery Engine global + us locations; Default Deploy Region sets the target region for Cloud Run & Playbook dry-runs.'
+    }));
 
     const gcloudConfigs = (STATE && STATE.gcloud && STATE.gcloud.configs) || [];
     const recents = (cfg.recentProjects || []).filter((p) => !gcloudConfigs.some((g) => g.project === p));
@@ -414,7 +427,7 @@
           type: 'button',
           id: 'btn-restore-whats-new',
           className: 'btn btn-ghost btn-sm',
-          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.5.0') + ')',
+          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.5.1') + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
@@ -1040,11 +1053,14 @@
 
   function renderTelemetrySourcePills(snap) {
     const ls = snap && snap.liveSources;
+    const deLocs = ls && ls.discoveryEngine && Array.isArray(ls.discoveryEngine.activeLocations) && ls.discoveryEngine.activeLocations.length
+      ? ' (' + ls.discoveryEngine.activeLocations.join(' + ') + ')'
+      : '';
     const items = ls
       ? [
           {
             key: 'discoveryEngine',
-            label: 'Discovery Engine',
+            label: 'Discovery Engine' + deLocs,
             ok: Boolean(ls.discoveryEngine && ls.discoveryEngine.ok),
             warn: false,
             title: (ls.discoveryEngine && ls.discoveryEngine.status) || ''
@@ -1136,7 +1152,7 @@
       el('div', { className: 'card-head', style: 'margin-bottom:8px;' }, [
         el('div', null, [
           el('h2', { className: 'card-title', text: 'Project Analytics & Dashboards · ' + pidLabel }),
-          el('p', { className: 'card-sub', text: (snap.sampleData ? 'Labeled Sample Baseline — click Refresh Live (GCP REST) or Set Up Live Telemetry' : 'Live GCP Snapshot (' + snap.generatedAt + ') · Auto-saved') + ' · Region: ' + (cfg.region || snap.region || 'us-east4') })
+          el('p', { className: 'card-sub', text: (snap.sampleData ? 'Labeled Sample Baseline — click Refresh Live (GCP REST) or Set Up Live Telemetry' : 'Live GCP Snapshot (' + snap.generatedAt + ') · Multi-region (global + us)') + ' · Default Deploy Region: ' + (cfg.region || snap.region || 'us-east4') })
         ]),
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
           winSel,
@@ -1565,12 +1581,13 @@
         el('table', null, [
           el('thead', null, [el('tr', null, [
             el('th', { text: 'Subscription ID' }), el('th', { text: 'Status' }), el('th', { text: 'Tier' }),
-            el('th', { text: 'Total' }), el('th', { text: 'Assigned' }), el('th', { text: 'Term Start' }), el('th', { text: 'Renewal' })
+            el('th', { text: 'Locations' }), el('th', { text: 'Total' }), el('th', { text: 'Assigned' }), el('th', { text: 'Term Start' }), el('th', { text: 'Renewal' })
           ])]),
           el('tbody', null, (mu.subscriptions || []).map((s) => el('tr', null, [
             el('td', { className: 'mono', text: s.id }),
             el('td', null, [el('span', { className: 'badge ' + (s.status === 'Active' ? 'badge-green' : 'badge-neutral'), text: s.status })]),
-            el('td', { text: s.tier }),
+            el('td', { text: s.tier + (s.freeTrial ? ' (Trial)' : '') }),
+            el('td', null, [el('span', { className: 'badge badge-blue', text: Array.isArray(s.locations) && s.locations.length ? s.locations.join(' + ') : 'global' })]),
             el('td', { text: fmtNum(s.total) }),
             el('td', { text: fmtNum(s.assigned) }),
             el('td', { text: s.start }),
@@ -1627,11 +1644,15 @@
 
   function renderDashDataStores(root, snap) {
     const stores = snap.dataStores || [];
+    const engines = snap.engines || [];
+    const globalStores = stores.filter((d) => (d.location || 'global') === 'global').length;
+    const usStores = stores.filter((d) => d.location === 'us').length;
+    const locNote = usStores > 0 ? ' (' + globalStores + ' global + ' + usStores + ' us)' : '';
     root.appendChild(el('section', { className: 'card' }, [
       el('div', { className: 'card-head' }, [
         el('div', null, [
-          el('h3', { className: 'card-title', text: 'Connected Data Stores & Grounding Connectors (' + stores.length + ')' }),
-          el('p', { className: 'card-sub', text: 'Audit SharePoint nested SPWeb subsites, Sites.Selected Read-first permissions, and WIF ACL sync before rollout.' })
+          el('h3', { className: 'card-title', text: 'Connected Data Stores & Grounding Connectors (' + stores.length + locNote + ')' }),
+          el('p', { className: 'card-sub', text: 'Queries both locations/global and locations/us Discovery Engine endpoints. Audit SharePoint nested SPWeb subsites, Sites.Selected Read-first permissions, and WIF ACL sync before rollout.' })
         ]),
         el('button', {
           type: 'button',
@@ -1643,20 +1664,54 @@
       el('div', { className: 'table-wrap' }, [
         el('table', null, [
           el('thead', null, [el('tr', null, [
-            el('th', { text: 'Data Store' }), el('th', { text: 'Connector' }), el('th', { text: 'Indexed Items' }),
+            el('th', { text: 'Data Store' }), el('th', { text: 'Location' }), el('th', { text: 'Connector' }), el('th', { text: 'Indexed Items' }),
             el('th', { text: 'ACL / Grounding Mode' }), el('th', { text: 'Status' }), el('th', { text: 'Last Sync' })
           ])]),
-          el('tbody', null, stores.map((d) => el('tr', null, [
-            el('td', { className: 'mono', style: 'font-weight:600;', text: d.name }),
-            el('td', { text: d.connector }),
-            el('td', { text: d.docs === null || d.docs === undefined ? 'Live API' : fmtNum(d.docs) }),
-            el('td', { text: d.aclMode }),
-            el('td', null, [el('span', { className: 'badge ' + (d.syncStatus === 'Healthy' ? 'badge-green' : 'badge-amber'), text: d.syncStatus })]),
-            el('td', { style: 'color:var(--text-muted);', text: d.lastSync })
-          ])))
+          el('tbody', null, stores.map((d) => {
+            const loc = d.location || 'global';
+            return el('tr', null, [
+              el('td', { className: 'mono', style: 'font-weight:600;', text: d.name }),
+              el('td', null, [el('span', { className: 'badge ' + (loc === 'us' ? 'badge-green' : 'badge-blue'), text: loc })]),
+              el('td', { text: d.connector }),
+              el('td', { text: d.docs === null || d.docs === undefined ? 'Live API' : fmtNum(d.docs) }),
+              el('td', { text: d.aclMode }),
+              el('td', null, [el('span', { className: 'badge ' + (d.syncStatus === 'Healthy' ? 'badge-green' : 'badge-amber'), text: d.syncStatus })]),
+              el('td', { style: 'color:var(--text-muted);', text: d.lastSync })
+            ]);
+          }))
         ])
       ])
     ]));
+
+    if (engines.length > 0) {
+      const globalEng = engines.filter((e) => (e.location || 'global') === 'global').length;
+      const usEng = engines.filter((e) => e.location === 'us').length;
+      root.appendChild(el('section', { className: 'card', id: 'dash-engines-card' }, [
+        el('div', { className: 'card-head' }, [
+          el('div', null, [
+            el('h3', { className: 'card-title', text: 'Discovery Engine Apps / Engines (' + engines.length + ' · ' + globalEng + ' global + ' + usEng + ' us)' }),
+            el('p', { className: 'card-sub', text: 'Project-wide inventory across locations/global and locations/us linked to your data stores.' })
+          ]),
+          el('span', { className: 'badge badge-blue', text: 'Multi-Region Union' })
+        ]),
+        el('div', { className: 'table-wrap' }, [
+          el('table', null, [
+            el('thead', null, [el('tr', null, [
+              el('th', { text: 'Engine / App' }), el('th', { text: 'Location' }), el('th', { text: 'Solution Type' }), el('th', { text: 'Linked Stores' })
+            ])]),
+            el('tbody', null, engines.map((e) => {
+              const loc = e.location || 'global';
+              return el('tr', null, [
+                el('td', { className: 'mono', style: 'font-weight:600;', text: e.displayName }),
+                el('td', null, [el('span', { className: 'badge ' + (loc === 'us' ? 'badge-green' : 'badge-blue'), text: loc })]),
+                el('td', { text: e.solutionType || '-' }),
+                el('td', { className: 'mono', text: fmtNum(e.dataStoreCount || 0) })
+              ]);
+            }))
+          ])
+        ])
+      ]));
+    }
   }
 
   function renderSecurityTab(root) {
