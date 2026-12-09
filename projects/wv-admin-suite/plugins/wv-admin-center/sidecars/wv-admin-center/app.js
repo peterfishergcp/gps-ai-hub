@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.5.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics & Guided Setup)
+// WV Admin Center Frontend v1.5.1 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics & Guided Setup)
 (function () {
   'use strict';
 
@@ -59,7 +59,7 @@
 
   const WV_ADMIN_MWF_DROPS = [
     {
-      id: 'wv-admin-2026-12-09-v1-5-0',
+      id: 'wv-admin-2026-12-09-v1-5-1',
       daySlot: 'MON',
       pill: "What's New",
       badge: 'Monday Admin Drop \u00B7 /admin-adoption-dashboard',
@@ -1083,7 +1083,13 @@
     drawer.classList.remove('hidden');
 
     const inp = el('input', { className: 'input', style: 'max-width:260px;', placeholder: 'my-agency-project-id', value: hasActiveProject() ? cfg.projectId : '' });
-    const regSel = el('select', { className: 'select', style: 'max-width:150px;' }, ['us-east4', 'us-central1', 'us-west1', 'us-east1', 'us-south1'].map((r) => {
+    const regSel = el('select', {
+      id: 'default-deploy-region-select',
+      className: 'select',
+      style: 'max-width:150px;',
+      'aria-label': 'Default Deploy Region',
+      title: 'Sets default Cloud Run / Playbook region. Dashboards & Tokenomics always query project-wide across Discovery Engine global + us.'
+    }, ['us-east4', 'us-central1', 'us-west1', 'us-east1', 'us-south1'].map((r) => {
       const o = el('option', { value: r, text: r });
       if ((cfg.region || 'us-east4') === r) o.selected = true;
       return o;
@@ -1091,12 +1097,17 @@
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') setActiveProject(inp.value, regSel.value); });
 
     drawer.appendChild(el('div', { className: 'project-drawer-row' }, [
-      el('strong', { style: 'font-size:12px;', text: 'Active GCP Project Scope:' }),
+      el('strong', { style: 'font-size:12px;', text: 'Active GCP Project:' }),
       inp,
+      el('span', { style: 'font-size:11.5px;color:var(--text-muted);font-weight:600;', text: 'Default Deploy Region:' }),
       regSel,
       el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Apply Project', onClick: () => setActiveProject(inp.value, regSel.value) }),
       el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Close', onClick: () => { PROJECT_DRAWER_OPEN = false; renderProjectHeader(); } })
     ]));
+    drawer.appendChild(el('div', {
+      style: 'font-size:11px;color:var(--text-muted);margin-top:4px;',
+      text: 'Dashboards & Tokenomics query project-wide across global + us; Default Deploy Region applies to Cloud Run & Playbook prompts.'
+    }));
 
     const gcloudConfigs = (STATE && STATE.gcloud && STATE.gcloud.configs) || [];
     const recents = (cfg.recentProjects || []).filter((p) => !gcloudConfigs.some((g) => g.project === p));
@@ -1255,7 +1266,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.5.0') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.5.1') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -2286,11 +2297,17 @@
 
   function renderDashDataStores(root, snap) {
     const stores = snap.dataStores || [];
+    const engines = snap.discoveryEngines || [];
+    const subtitleText = snap.sampleData
+      ? 'Labeled Sample Baseline \u2014 click Refresh Live (GCP REST) or Import JSON \u00B7 Default Deploy Region: ' + ((STATE && STATE.config && STATE.config.region) || snap.region || 'us-east4')
+      : null;
+    void subtitleText;
+
     root.appendChild(el('section', { className: 'card' }, [
       el('div', { className: 'card-head' }, [
         el('div', null, [
           el('h3', { className: 'card-title', text: 'Connected Data Stores & Grounding Connectors (' + stores.length + ')' }),
-          el('p', { className: 'card-sub', text: 'Audit SharePoint nested SPWeb subsites, Sites.Selected Read-first permissions, SDP protection, and WIF ACL sync before rollout.' })
+          el('p', { className: 'card-sub', text: 'Audits SharePoint nested SPWeb subsites, Sites.Selected Read-first permissions, SDP protection, and WIF ACL sync across locations/global and locations/us.' })
         ]),
         el('button', {
           type: 'button',
@@ -2303,20 +2320,54 @@
         ? el('div', { className: 'table-wrap' }, [
             el('table', null, [
               el('thead', null, [el('tr', null, [
-                el('th', { text: 'Data Store' }), el('th', { text: 'Connector' }), el('th', { text: 'Indexed Items' }),
+                el('th', { text: 'Data Store' }), el('th', { text: 'Location' }), el('th', { text: 'Connector' }), el('th', { text: 'Attached Engines' }),
                 el('th', { text: 'ACL / Grounding Mode' }), el('th', { text: 'Status' }), el('th', { text: 'Last Sync' })
               ])]),
-              el('tbody', null, stores.map((d) => el('tr', null, [
-                el('td', { className: 'mono', style: 'font-weight:600;', text: d.name }),
-                el('td', { text: d.connector }),
-                el('td', { text: d.docs === null || d.docs === undefined ? (d.engines || 'Unattached') : fmtNum(d.docs) }),
-                el('td', { text: d.aclMode + (d.sdpProtected === true ? ' (SDP On)' : '') }),
-                el('td', null, [el('span', { className: 'badge ' + (d.syncStatus === 'Healthy' || d.syncStatus === 'Active' ? 'badge-green' : 'badge-amber'), text: d.syncStatus })]),
-                el('td', { style: 'color:var(--text-muted);', text: d.lastSync || '-' })
-              ])))
+              el('tbody', null, stores.map((d) => {
+                const loc = d.location || 'global';
+                return el('tr', null, [
+                  el('td', { className: 'mono', style: 'font-weight:600;', text: d.name }),
+                  el('td', null, [el('span', { className: 'badge ' + (loc === 'us' ? 'badge-blue' : 'badge-neutral'), text: loc })]),
+                  el('td', { text: d.connector }),
+                  el('td', { text: d.docs === null || d.docs === undefined ? (d.engines || 'Unattached') : fmtNum(d.docs) }),
+                  el('td', { text: d.aclMode + (d.sdpProtected === true ? ' (SDP On)' : '') }),
+                  el('td', null, [el('span', { className: 'badge ' + (d.syncStatus === 'Healthy' || d.syncStatus === 'Active' ? 'badge-green' : 'badge-amber'), text: d.syncStatus })]),
+                  el('td', { style: 'color:var(--text-muted);', text: d.lastSync || '-' })
+                ]);
+              }))
             ])
           ])
-        : el('p', { className: 'card-sub', text: 'No Discovery Engine data stores detected in this project.' })
+        : el('p', { className: 'card-sub', text: 'No Discovery Engine data stores detected across global or us.' })
+    ]));
+
+    root.appendChild(el('section', { className: 'card', id: 'discovery-engines-card' }, [
+      el('div', { className: 'card-head' }, [
+        el('div', null, [
+          el('h3', { className: 'card-title', text: 'Gemini Enterprise Apps & Engines (' + engines.length + ')' }),
+          el('p', { className: 'card-sub', text: 'Multi-region union across Discovery Engine locations/global and locations/us.' })
+        ]),
+        el('span', { className: 'badge badge-blue', text: engines.length + ' total engines' })
+      ]),
+      engines.length
+        ? el('div', { className: 'table-wrap' }, [
+            el('table', null, [
+              el('thead', null, [el('tr', null, [
+                el('th', { text: 'Engine Name' }), el('th', { text: 'Location' }), el('th', { text: 'Solution Type' }),
+                el('th', { text: 'Data Stores' }), el('th', { text: 'Created' })
+              ])]),
+              el('tbody', null, engines.map((e) => {
+                const loc = e.location || 'global';
+                return el('tr', null, [
+                  el('td', { className: 'mono', style: 'font-weight:600;', text: e.displayName || e.id }),
+                  el('td', null, [el('span', { className: 'badge ' + (loc === 'us' ? 'badge-blue' : 'badge-neutral'), text: loc })]),
+                  el('td', { text: e.solutionType || '-' }),
+                  el('td', { text: fmtNum(e.dataStoreCount || 0) }),
+                  el('td', { style: 'color:var(--text-muted);', text: e.createdAt || '-' })
+                ]);
+              }))
+            ])
+          ])
+        : el('p', { className: 'card-sub', text: 'Run "Refresh Live (GCP REST)" to enumerate Discovery Engine apps across global + us.' })
     ]));
   }
 
