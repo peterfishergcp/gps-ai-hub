@@ -638,9 +638,9 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
       active90d: active90dUsers,
     },
     zones: {
-      zone1LocalPreviews: 0,
+      zone1LocalPreviews: null,
       zone2InternalApps: cloudRunServices.length,
-      zone3StagingGraduates: cloudRunServices.filter((s) => s.status === 'Compliant' && s.auth === 'IAP Enabled').length,
+      zone3StagingGraduates: null,
     },
     devTools: {
       available: traceAvailable,

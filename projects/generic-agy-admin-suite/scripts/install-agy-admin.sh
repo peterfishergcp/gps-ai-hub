@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Opt-in tag-pinned installer for Public Sector Antigravity Admin Suite (PF-AGY-ADMIN v1.4.0)
+# Opt-in tag-pinned installer for Public Sector Antigravity Admin Suite (PF-AGY-ADMIN v1.4.1)
 # Installs strictly inside ~/.gemini/config/plugins/agy-admin-center (zero system temp writes, zero mutable main downloads)
 set -euo pipefail
 
-REPO_REF="${AGY_ADMIN_REF:-agy-admin-v1.4.0}"
+REPO_REF="${AGY_ADMIN_REF:-agy-admin-v1.4.1}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --ref)

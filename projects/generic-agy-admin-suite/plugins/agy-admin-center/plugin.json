@@ -1,14 +1,14 @@
 {
   "name": "agy-admin-center",
   "displayName": "AGY Admin Center \u2014 6-Tab IT Admin Governance & Project Analytics",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Opt-in IT Admin & Project Owner plugin for Public Sector Agency: 6-tab project-scoped Admin Center (Admin, Playbooks, 5-subtab GE Dashboards, Security, Tokenomics, Permissions & Groups), strict least-privilege Cloud Run + IAP bootstrap, Entra ID WIF setup, SharePoint pre-flight, and model lifecycle checks.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "Peter Fisher",
     "url": "https://github.com/peterfishergcp"
   },
-  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/agy-admin-v1.4.0/projects/generic-agy-admin-suite",
+  "homepage": "https://github.com/peterfishergcp/gps-ai-hub/tree/agy-admin-v1.4.1/projects/generic-agy-admin-suite",
   "repository": "https://github.com/peterfishergcp/gps-ai-hub",
   "suggestedPrompts": [
     "Run /admin-project-bootstrap to print a strict least-privilege dry-run Cloud Run + IAP provisioning plan",

@@ -1,4 +1,4 @@
-/* AGY Admin Center v1.4.0 — 1-Click Keyless Live GCP REST Dashboards & Frosted Clawy Live Aesthetic */
+/* AGY Admin Center v1.4.1 — Guided Live Telemetry Setup, Keyless Live GCP REST Dashboards & Frosted Clawy Live Aesthetic */
 :root {
   --bg: #ffffff;
   --bg-subtle: #f6f9fd;
@@ -532,7 +532,7 @@ tr:last-child td { border-bottom: none; }
 }
 
 /* ============================================================================
- * v1.4.0 Frosted Glass Aesthetic, Telemetry Source Pills & Numbered SVG Cards
+ * v1.4.1 Frosted Glass Aesthetic, Telemetry Source Pills & Numbered SVG Cards
  * ============================================================================ */
 :root,
 :root[data-theme="light"] {
