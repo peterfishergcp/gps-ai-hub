@@ -559,6 +559,7 @@
 
     if (liveState === 'live') {
       const liveIn = el('input', {
+        id: 'hub-clawy-live-input',
         className: 'input',
         type: 'text',
         placeholder: 'Or type a turn to Clawy Live...',
@@ -597,8 +598,13 @@
                 const t = liveTextDraft.trim();
                 if (!t) return;
                 liveTextDraft = '';
-                await hooks.apiPost('/api/clawy/live/text', { sessionId: liveSessionId, text: t });
-                userTranscript = t;
+                try {
+                  await hooks.apiPost('/api/clawy/live/text', { sessionId: liveSessionId, text: t });
+                  userTranscript = t;
+                } catch (err) {
+                  liveTextDraft = t;
+                  toast((err && err.message) || 'Could not send Live text turn.');
+                }
                 triggerRender();
               },
             }),
