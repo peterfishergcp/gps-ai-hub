@@ -6,7 +6,7 @@
   ],
   "restart_policy": "always",
   "display_name": "WV Admin Center",
-  "description": "Project-Scoped IT Admin Governance & Analytics Center for State of West Virginia (v1.3.0): Frosted Admin Home with M-W-F What's New banner & Clawy + Live, Playbooks showcase, 5-subtab GE Dashboards, Security, Tokenomics, and Permissions & Groups.",
+  "description": "Project-Scoped IT Admin Governance & Analytics Center for State of West Virginia (v1.3.1): Frosted Admin Home with M-W-F What's New banner & Clawy + Live, Playbooks showcase, 5-subtab GE Dashboards, Security, Tokenomics, and Permissions & Groups.",
   "has_web_ui": true,
   "agent_permissions": {
     "allows_user_interactions": true
