@@ -1,4 +1,4 @@
-// AGY Admin Center Frontend v1.4.0 (1-Click Keyless Live GCP REST Dashboards, Frosted Clawy Live Bar, M-W-F Drops & Numbered SVG Playbooks)
+// AGY Admin Center Frontend v1.4.1 (Guided Live Telemetry Setup, Keyless Live GCP REST Dashboards, Frosted Clawy Live Bar & Numbered SVG Playbooks)
 (function () {
   'use strict';
 
@@ -398,7 +398,7 @@
           type: 'button',
           id: 'btn-restore-whats-new',
           className: 'btn btn-ghost btn-sm',
-          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.4.0') + ')',
+          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.4.1') + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
@@ -981,11 +981,29 @@
     }
   }
 
-  function setupAllSpansDryRunPrompt() {
-    runInAgent(
-      '/admin-model-lifecycle Check if Cloud Trace BigQuery _AllSpans export is configured for project <YOUR_PROJECT_ID>, and print the dry-run gcloud logging sinks create / trace link setup and rollback commands without executing them.',
-      'Setup _AllSpans Export (Dry-Run)'
-    );
+  function openGuidedTelemetrySetup(sourceKey) {
+    const focusMap = {
+      discoveryEngine: 'Priority focus: Discovery Engine (roles/discoveryengine.viewer + discoveryengine.googleapis.com). ',
+      cloudRunIam: 'Priority focus: Cloud Run & IAM (roles/run.viewer, roles/iam.securityReviewer + run/cloudresourcemanager APIs). ',
+      traceBigQuery: 'Priority focus: Cloud Trace -> BigQuery _AllSpans link (trace_link._AllSpans + roles/bigquery.jobUser + roles/logging.viewer). ',
+      billing: 'Priority focus: Cloud Billing (roles/billing.viewer + cloudbilling.googleapis.com). ',
+    };
+    const titleMap = {
+      discoveryEngine: 'Setup: Discovery Engine Telemetry',
+      cloudRunIam: 'Setup: Cloud Run & IAM Telemetry',
+      traceBigQuery: 'Setup: Trace -> BQ _AllSpans',
+      billing: 'Setup: Billing Telemetry',
+    };
+    const focusNote = (sourceKey && focusMap[sourceKey]) || '';
+    const prompt =
+      '/admin-adoption-dashboard ' +
+      focusNote +
+      'Guide me step-by-step through setting up Live Telemetry for project <YOUR_PROJECT_ID>: ' +
+      '(a) verify active gcloud sign-in and target project <YOUR_PROJECT_ID> read-only; ' +
+      '(b) audit required read-only viewer IAM roles (roles/discoveryengine.viewer, roles/run.viewer, roles/iam.securityReviewer, roles/bigquery.jobUser, roles/logging.viewer, roles/billing.viewer) and required GCP APIs (discoveryengine.googleapis.com, run.googleapis.com, cloudresourcemanager.googleapis.com, bigquery.googleapis.com, logging.googleapis.com, cloudbilling.googleapis.com); ' +
+      '(c) check Cloud Trace Log Analytics link and print exact dry-run `gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>` plus rollback commands, pausing for explicit approval before any mutation; ' +
+      '(d) instruct me to click Refresh Live (GCP REST) in Dashboards to confirm all 4 telemetry pills turn green.';
+    runInAgent(prompt, (sourceKey && titleMap[sourceKey]) || 'Set Up Live Telemetry');
   }
 
   function renderTelemetrySourcePills(snap) {
@@ -993,27 +1011,30 @@
     const items = ls
       ? [
           {
+            key: 'discoveryEngine',
             label: 'Discovery Engine',
             ok: Boolean(ls.discoveryEngine && ls.discoveryEngine.ok),
             warn: false,
             title: (ls.discoveryEngine && ls.discoveryEngine.status) || ''
           },
           {
+            key: 'cloudRunIam',
             label: 'Cloud Run & IAM',
             ok: Boolean(ls.cloudRunIam && ls.cloudRunIam.ok),
             warn: Boolean(ls.cloudRunIam && ls.cloudRunIam.partial),
             title: (ls.cloudRunIam && ls.cloudRunIam.status) || ''
           },
           {
+            key: 'traceBigQuery',
             label: ls.traceBigQuery && ls.traceBigQuery.ok
               ? 'Trace -> BQ (' + (ls.traceBigQuery.dataset || '_AllSpans') + ')'
               : 'Trace -> BQ _AllSpans',
             ok: Boolean(ls.traceBigQuery && ls.traceBigQuery.ok),
             warn: true,
-            title: (ls.traceBigQuery && ls.traceBigQuery.status) || 'Not linked',
-            setupBtn: !(ls.traceBigQuery && ls.traceBigQuery.ok)
+            title: (ls.traceBigQuery && ls.traceBigQuery.status) || 'Not linked'
           },
           {
+            key: 'billing',
             label: 'Billing',
             ok: Boolean(ls.billing && ls.billing.ok && ls.billing.enabled),
             warn: false,
@@ -1021,25 +1042,25 @@
           }
         ]
       : [
-          { label: 'Discovery Engine', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' },
-          { label: 'Cloud Run & IAM', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' },
-          { label: 'Trace -> BQ _AllSpans', ok: false, warn: true, title: 'Click Refresh Live (GCP REST) to auto-discover _AllSpans', setupBtn: false },
-          { label: 'Billing', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' }
+          { key: 'discoveryEngine', label: 'Discovery Engine', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' },
+          { key: 'cloudRunIam', label: 'Cloud Run & IAM', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' },
+          { key: 'traceBigQuery', label: 'Trace -> BQ _AllSpans', ok: false, warn: true, title: 'Click Refresh Live (GCP REST) to auto-discover _AllSpans' },
+          { key: 'billing', label: 'Billing', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' }
         ];
 
     return el('div', { id: 'telemetry-sources-strip', className: 'telemetry-sources-strip' }, items.map((item) => {
       const dotCls = item.ok ? 'badge-green' : (ls ? 'badge-amber' : 'badge-neutral');
-      const stateWord = item.ok ? 'Live' : (ls ? (item.label.includes('Trace') ? 'Not Linked' : 'Check') : 'Sample');
+      const stateWord = item.ok ? 'Live' : (ls ? (item.key === 'traceBigQuery' ? 'Not Linked' : 'Setup Needed') : 'Sample');
       const wrap = el('div', { className: 'telemetry-source-pill', title: item.title }, [
         el('span', { className: 'badge ' + dotCls, text: item.label + ': ' + stateWord })
       ]);
-      if (item.setupBtn) {
+      if (ls && !item.ok) {
         wrap.appendChild(el('button', {
           type: 'button',
-          id: 'btn-setup-allspans-dryrun',
+          id: 'btn-setup-pill-' + item.key,
           className: 'btn btn-ghost btn-sm',
-          text: 'Setup _AllSpans (Dry-Run) \u2192',
-          onClick: setupAllSpansDryRunPrompt
+          text: 'Walk Me Through Setup \u2192',
+          onClick: () => openGuidedTelemetrySetup(item.key)
         }));
       }
       return wrap;
@@ -1073,7 +1094,7 @@
       el('div', { className: 'card-head', style: 'margin-bottom:8px;' }, [
         el('div', null, [
           el('h2', { className: 'card-title', text: 'Project Analytics & Dashboards · ' + pidLabel }),
-          el('p', { className: 'card-sub', text: (snap.sampleData ? 'Labeled Sample Baseline — click Refresh Live (GCP REST) or Import JSON' : 'Live GCP Snapshot (' + snap.generatedAt + ') · Auto-saved') + ' · Region: ' + (cfg.region || snap.region || 'us-east4') })
+          el('p', { className: 'card-sub', text: (snap.sampleData ? 'Labeled Sample Baseline — click Refresh Live (GCP REST) or Set Up Live Telemetry' : 'Live GCP Snapshot (' + snap.generatedAt + ') · Auto-saved') + ' · Region: ' + (cfg.region || snap.region || 'us-east4') })
         ]),
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
           winSel,
@@ -1085,14 +1106,32 @@
             text: LIVE_LOADING ? 'Fetching GCP REST...' : 'Refresh Live (GCP REST)',
             onClick: () => refreshLiveDashboards()
           }),
+          el('button', {
+            id: 'btn-setup-live-telemetry',
+            type: 'button',
+            className: 'btn btn-sky btn-sm',
+            text: 'Set Up Live Telemetry \u2192',
+            onClick: () => openGuidedTelemetrySetup()
+          }),
           el('button', { type: 'button', className: 'btn btn-sm', text: IMPORT_OPEN ? 'Close Import' : 'Import JSON', onClick: () => { IMPORT_OPEN = !IMPORT_OPEN; render(); } }),
-          el('button', { type: 'button', className: 'btn btn-sky btn-sm', text: 'Deep Audit via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect read-only adoption, developer metrics, Usage & Spend, Managed Users, Data Stores, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and write the snapshot directly to ~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<YOUR_PROJECT_ID>.json.', 'Adoption Dashboard Deep Audit') }),
+          el('button', { type: 'button', className: 'btn btn-sm', text: 'Deep Audit via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect read-only adoption, developer metrics, Usage & Spend, Managed Users, Data Stores, and IAM hygiene telemetry for project <YOUR_PROJECT_ID> and write the snapshot directly to ~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<YOUR_PROJECT_ID>.json.', 'Adoption Dashboard Deep Audit') }),
           el('button', { id: 'printViewBtn', type: 'button', className: 'btn btn-sm', text: 'Print / Save as PDF', onClick: triggerPrint }),
           el('button', { id: 'downloadHtmlBtn', type: 'button', className: 'btn btn-sm', text: 'Open / Download HTML \u2197', onClick: triggerDownloadHtml })
         ])
       ]),
       renderTelemetrySourcePills(snap),
-      LIVE_ERROR ? el('div', { className: 'notice-box', style: 'margin-top:8px;', text: LIVE_ERROR }) : null,
+      LIVE_ERROR
+        ? el('div', { id: 'live-telemetry-error-banner', className: 'notice-box', style: 'margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' }, [
+            el('span', { text: LIVE_ERROR }),
+            el('button', {
+              id: 'btn-error-setup-telemetry',
+              type: 'button',
+              className: 'btn btn-sky btn-sm',
+              text: 'Set Up Live Telemetry \u2192',
+              onClick: () => openGuidedTelemetrySetup()
+            })
+          ])
+        : null,
       el('div', { className: 'subtabs', role: 'tablist', style: 'margin-top:10px;' }, [
         { id: 'adoption', label: 'Adoption & Rollout' },
         { id: 'devtools', label: 'Developer Tools & Metrics' },
@@ -1158,6 +1197,13 @@
     const mauProvPct = pct(f.mau, f.provisioned);
     const mauActPct = pct(f.mau, f.active);
 
+    const z1Note = z.zone1LocalPreviews === null || z.zone1LocalPreviews === undefined
+      ? 'Zone 1: Deep Audit'
+      : fmtNum(z.zone1LocalPreviews) + ' Zone 1 previews';
+    const z3Note = z.zone3StagingGraduates === null || z.zone3StagingGraduates === undefined
+      ? 'Zone 3: Deep Audit'
+      : fmtNum(z.zone3StagingGraduates) + ' Zone 3 graduates';
+
     root.appendChild(el('section', { className: 'grid-4' }, [
       el('div', { className: 'kpi-card' }, [
         el('div', { className: 'kpi-label', text: 'Provisioned Seats' }),
@@ -1177,7 +1223,7 @@
       el('div', { className: 'kpi-card' }, [
         el('div', { className: 'kpi-label', text: 'Zone 2 Live IAP Apps' }),
         el('div', { className: 'kpi-val', text: fmtNum(z.zone2InternalApps) }),
-        el('div', { className: 'kpi-note', text: fmtNum(z.zone1LocalPreviews) + ' Zone 1 previews · ' + fmtNum(z.zone3StagingGraduates) + ' Zone 3 graduates' })
+        el('div', { className: 'kpi-note', text: z1Note + ' · ' + z3Note })
       ])
     ]));
 
@@ -1224,21 +1270,25 @@
         el('span', { className: 'badge badge-blue', text: 'Governance Ladder' })
       ]),
       el('div', { className: 'bar-list' }, [
-        { label: 'Zone 1: Local Interactive Previews', val: z.zone1LocalPreviews, max: Math.max(1, z.zone1LocalPreviews), cls: '', note: 'Stage 1 Desktop' },
-        { label: 'Zone 2: Governed Cloud Run + IAP Micro-Apps', val: z.zone2InternalApps, max: Math.max(1, z.zone2InternalApps * 3), cls: 'teal', note: 'Team Sandbox' },
-        { label: 'Zone 3: Staging+ Production Graduates', val: z.zone3StagingGraduates, max: Math.max(1, z.zone2InternalApps), cls: 'gold', note: 'Hardened / SI' }
-      ].map((r) => el('div', { className: 'bar-row' }, [
-        el('div', { className: 'bar-meta' }, [
-          el('span', { className: 'bar-label', text: r.label }),
-          el('div', { className: 'bar-right' }, [
-            el('strong', { text: fmtNum(r.val) }),
-            el('span', { className: 'badge badge-neutral', text: r.note })
+        { label: 'Zone 1: Local Interactive Previews', val: z.zone1LocalPreviews, max: Math.max(1, Number(z.zone1LocalPreviews) || 1), cls: '', note: 'Stage 1 Desktop' },
+        { label: 'Zone 2: Governed Cloud Run + IAP Micro-Apps', val: z.zone2InternalApps, max: Math.max(1, (Number(z.zone2InternalApps) || 0) * 3), cls: 'teal', note: 'Team Sandbox' },
+        { label: 'Zone 3: Staging+ Production Graduates', val: z.zone3StagingGraduates, max: Math.max(1, Number(z.zone2InternalApps) || 1), cls: 'gold', note: 'Hardened / SI' }
+      ].map((r) => {
+        const isUnset = r.val === null || r.val === undefined;
+        const barW = isUnset ? '0%' : Math.max(6, pct(r.val, r.max)).toFixed(1) + '%';
+        return el('div', { className: 'bar-row' }, [
+          el('div', { className: 'bar-meta' }, [
+            el('span', { className: 'bar-label', text: r.label }),
+            el('div', { className: 'bar-right' }, [
+              el('strong', { text: isUnset ? 'Deep Audit' : fmtNum(r.val) }),
+              el('span', { className: 'badge badge-neutral', text: isUnset ? 'Deep Audit' : r.note })
+            ])
+          ]),
+          el('div', { className: 'bar-track' }, [
+            el('div', { className: 'bar-fill ' + r.cls, style: 'width:' + barW + ';' })
           ])
-        ]),
-        el('div', { className: 'bar-track' }, [
-          el('div', { className: 'bar-fill ' + r.cls, style: 'width:' + Math.max(6, pct(r.val, r.max)).toFixed(1) + '%;' })
-        ])
-      ])))
+        ]);
+      }))
     ]);
 
     root.appendChild(el('div', { className: 'grid-2' }, [funnelCard, zoneCard]));
@@ -1257,9 +1307,10 @@
           ]),
           el('button', {
             type: 'button',
+            id: 'btn-unlinked-setup-allspans',
             className: 'btn btn-sky btn-sm',
-            text: 'Setup _AllSpans Export (Dry-Run) \u2192',
-            onClick: setupAllSpansDryRunPrompt
+            text: 'Walk Me Through Setup \u2192',
+            onClick: () => openGuidedTelemetrySetup('traceBigQuery')
           })
         ]),
         el('div', { className: 'notice-box info' }, [
