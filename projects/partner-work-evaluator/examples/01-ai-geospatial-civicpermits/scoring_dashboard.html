@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Partner Work Evaluator — Example #1: AI &amp; Geospatial Scoring Dashboard</title>
+  <style>
+    :root {
+      --navy: #053254;
+      --navy-2: #0B4A78;
+      --gold: #D5A245;
+      --rust: #C1452C;
+      --green: #137333;
+      --bg: #F4F6F8;
+      --card: #FFFFFF;
+      --border: #D9E2EC;
+      --text: #162433;
+      --muted: #526375;
+      --track: #E6EDF4;
+      --ok-bg: #E6F4EA;
+      --warn-bg: #FEF7E0;
+      --warn-fg: #8A5300;
+      --err-bg: #FCE8E6;
+      --err-fg: #A50E0E;
+      --soft-bg: #EEF4FA;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Fira Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.48;
+    }
+    .topbar {
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 18px;
+      border-bottom: 3px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--gold), #F2C97D);
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand-title { font-weight: 700; font-size: 14.5px; }
+    .brand-sub { font-size: 11.5px; color: #CFE0EE; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: rgba(255,255,255,0.22); }
+    .btn-gold { background: var(--gold); color: #102030; border-color: var(--gold); }
+    .btn-gold:hover { background: #E3B662; }
+    .wrap { max-width: 1060px; margin: 16px auto 36px; padding: 0 14px; }
+    .sub-banner {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--navy);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .sub-title { font-size: 17px; font-weight: 700; color: var(--navy); margin: 0 0 4px; }
+    .sub-meta { font-size: 12px; color: var(--muted); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-primary { background: var(--navy); color: #fff; }
+    .pill-sec { background: var(--soft-bg); color: var(--navy); border: 1px solid #C9D9E8; }
+    .pill-ok { background: var(--ok-bg); color: var(--green); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .pill-err { background: var(--err-bg); color: var(--err-fg); }
+    .verdict-box { text-align: right; min-width: 210px; }
+    .verdict-badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .sim-bar {
+      margin-top: 12px;
+      background: #FFFBF2;
+      border: 1px solid #ECD59E;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .sim-toggles { display: flex; gap: 16px; flex-wrap: wrap; }
+    .sim-toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: #463208; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--navy); border-radius: 10px; padding: 12px 14px; }
+    .kpi.gold { border-top-color: var(--gold); }
+    .kpi.green { border-top-color: var(--green); }
+    .kpi.rust { border-top-color: var(--rust); }
+    .kpi-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 26px; font-weight: 800; color: var(--navy); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11.8px; color: var(--muted); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .tab-btn { border: 1px solid var(--border); background: var(--card); color: var(--navy); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-top: 12px; }
+    .card-title { font-size: 15px; font-weight: 700; color: var(--navy); margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .metric-row { margin-bottom: 14px; }
+    .metric-row:last-child { margin-bottom: 0; }
+    .metric-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 5px; }
+    .metric-name { font-weight: 700; color: var(--text); font-size: 13px; }
+    .metric-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .metric-score { font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
+    .track { width: 100%; height: 11px; border-radius: 999px; background: var(--track); overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+    .metric-note { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .diff-box { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: #FAFCFE; }
+    .diff-box h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--navy); }
+    .pillar-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: #FAFCFE; }
+    .pillar-card.primary { border-top: 3px solid var(--navy); }
+    .pillar-card.secondary { border-top: 3px solid var(--gold); }
+    .pillar-card h4 { margin: 0 0 4px; font-size: 13.5px; color: var(--navy); display: flex; justify-content: space-between; gap: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #EFF4F8; color: var(--navy); font-weight: 700; }
+    ul { margin: 6px 0 0 18px; padding: 0; }
+    li { margin-bottom: 4px; }
+    @media (max-width: 760px) {
+      .kpi-grid, .two-col, .three-col { grid-template-columns: 1fr; }
+      .verdict-box { text-align: left; }
+    }
+    @media print {
+      body { background: #fff; }
+      .topbar .actions, .sim-bar, .tabs { display: none !important; }
+      .card, .sub-banner, .kpi { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">PW</div>
+      <div>
+        <div class="brand-title">Partner Work Evaluator · Example #1 (AI + Geospatial)</div>
+        <div class="brand-sub">Blind Dual-Model Technical Review (Gemini vs. Claude) + Verified Customer Impact Signals</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn-gold" id="btn-print">Print / Save as PDF</button>
+      <button type="button" class="btn" id="btn-download">Open / Download HTML &#8599;</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="sub-banner">
+      <div>
+        <h1 class="sub-title">Summit Civic Cloud Partners — CivicPermits AI &amp; Spatial Analytics Accelerator (v1.4)</h1>
+        <div class="sub-meta">Sample Partner Submission #1 · Evaluated with <code>partner-work-evaluator</code> (SKILL.md) · Mode: Blind Dual-Model + Anti-Hype Evidence Gate</div>
+        <div class="pill-row">
+          <span class="pill pill-primary">Primary: AI</span>
+          <span class="pill pill-primary">Primary: Geospatial</span>
+          <span class="pill pill-sec">Security</span>
+          <span class="pill pill-sec">Infrastructure</span>
+          <span class="pill pill-sec">Data Analytics</span>
+          <span class="pill pill-sec">App Modernization</span>
+        </div>
+      </div>
+      <div class="verdict-box">
+        <div style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:4px;">Recommendation</div>
+        <span class="verdict-badge pill-warn" id="verdict-badge">Approve with Minor Revisions</span>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:5px;" id="verdict-sub">1 blocking security gap · 1 unverified claim</div>
+      </div>
+    </section>
+
+    <section class="sim-bar">
+      <div><strong>Interactive What-If Simulator:</strong> Test how closing evidence &amp; security gaps updates the scorecard live</div>
+      <div class="sim-toggles">
+        <label><input type="checkbox" id="sim-seats" /> Partner verifies 3,500 seats unblocked</label>
+        <label><input type="checkbox" id="sim-sec" /> Partner fixes blocking Cloud Run IAM/IAP gap</label>
+      </div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-lbl">Composite Score</div>
+        <div class="kpi-val" id="kpi-total">75 / 100</div>
+        <div class="kpi-sub">50% Dual-Model Tech · 50% Verified Impact</div>
+      </div>
+      <div class="kpi green">
+        <div class="kpi-lbl">Lens 1: Technical (50%)</div>
+        <div class="kpi-val" id="kpi-tech">77 / 100</div>
+        <div class="kpi-sub">Model A (Gemini) vs. Model B (Claude)</div>
+      </div>
+      <div class="kpi gold">
+        <div class="kpi-lbl">Lens 2: Impact (50%)</div>
+        <div class="kpi-val" id="kpi-impact">73 / 100</div>
+        <div class="kpi-sub" id="kpi-impact-sub">2,480 stars · 42% speedup · seats capped 50%</div>
+      </div>
+      <div class="kpi rust">
+        <div class="kpi-lbl">Dual-Model Agreement</div>
+        <div class="kpi-val" id="kpi-agree">96%</div>
+        <div class="kpi-sub" id="kpi-blockers">1 Blocking Gap · 1 Human Judgment Call</div>
+      </div>
+    </section>
+
+    <nav class="tabs" id="tab-bar"></nav>
+    <div id="tab-content"></div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+      var TABS = [
+        { id: 'scorecard', label: '6-Metric Scorecard' },
+        { id: 'dualmodel', label: 'Dual-Model Side-by-Side (Gemini vs. Claude)' },
+        { id: 'pillars', label: '6-Pillar Coverage Map' },
+        { id: 'evidence', label: 'Evidence Ledger & Follow-Ups' }
+      ];
+      var validTabIds = { scorecard: true, dualmodel: true, pillars: true, evidence: true };
+      var initialTab = 'scorecard';
+      try {
+        var qp = new URLSearchParams(window.location.search || '').get('tab');
+        if (qp && validTabIds[qp]) initialTab = qp;
+      } catch (e) {}
+
+      var activeTab = initialTab;
+      var simSeatsVerified = false;
+      var simSecFixed = false;
+
+      function el(tag, attrs, children) {
+        var node = document.createElement(tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) {
+            var v = attrs[k];
+            if (v === undefined || v === null || v === false) return;
+            if (k === 'text') node.textContent = String(v);
+            else if (k === 'className') node.className = String(v);
+            else if (k === 'style' && typeof v === 'object') {
+              Object.keys(v).forEach(function (sk) { node.style[sk] = String(v[sk]); });
+            } else if (k.indexOf('on') === 0 && typeof v === 'function') {
+              node.addEventListener(k.slice(2).toLowerCase(), v);
+            } else {
+              node.setAttribute(k, String(v));
+            }
+          });
+        }
+        if (Array.isArray(children)) {
+          children.forEach(function (ch) {
+            if (ch === null || ch === undefined || ch === false) return;
+            node.appendChild(typeof ch === 'string' ? document.createTextNode(ch) : ch);
+          });
+        }
+        return node;
+      }
+
+      function computeModel() {
+        var secA = simSecFixed ? 91 : 64;
+        var secB = simSecFixed ? 89 : 62;
+        var secMean = Math.round((secA + secB) / 2);
+        var seatsScore = simSeatsVerified ? 90 : 50;
+        var blockingCount = simSecFixed ? 0 : 1;
+
+        var metrics = [
+          {
+            lens: 'Lens 1: Technical',
+            name: '1. Pillar Fit & Cloud Leverage (15%)',
+            weight: 0.15,
+            score: 86,
+            modelA: 90,
+            modelB: 82,
+            tag: 'VERIFIED',
+            tagCls: 'pill-ok',
+            color: '#053254',
+            note: 'Strong Cloud Run, BigQuery GIS, and portable SKILL.md design. Model B notes Data Fusion idle cost for smaller municipalities.'
+          },
+          {
+            lens: 'Lens 1: Technical',
+            name: '2. Security, Identity & Agent Governance (20%)',
+            weight: 0.20,
+            score: secMean,
+            modelA: secA,
+            modelB: secB,
+            tag: simSecFixed ? 'VERIFIED' : 'BLOCKING GAP',
+            tagCls: simSecFixed ? 'pill-ok' : 'pill-err',
+            color: simSecFixed ? '#137333' : '#C1452C',
+            note: simSecFixed
+              ? 'Simulated fix applied: Cloud Run MCP enforces --no-allow-unauthenticated + IAP and dedicated least-privilege runtime SA alongside Okta/Entra WIF.'
+              : 'Both models flagged deploy.sh line 64 (--allow-unauthenticated) and roles/editor pilot shortcut. Okta/Entra WIF templates and audit logs are strong.'
+          },
+          {
+            lens: 'Lens 1: Technical',
+            name: '3. Maintainability & Reproducibility (15%)',
+            weight: 0.15,
+            score: 87,
+            modelA: 88,
+            modelB: 86,
+            tag: 'VERIFIED',
+            tagCls: 'pill-ok',
+            color: '#0B4A78',
+            note: '38/38 unit tests pass; clean Terraform and concise 95-line SKILL.md with zero hardcoded secrets or project IDs.'
+          },
+          {
+            lens: 'Lens 2: Impact',
+            name: '4. Customer Outcomes & Seats Unblocked (20%)',
+            weight: 0.20,
+            score: seatsScore,
+            modelA: null,
+            modelB: null,
+            tag: simSeatsVerified ? 'VERIFIED' : 'SELF-REPORTED (50% CAP)',
+            tagCls: simSeatsVerified ? 'pill-ok' : 'pill-warn',
+            color: simSeatsVerified ? '#137333' : '#D5A245',
+            note: simSeatsVerified
+              ? 'Verified 42% zoning triage speedup (250-packet benchmark) plus verified seat adoption across 3,500 municipal seats.'
+              : '42% triage speedup is verified via benchmark, but "3,500 seats unblocked" lacks attached proof (capped at 50% credit).'
+          },
+          {
+            lens: 'Lens 2: Impact',
+            name: '5. Adoption & Ecosystem Traction (15%)',
+            weight: 0.15,
+            score: 92,
+            modelA: null,
+            modelB: null,
+            tag: 'VERIFIED',
+            tagCls: 'pill-ok',
+            color: '#137333',
+            note: '2,480 GitHub stars (exceeds >2,000 preference), 312 forks, 47 merged PRs in 90d, and 2 live municipal pilots.'
+          },
+          {
+            lens: 'Lens 2: Impact',
+            name: '6. Repeatability & Time-to-Value (15%)',
+            weight: 0.15,
+            score: 84,
+            modelA: null,
+            modelB: null,
+            tag: 'VERIFIED',
+            tagCls: 'pill-ok',
+            color: '#053254',
+            note: 'Clean <45-minute turnkey deploy on a fresh GCP project; modular SKILL.md reusable across cities with minimal customization.'
+          }
+        ];
+
+        var techWeighted = 0;
+        var impactWeighted = 0;
+        var deltas = [];
+        metrics.forEach(function (m) {
+          if (m.lens.indexOf('Lens 1') === 0) {
+            techWeighted += m.score * m.weight;
+            deltas.push(Math.abs(m.modelA - m.modelB));
+          } else {
+            impactWeighted += m.score * m.weight;
+          }
+        });
+        var techAvg = Math.round(techWeighted / 0.5);
+        var impactAvg = Math.round(impactWeighted / 0.5);
+        var composite = Math.round(techWeighted + impactWeighted);
+        var avgDelta = deltas.reduce(function (a, b) { return a + b; }, 0) / deltas.length;
+        var agreement = Math.round(100 - avgDelta);
+
+        var verdict = 'Approve with Minor Revisions';
+        var verdictCls = 'pill-warn';
+        if (composite >= 85 && blockingCount === 0) {
+          verdict = 'Approve & Showcase';
+          verdictCls = 'pill-ok';
+        } else if (composite < 50) {
+          verdict = 'Decline';
+          verdictCls = 'pill-err';
+        } else if (composite < 70) {
+          verdict = 'Hold Pending Evidence / Rework';
+          verdictCls = 'pill-err';
+        }
+        return { metrics: metrics, techAvg: techAvg, impactAvg: impactAvg, composite: composite, agreement: agreement, blockingCount: blockingCount, verdict: verdict, verdictCls: verdictCls };
+      }
+
+      function renderTabs() {
+        var bar = document.getElementById('tab-bar');
+        bar.replaceChildren();
+        TABS.forEach(function (t) {
+          bar.appendChild(el('button', {
+            type: 'button',
+            className: 'tab-btn' + (activeTab === t.id ? ' active' : ''),
+            text: t.label,
+            onClick: function () { activeTab = t.id; renderAll(); }
+          }));
+        });
+      }
+
+      function renderScorecardTab(model) {
+        var techRows = [];
+        var impactRows = [];
+        model.metrics.forEach(function (m) {
+          var badges = [];
+          if (m.modelA !== null) {
+            badges.push(el('span', { className: 'pill pill-sec', text: 'Gemini: ' + m.modelA }));
+            badges.push(el('span', { className: 'pill pill-sec', text: 'Claude: ' + m.modelB }));
+          }
+          badges.push(el('span', { className: 'pill ' + m.tagCls, text: m.tag }));
+          badges.push(el('span', { className: 'metric-score', text: m.score + ' / 100' }));
+          var row = el('div', { className: 'metric-row' }, [
+            el('div', { className: 'metric-head' }, [
+              el('span', { className: 'metric-name', text: m.name }),
+              el('div', { className: 'metric-right' }, badges)
+            ]),
+            el('div', { className: 'track' }, [
+              el('div', { className: 'fill', style: { width: m.score + '%', background: m.color } })
+            ]),
+            el('div', { className: 'metric-note', text: m.note })
+          ]);
+          if (m.lens.indexOf('Lens 1') === 0) techRows.push(row);
+          else impactRows.push(row);
+        });
+        return el('div', { className: 'two-col' }, [
+          el('div', { className: 'card' }, [
+            el('div', { className: 'card-title' }, [
+              el('span', { text: 'Lens 1: Qualitative Technical Quality (50%)' }),
+              el('span', { className: 'pill pill-primary', text: model.techAvg + ' / 100' })
+            ])
+          ].concat(techRows)),
+          el('div', { className: 'card' }, [
+            el('div', { className: 'card-title' }, [
+              el('span', { text: 'Lens 2: Verified Customer Value & Impact (50%)' }),
+              el('span', { className: 'pill pill-warn', text: model.impactAvg + ' / 100' })
+            ])
+          ].concat(impactRows))
+        ]);
+      }
+
+      function renderDualModelTab(model) {
+        return el('div', null, [
+          el('div', { className: 'card' }, [
+            el('div', { className: 'card-title' }, [
+              el('span', { text: 'Blind Side-by-Side Model Synthesis (Zero Prior Cross-Talk)' }),
+              el('span', { className: 'pill pill-ok', text: model.agreement + '% Agreement' })
+            ]),
+            el('div', { className: 'two-col' }, [
+              el('div', { className: 'diff-box' }, [
+                el('h4', { text: 'Model Pass A — Gemini Frontier' }),
+                el('ul', null, [
+                  el('li', { text: 'Pillar Fit (90): Clean Cloud Run + BigQuery GIS + Cloud Data Fusion pipeline; well-scoped SKILL.md + MCP separation.' }),
+                  el('li', { text: 'Security (' + (simSecFixed ? '91' : '64') + '): ' + (simSecFixed ? 'IAP + least-privilege runtime SA verified.' : 'Blocking Gap on deploy.sh:64 (--allow-unauthenticated) and roles/editor pilot shortcut.') }),
+                  el('li', { text: 'Maintainability (88): Modular Terraform, passing unit suite (38/38), zero leaked project IDs or secrets.' })
+                ])
+              ]),
+              el('div', { className: 'diff-box' }, [
+                el('h4', { text: 'Model Pass B — Claude (Blind Cold-Start)' }),
+                el('ul', null, [
+                  el('li', { text: 'Pillar Fit (82): Strong BigQuery GIS and SKILL.md hygiene, but questions Cloud Data Fusion idle spend for smaller cities.' }),
+                  el('li', { text: 'Security (' + (simSecFixed ? '89' : '62') + '): ' + (simSecFixed ? 'IAP + scoped SA confirmed cleanly.' : 'Independently flagged deploy.sh:64 (--allow-unauthenticated) + roles/editor as blocking.') }),
+                  el('li', { text: 'Maintainability (86): Clean docs and reproducible benchmark; recommends pinning container base image digests.' })
+                ])
+              ])
+            ])
+          ]),
+          el('div', { className: 'card' }, [
+            el('div', { className: 'card-title', text: 'Consensus vs. Human Judgment Calls' }),
+            el('table', null, [
+              el('thead', null, [el('tr', null, [el('th', { text: 'Category' }), el('th', { text: 'Finding' }), el('th', { text: 'Action Required' })])]),
+              el('tbody', null, [
+                el('tr', null, [
+                  el('td', null, [el('span', { className: simSecFixed ? 'pill pill-ok' : 'pill pill-err', text: simSecFixed ? 'Resolved (Sim)' : 'Consensus Blocking' })]),
+                  el('td', { text: 'Cloud Run MCP server deploy.sh defaults to --allow-unauthenticated and references roles/editor.' }),
+                  el('td', { text: 'Switch to --no-allow-unauthenticated + IAP and dedicated least-privilege runtime SA.' })
+                ]),
+                el('tr', null, [
+                  el('td', null, [el('span', { className: 'pill pill-warn', text: 'Model Disagreement' })]),
+                  el('td', { text: 'Cloud Data Fusion (Model A: good for enterprise ETL) vs. BigQuery-only SQL tier (Model B: lower cost for small cities).' }),
+                  el('td', { text: 'Human reviewer decision: ask partner to document an optional low-cost BigQuery SQL ingest toggle.' })
+                ]),
+                el('tr', null, [
+                  el('td', null, [el('span', { className: 'pill pill-ok', text: 'Consensus Strength' })]),
+                  el('td', { text: 'Portable SKILL.md design, Okta/Entra WIF templates, reproducible 42% triage benchmark, and 38/38 tests.' }),
+                  el('td', { text: 'Highlight as reference pattern once minor security fix and seat verification land.' })
+                ])
+              ])
+            ])
+          ])
+        ]);
+      }
+
+      function renderPillarsTab() {
+        var pillars = [
+          { name: '1. Geospatial', role: 'Primary', cls: 'primary', status: 'Strong', desc: 'BigQuery GIS spatial parcel/flood-zone joins + Maps address validation + Earth Engine impervious-surface check.' },
+          { name: '2. App Modernization', role: 'Secondary', cls: 'secondary', status: 'Strong', desc: 'Clean strangler-fig migration off 12-year Java/Oracle monolith into stateless containers with CI/CD.' },
+          { name: '3. Security', role: 'Secondary', cls: 'secondary', status: simSecFixed ? 'Strong (Sim)' : '1 Blocking Gap', desc: 'Strong Okta/Entra WIF & agent audit logging; deploy.sh needs IAP + least-privilege SA fix.' },
+          { name: '4. Infrastructure', role: 'Secondary', cls: 'secondary', status: 'Strong', desc: 'Effective Cloud Run scale-to-zero + optional GKE Autopilot Helm chart for high-volume county GIS tiles.' },
+          { name: '5. Data Analytics', role: 'Secondary', cls: 'secondary', status: 'Tradeoff Noted', desc: 'Partitioned BigQuery warehouse + Cloud Data Fusion; Model B suggests optional lightweight SQL tier.' },
+          { name: '6. AI', role: 'Primary', cls: 'primary', status: 'Strong', desc: 'Clean 95-line portable Gemini Enterprise SKILL.md + Streamable HTTP MCP server with fail-closed zoning checks.' }
+        ];
+        return el('div', { className: 'card' }, [
+          el('div', { className: 'card-title', text: '6 Google Cloud Solution Pillars — Coverage & Domain Lens' }),
+          el('div', { className: 'three-col' }, pillars.map(function (p) {
+            return el('div', { className: 'pillar-card ' + p.cls }, [
+              el('h4', null, [
+                el('span', { text: p.name }),
+                el('span', { className: p.role === 'Primary' ? 'pill pill-primary' : 'pill pill-sec', text: p.role })
+              ]),
+              el('div', { style: { marginBottom: '6px' } }, [
+                el('span', { className: p.status.indexOf('Blocking') >= 0 ? 'pill pill-err' : p.status.indexOf('Tradeoff') >= 0 ? 'pill pill-warn' : 'pill pill-ok', text: p.status })
+              ]),
+              el('div', { style: { fontSize: '12px', color: 'var(--muted)' }, text: p.desc })
+            ]);
+          }))
+        ]);
+      }
+
+      function renderEvidenceTab() {
+        var claims = [
+          ['2,480 GitHub stars, 312 forks, 47 PRs (90d)', 'Adoption & Traction', 'VERIFIED', 'pill-ok', 'Exceeds >2,000 star preference; confirmed via public repository activity.'],
+          ['42% faster initial zoning review (18.4m -> 10.6m)', 'Customer Outcomes', 'VERIFIED', 'pill-ok', 'Reproducible benchmark script + anonymized 250-packet eval dataset included.'],
+          ['3,500 municipal seats unblocked across 4 agencies', 'Customer Outcomes', simSeatsVerified ? 'VERIFIED (SIM)' : 'SELF-REPORTED (50% CAP)', simSeatsVerified ? 'pill-ok' : 'pill-warn', simSeatsVerified ? 'Verified via anonymized license telemetry / customer sign-off.' : 'Stated in deck only — request anonymized seat report or customer confirmation.'],
+          ['<45 min repeatable deployment on fresh project', 'Repeatability', 'VERIFIED', 'pill-ok', 'Confirmed via Terraform plan and deployment logs.'],
+          ['Zero production IAM/IAP regressions', 'Security & Identity', simSecFixed ? 'VERIFIED (SIM)' : 'MISSING / GAP', simSecFixed ? 'pill-ok' : 'pill-err', simSecFixed ? 'Verified updated deploy.sh with --no-allow-unauthenticated + IAP.' : 'deploy.sh:64 uses --allow-unauthenticated + roles/editor pilot note.']
+        ];
+        return el('div', null, [
+          el('div', { className: 'card' }, [
+            el('div', { className: 'card-title', text: 'Anti-Hype Evidence Ledger' }),
+            el('table', null, [
+              el('thead', null, [el('tr', null, [el('th', { text: 'Impact / Quality Claim' }), el('th', { text: 'Metric' }), el('th', { text: 'Evidence Tag' }), el('th', { text: 'Audit Notes' })])]),
+              el('tbody', null, claims.map(function (c) {
+                return el('tr', null, [
+                  el('td', { text: c[0] }),
+                  el('td', { text: c[1] }),
+                  el('td', null, [el('span', { className: 'pill ' + c[3], text: c[2] })]),
+                  el('td', { text: c[4] })
+                ]);
+              }))
+            ])
+          ]),
+          el('div', { className: 'card' }, [
+            el('div', { className: 'card-title', text: 'Top 3 Follow-Up Questions for the Partner' }),
+            el('ol', { style: { margin: '4px 0 0 18px' } }, [
+              el('li', { text: 'Security (Blocking): Patch deploy/deploy.sh line 64 to enforce --no-allow-unauthenticated with IAP and replace roles/editor with a scoped runtime SA.' }),
+              el('li', { text: 'Impact Proof: Share anonymized seat-activation evidence or customer sign-off to move "3,500 seats unblocked" from [SELF-REPORTED] to [VERIFIED].' }),
+              el('li', { text: 'Cost Option (Model Disagreement): For smaller municipalities (<100k parcels), document an optional BigQuery-only ingest mode alongside Cloud Data Fusion.' })
+            ])
+          ])
+        ]);
+      }
+
+      function renderAll() {
+        var model = computeModel();
+        document.getElementById('kpi-total').textContent = model.composite + ' / 100';
+        document.getElementById('kpi-tech').textContent = model.techAvg + ' / 100';
+        document.getElementById('kpi-impact').textContent = model.impactAvg + ' / 100';
+        document.getElementById('kpi-impact-sub').textContent = simSeatsVerified
+          ? '2,480 stars · 42% speedup · 3,500 seats verified'
+          : '2,480 stars · 42% speedup · seats capped 50%';
+        document.getElementById('kpi-agree').textContent = model.agreement + '%';
+        document.getElementById('kpi-blockers').textContent =
+          model.blockingCount + ' Blocking Gap' + (model.blockingCount === 1 ? '' : 's') + ' · 1 Human Judgment Call';
+        var vb = document.getElementById('verdict-badge');
+        vb.className = 'verdict-badge ' + model.verdictCls;
+        vb.textContent = model.verdict;
+        document.getElementById('verdict-sub').textContent =
+          model.blockingCount + ' blocking security gap' + (model.blockingCount === 1 ? '' : 's') + ' · ' +
+          (simSeatsVerified ? '0 unverified claims' : '1 unverified claim');
+        renderTabs();
+        var host = document.getElementById('tab-content');
+        if (activeTab === 'scorecard') host.replaceChildren(renderScorecardTab(model));
+        else if (activeTab === 'dualmodel') host.replaceChildren(renderDualModelTab(model));
+        else if (activeTab === 'pillars') host.replaceChildren(renderPillarsTab());
+        else host.replaceChildren(renderEvidenceTab());
+      }
+
+      document.getElementById('sim-seats').addEventListener('change', function (ev) { simSeatsVerified = Boolean(ev.target.checked); renderAll(); });
+      document.getElementById('sim-sec').addEventListener('change', function (ev) { simSecFixed = Boolean(ev.target.checked); renderAll(); });
+      document.getElementById('btn-print').addEventListener('click', function () { window.print(); });
+      document.getElementById('btn-download').addEventListener('click', function () {
+        var serialized = new XMLSerializer().serializeToString(document);
+        var blob = new Blob([serialized], { type: 'text/html;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'Example1_CivicPermits_AI_Geospatial_Scorecard.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
