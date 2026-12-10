@@ -6,7 +6,7 @@
   ],
   "restart_policy": "always",
   "display_name": "AGY Admin Center",
-  "description": "Project-Scoped IT Admin Governance & Analytics Center for Public Sector Agency (v1.5.1): Guided Live Telemetry Setup, Keyless Live GCP REST Dashboards, Frosted Clawy Ask/Live bar, M-W-F Drop Banner, Numbered SVG Playbooks, Security, Tokenomics, and Permissions & Groups.",
+  "description": "Project-Scoped IT Admin Governance & Analytics Center for Public Sector Agency (v1.6.0): Guided Live Telemetry Setup, Keyless Live GCP REST Dashboards, Frosted Clawy Ask/Live bar, M-W-F Drop Banner, Numbered SVG Playbooks, Security, Tokenomics, and Permissions & Groups.",
   "has_web_ui": true,
   "agent_permissions": {
     "allows_user_interactions": true

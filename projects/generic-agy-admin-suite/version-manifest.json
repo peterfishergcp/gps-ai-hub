@@ -1,8 +1,8 @@
 {
   "suite": "generic-agy-admin-suite",
-  "suiteVersion": "1.5.1",
-  "releaseTag": "agy-admin-v1.5.1",
-  "updatedAt": "2026-12-09T19:22:58Z",
+  "suiteVersion": "1.6.0",
+  "releaseTag": "agy-admin-v1.6.0",
+  "updatedAt": "2026-12-10T20:58:34Z",
   "provenance": {
     "creator": "Peter Fisher",
     "watermarkId": "PF-AGY-ADMIN",
@@ -13,8 +13,8 @@
       "plugin": "agy-admin-center",
       "skill": "admin-adoption-dashboard",
       "files": {
-        "SKILL.md": "c63a9cf98c5f9d8a30db5f2bb56a8194791c55a16c95a7d6f2b0f982bb070193",
-        "scripts/render_adoption_dashboard.mjs": "867d70dffc51632f746c72c79e2b224c8b0a9d83af96e00e3fef832bb26b5028"
+        "SKILL.md": "d1f26486305f1a189f579aa1246b7af09bec7290009a5a48f819a917ea55552d",
+        "scripts/render_adoption_dashboard.mjs": "756e0bd8f66cbca393a62f5c4f52cfd376e0cf924e319a358aa30ecc7b1895f2"
       }
     },
     "admin-iam-drift-audit": {
@@ -45,6 +45,19 @@
         "SKILL.md": "97eae5264a9d90cc5ccd739feba98cf349e68314c5c2b3d02ecb309cd7951197"
       }
     },
+    "admin-user-spend-caps": {
+      "plugin": "agy-admin-center",
+      "skill": "admin-user-spend-caps",
+      "files": {
+        "SKILL.md": "b5e8d47df6dc9dcbc4a8f2cffbf4979708520cd72f187bf339ba117d88763370",
+        "assets/spend-cap/README.md": "76d307b8d694c22ad0b2dca8bf52988d451fce0a353d23a79ab9c34686e47027",
+        "assets/spend-cap/deploy/deny-policy.json": "65cd2ed0830cf0520b201b7bed9c9ebeb275ede896708eb499da63782950ecd0",
+        "assets/spend-cap/service/.gcloudignore": "4241557a6f154324c7162a5c00e866ea9e6f33d26f1c711f437b49a8b24a6db6",
+        "assets/spend-cap/service/package.json": "24bf726da9ebb25885d94444b5888b6ca8a5cb1db5817dd1ad9e2a897c9b4386",
+        "assets/spend-cap/service/server.mjs": "528adb8a495faa270fec8fbddc39a60ad2a057309c67eae1629b028a30d8334c",
+        "assets/spend-cap/service/test/server.test.mjs": "9f3397c041f9edc907e4b1b8dc7951e037368e9bf8016fc5bba9a3970c614661"
+      }
+    },
     "admin-wif-entra-setup": {
       "plugin": "agy-admin-center",
       "skill": "admin-wif-entra-setup",
@@ -56,8 +69,8 @@
       "plugin": "agy-admin-center",
       "skill": "agy-admin-update",
       "files": {
-        "SKILL.md": "2183256ebab4bfa7c1a3bc440f85384923e0a5a1a41828522886a23d318eb940",
-        "scripts/incremental-sync.mjs": "e833fde5e3732968b6c5fc6942416b48f52e3ca08be40c5199d36f837f78e90d"
+        "SKILL.md": "cfdd2f6c1e3220e4988b4aad32d398645d48c664ad3a8ea804c51ecb2b09a4a7",
+        "scripts/incremental-sync.mjs": "e79b98dc72a408cfa08eb9f82774d3faf22ea58bc0d45fcf46c0d40b72c9b087"
       }
     }
   },
@@ -66,18 +79,18 @@
       "plugin": "agy-admin-center",
       "sidecar": "agy-admin-center",
       "files": {
-        "agy_showcase_ui.js": "558902d6ef7e570df8228a06dfeda022cf9ee96bdfa271bde2c68add3a8f4df3",
-        "announcements.json": "6caf5c44ad52cf1af469186ccaaf97339202bcecb5616aa13d181d5dcc192f04",
-        "app.js": "3de6c20568c7a8ef0d829d5e432943c1bc024e00d9f2eef95a97719c295cc694",
+        "agy_showcase_ui.js": "74080783632cd76bf1e7ca726b9de57035d3f388b59370995733f4e6eeb62841",
+        "announcements.json": "d805aece67648f6991de5a9778d6f94f5b4be3e9da6de4bf124a8342141b4792",
+        "app.js": "c0c2def1c5e8c8ebf5bca89d87b91c74c8aefcd70dfc2ac55782fc01e9070ebe",
         "assets/clawy_mascot.png": "5e7c18d4a1fa045d580d2366e713dcf099f3c15963c33fb3ab98490d2f448b63",
         "clawy_live_ui.js": "5a6eb3cce527e093885360b260a212514a3df8e100e42a7d0148cf227c1b2e6d",
-        "gcp_live_telemetry.mjs": "f152590e1af2b436a87587f30b77d6eeda61f391ecf37845f7084e4ac22ecb6e",
-        "index.html": "e9bab2341c8665c3ccb444ce174bb18a84e888f25c6255c67fad08070014bbae",
-        "main.mjs": "8f9384c462d70bf3579739dc6f003c767941203c937bc2cc4808d19cef022b58",
-        "package.json": "f2f7ad3f1ad39104a3d25ac70547fe07cf75464e620b545c72734c9e076e3ba5",
-        "sidecar.json": "8942114e7803266607dba1a3252fe47996a23b07018274f471c0d2aadb3c405c",
+        "gcp_live_telemetry.mjs": "0afb3256b063c4299aaefeeb00057c2b7ff7a685da6dbabebfd3380b9856cd60",
+        "index.html": "8e464d8f510099b0ab13a4a6e7811502a3aa5abdaa010e91af9df40da0697654",
+        "main.mjs": "9e94af4a034279d67c4751e5558b8616543d7c1a4f3d2148f573d78ab77d8082",
+        "package.json": "b920622e7571ded2f1ca852a59dc1efbb59eb7d659a89a47baa812e9285c301d",
+        "sidecar.json": "2352218662db53908a5457d3f05e7bfa635afb3eb954def604df88db92802a4a",
         "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
-        "styles.css": "def855ad2956503445ca076af562bb20acdfe8a03bdc029e1c6f7f84016454a2",
+        "styles.css": "9a75b0a09dfbb6be0d80a35248066c04dbae896a148391b8f366bbdf7d8f1f73",
         "vertex_live_bridge.mjs": "99c41bc546039d1717df712c1a925bf8d1d1ce0c70477683368cfd5ba17a58bd"
       }
     }

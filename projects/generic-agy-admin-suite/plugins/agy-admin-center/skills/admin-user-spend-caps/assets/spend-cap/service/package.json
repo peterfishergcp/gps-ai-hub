@@ -1,0 +1,13 @@
+{
+  "name": "agy-spend-cap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Server-side per-user spend cap for Google Antigravity (log sink -> Pub/Sub -> Cloud Run -> group -> IAM deny).",
+  "type": "module",
+  "main": "server.mjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

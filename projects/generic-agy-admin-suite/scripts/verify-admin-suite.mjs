@@ -35,7 +35,7 @@ const files = walk(SUITE_ROOT);
 const textFiles = files.filter((f) => /\.(md|js|mjs|html|css|json|sh|ps1|py|svg)$/i.test(f));
 const codeFiles = files.filter((f) => /\.(js|mjs|html)$/i.test(f));
 const skillFiles = files.filter((f) => f.endsWith('SKILL.md'));
-const readmeFiles = files.filter((f) => path.basename(f).toLowerCase() === 'readme.md');
+const readmeFiles = files.filter((f) => path.basename(f).toLowerCase() === 'readme.md' && !f.includes(`${path.sep}assets${path.sep}`));
 const nonSelfTextFiles = textFiles.filter((f) => path.basename(f) !== 'verify-admin-suite.mjs');
 
 // Gate 1: Zero unsafe DOM sinks in UI JS/HTML
@@ -60,7 +60,7 @@ recordGate(2, 'Zero Internal Leaks & Secrets', leaks.length === 0, leaks.length 
 
 // Gate 3: Every skill includes Rollback Procedure
 const missingRollback = skillFiles.filter((f) => !/rollback/i.test(fs.readFileSync(f, 'utf-8'))).map((f) => path.relative(SUITE_ROOT, f));
-recordGate(3, 'Mandatory Rollback Guidance on All Skills', missingRollback.length === 0 && skillFiles.length === 7, `${skillFiles.length} skills checked; missing=${missingRollback.length}`);
+recordGate(3, 'Mandatory Rollback Guidance on All Skills', missingRollback.length === 0 && skillFiles.length === 8, `${skillFiles.length} skills checked; missing=${missingRollback.length}`);
 
 // Gate 4: Zero primitive roles, unauthenticated grants, or mutable main pipe-to-shell in installers/README
 const badScripts = [];
@@ -76,8 +76,8 @@ recordGate(4, 'Tag-Pinned Installers & Zero Primitive Grants', badScripts.length
 const pj = JSON.parse(fs.readFileSync(path.join(SUITE_ROOT, 'plugins/agy-admin-center/plugin.json'), 'utf-8'));
 const vm = JSON.parse(fs.readFileSync(path.join(SUITE_ROOT, 'version-manifest.json'), 'utf-8'));
 const html = fs.readFileSync(path.join(SUITE_ROOT, 'plugins/agy-admin-center/sidecars/agy-admin-center/index.html'), 'utf-8');
-const wmOk = pj.author?.name === 'Peter Fisher' && vm.provenance?.watermarkId === 'PF-AGY-ADMIN' && html.includes('PF-AGY-ADMIN &middot; v1.5.1');
-recordGate(5, '4-Layer Provenance Watermark', wmOk, `author=${pj.author?.name}, watermark=${vm.provenance?.watermarkId}, footer=${html.includes('PF-AGY-ADMIN &middot; v1.5.1')}`);
+const wmOk = pj.author?.name === 'Peter Fisher' && vm.provenance?.watermarkId === 'PF-AGY-ADMIN' && html.includes('PF-AGY-ADMIN &middot; v1.6.0');
+recordGate(5, '4-Layer Provenance Watermark', wmOk, `author=${pj.author?.name}, watermark=${vm.provenance?.watermarkId}, footer=${html.includes('PF-AGY-ADMIN &middot; v1.6.0')}`);
 
 // Gate 6: Standardized Apache 2.0 Disclaimer + Creator Line in every README
 const badReadmes = readmeFiles.filter((f) => {

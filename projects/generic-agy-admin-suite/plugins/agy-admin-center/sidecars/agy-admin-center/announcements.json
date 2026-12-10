@@ -1,9 +1,19 @@
 {
   "suite": "generic-agy-admin-suite",
-  "version": "1.5.1",
-  "releaseTag": "agy-admin-v1.5.1",
-  "updatedAt": "2026-12-09T19:25:00Z",
+  "version": "1.6.0",
+  "releaseTag": "agy-admin-v1.6.0",
+  "updatedAt": "2026-12-10T20:12:00Z",
   "announcements": [
+    {
+      "id": "ann-v1-6-0",
+      "date": "2026-12-10",
+      "kind": "Release",
+      "badge": "NEW",
+      "title": "AGY Admin Center v1.6.0 - Reseller Per-User Spend Caps & Firestore User Caps",
+      "body": "Adds /admin-user-spend-caps (server-side cap, applied within minutes via log sink -> Pub/Sub -> Cloud Run -> Firestore agy-spend-caps -> Cloud Identity group + IAM deny policy; stores the user's email and usage totals, never prompts, code or responses) and a read-only User Caps source in Tokenomics.",
+      "targetTab": "tokenomics",
+      "playbookId": "admin-user-spend-caps"
+    },
     {
       "id": "ann-v1-5-1",
       "date": "2026-12-09",

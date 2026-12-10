@@ -902,6 +902,168 @@ async function fetchProjectSpendCaps(cleanProj, projectNumber, billingAccountNam
   };
 }
 
+function decodeFirestoreTypedValue(v) {
+  if (!v || typeof v !== 'object') return undefined;
+  if ('stringValue' in v) return String(v.stringValue || '');
+  if ('doubleValue' in v) {
+    const n = Number(v.doubleValue);
+    return Number.isFinite(n) ? n : 0;
+  }
+  if ('integerValue' in v) {
+    const n = Number(v.integerValue);
+    return Number.isFinite(n) ? n : 0;
+  }
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  if ('timestampValue' in v) return String(v.timestampValue || '');
+  if ('nullValue' in v) return null;
+  return undefined;
+}
+
+export function getCurrentUtcMonth(nowMs = Date.now()) {
+  return new Date(nowMs).toISOString().slice(0, 7);
+}
+
+export function parseFirestoreServiceStatus(doc, nowMs = Date.now()) {
+  if (!doc || typeof doc !== 'object') {
+    return {
+      available: false,
+      mode: 'unknown',
+      monthlyCapUsd: null,
+      velocityCapUsd: null,
+      costBasis: '',
+      updatedAt: '',
+      stale: false,
+    };
+  }
+  const f = doc.fields && typeof doc.fields === 'object' ? doc.fields : {};
+  const rawMode = String(decodeFirestoreTypedValue(f.mode) || '').trim().toLowerCase();
+  const mode = rawMode === 'monitor' || rawMode === 'enforce' ? rawMode : 'unknown';
+  const rawMonthlyCap = decodeFirestoreTypedValue(f.monthlyCapUsd);
+  const monthlyCapUsd = typeof rawMonthlyCap === 'number' && Number.isFinite(rawMonthlyCap) && rawMonthlyCap > 0
+    ? Number(rawMonthlyCap.toFixed(2))
+    : null;
+  const rawVelocityCap = decodeFirestoreTypedValue(f.velocityCapUsd);
+  const velocityCapUsd = typeof rawVelocityCap === 'number' && Number.isFinite(rawVelocityCap) && rawVelocityCap >= 0
+    ? Number(rawVelocityCap.toFixed(2))
+    : null;
+  const costBasis = String(decodeFirestoreTypedValue(f.costBasis) || '').trim();
+  const updatedAt = String(decodeFirestoreTypedValue(f.updatedAt) || doc.updateTime || '').trim();
+  const updatedAtMs = updatedAt ? Date.parse(updatedAt) : NaN;
+  const stale = !Number.isFinite(updatedAtMs) || (nowMs - updatedAtMs) > 15 * 60 * 1000;
+  return {
+    available: true,
+    mode,
+    monthlyCapUsd,
+    velocityCapUsd,
+    costBasis,
+    updatedAt,
+    stale,
+  };
+}
+
+export function parseFirestoreUserCapDocuments(documents, targetMonth = getCurrentUtcMonth()) {
+  const activeMonth = String(targetMonth || getCurrentUtcMonth()).trim();
+  const rows = [];
+  for (const doc of Array.isArray(documents) ? documents : []) {
+    if (!doc || typeof doc !== 'object') continue;
+    const f = doc.fields && typeof doc.fields === 'object' ? doc.fields : {};
+    const docId = String(doc.name || '').split('/').pop() || '';
+    const idMatch = docId.match(/^(\d{4}-\d{2})_(.+)$/);
+    const month = String(decodeFirestoreTypedValue(f.month) || (idMatch ? idMatch[1] : '')).trim();
+    if (!month || month !== activeMonth) continue;
+    const user = String(decodeFirestoreTypedValue(f.user) || (idMatch ? idMatch[2] : docId) || 'unknown');
+    const usdRaw = Number(decodeFirestoreTypedValue(f.usd) || 0);
+    const usd = Number.isFinite(usdRaw) ? Number(usdRaw.toFixed(2)) : 0;
+    const wtu = Number(decodeFirestoreTypedValue(f.wtu) || 0) || 0;
+    const tokens = Number(decodeFirestoreTypedValue(f.tokens) || 0) || 0;
+    const calls = Number(decodeFirestoreTypedValue(f.calls) || 0) || 0;
+    const rawState = String(decodeFirestoreTypedValue(f.state) || 'ok').toLowerCase();
+    const state = rawState === 'capped' || rawState === 'cooldown' ? rawState : 'ok';
+    const cooldownUntil = decodeFirestoreTypedValue(f.cooldownUntil) || '';
+    const updatedAt = String(decodeFirestoreTypedValue(f.updatedAt) || doc.updateTime || '');
+    rows.push({
+      user,
+      month,
+      usd,
+      wtu,
+      tokens,
+      calls,
+      state,
+      cooldownUntil,
+      updatedAt,
+    });
+  }
+  rows.sort((a, b) => (b.usd || 0) - (a.usd || 0));
+  return rows;
+}
+
+async function fetchFirestoreUserCaps(cleanProj, accessToken, nowMs = Date.now()) {
+  const encProj = encodeURIComponent(cleanProj);
+  const currentMonth = getCurrentUtcMonth(nowMs);
+  const [usageRes, statusRes] = await Promise.all([
+    gcpJsonCall(
+      `https://firestore.googleapis.com/v1/projects/${encProj}/databases/agy-spend-caps/documents/usage?pageSize=300`,
+      accessToken,
+      cleanProj
+    ),
+    gcpJsonCall(
+      `https://firestore.googleapis.com/v1/projects/${encProj}/databases/agy-spend-caps/documents/status/service`,
+      accessToken,
+      cleanProj
+    ),
+  ]);
+  const configured = Boolean(usageRes.ok || statusRes.ok);
+  if (!configured) {
+    return {
+      available: false,
+      configured: false,
+      status: 'not-setup',
+      currentMonth,
+      mode: 'unknown',
+      monthlyCapUsd: null,
+      velocityCapUsd: null,
+      costBasis: '',
+      updatedAt: '',
+      stale: false,
+      rows: [],
+      totalCount: 0,
+      cappedCount: 0,
+      cooldownCount: 0,
+      mtdUsdTotal: 0,
+      mtdTokensTotal: 0,
+      mtdWtuTotal: 0,
+    };
+  }
+  const svcStatus = statusRes.ok
+    ? parseFirestoreServiceStatus(statusRes.data, nowMs)
+    : parseFirestoreServiceStatus(null, nowMs);
+  const rows = usageRes.ok ? parseFirestoreUserCapDocuments(usageRes.data && usageRes.data.documents, currentMonth) : [];
+  const cappedCount = rows.filter((r) => r.state === 'capped').length;
+  const cooldownCount = rows.filter((r) => r.state === 'cooldown').length;
+  const mtdUsdTotal = Number(rows.reduce((acc, r) => acc + Number(r.usd || 0), 0).toFixed(2));
+  const mtdTokensTotal = rows.reduce((acc, r) => acc + Number(r.tokens || 0), 0);
+  const mtdWtuTotal = rows.reduce((acc, r) => acc + Number(r.wtu || 0), 0);
+  return {
+    available: true,
+    configured: true,
+    status: 'live',
+    currentMonth,
+    mode: svcStatus.mode,
+    monthlyCapUsd: svcStatus.monthlyCapUsd,
+    velocityCapUsd: svcStatus.velocityCapUsd,
+    costBasis: svcStatus.costBasis,
+    updatedAt: svcStatus.updatedAt,
+    stale: svcStatus.stale,
+    rows,
+    totalCount: rows.length,
+    cappedCount,
+    cooldownCount,
+    mtdUsdTotal,
+    mtdTokensTotal,
+    mtdWtuTotal,
+  };
+}
+
 function fmtShortDate(iso) {
   if (!iso || typeof iso !== 'string') return '';
   return iso.slice(0, 10);
@@ -1016,9 +1178,10 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     : '';
   const billingAccountName = billRes.ok ? String(billRes.data.billingAccountName || '') : '';
 
-  const [baicData, spendCaps] = await Promise.all([
+  const [baicData, spendCaps, userCaps] = await Promise.all([
     discoverBaicTokenomics(cleanProj, auth.token, days, bqBundle.dsListRes),
     fetchProjectSpendCaps(cleanProj, projectNumber, billingAccountName, auth.token),
+    fetchFirestoreUserCaps(cleanProj, auth.token),
   ]);
 
   const nowMs = Date.now();
@@ -1384,6 +1547,19 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
         spendCapsStatus: spendCaps.status,
         status: billRes.ok ? (billingEnabled ? `Active (${billingAccount || 'Linked'})` : 'Billing Disabled') : (billRes.error || 'Denied'),
       },
+      userCaps: {
+        ok: Boolean(userCaps && userCaps.configured),
+        configured: Boolean(userCaps && userCaps.configured),
+        currentMonth: userCaps ? userCaps.currentMonth : getCurrentUtcMonth(),
+        mode: userCaps ? userCaps.mode : 'unknown',
+        monthlyCapUsd: userCaps ? userCaps.monthlyCapUsd : null,
+        stale: Boolean(userCaps && userCaps.stale),
+        totalCount: userCaps ? userCaps.totalCount : 0,
+        cappedCount: userCaps ? userCaps.cappedCount : 0,
+        status: userCaps && userCaps.configured
+          ? `Live (${userCaps.currentMonth} · ${userCaps.totalCount} user${userCaps.totalCount === 1 ? '' : 's'} · ${userCaps.mode === 'enforce' ? 'blocking is on' : userCaps.mode === 'monitor' ? 'metering only' : 'mode unknown'}${userCaps.stale ? ' · service not reporting' : ''})`
+          : 'Not Set Up',
+      },
     },
     funnel: {
       provisioned: provisionedSeats,
@@ -1568,6 +1744,7 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
         totalTokens: geTotalTokens,
       },
       spendCaps,
+      userCaps,
       thirdPartyModels: [
         { name: 'Claude Opus 5.5 (Max)', enabled: false },
         { name: 'Claude Sonnet 5.5 (High)', enabled: false },
