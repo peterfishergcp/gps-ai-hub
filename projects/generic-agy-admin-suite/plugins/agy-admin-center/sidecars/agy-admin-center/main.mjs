@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.6.0
+ * AGY Admin Center Sidecar Backend (`main.mjs`) — v1.6.1
  * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports; keyless gcloud/ADC REST telemetry in gcp_live_telemetry + Vertex Live in vertex_live_bridge).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-AGY-ADMIN
  */
@@ -35,7 +35,7 @@ const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
 const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
 const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
 
-const PINNED_RELEASE_TAG = 'agy-admin-v1.6.0';
+const PINNED_RELEASE_TAG = 'agy-admin-v1.6.1';
 const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
 const REMOTE_ANNOUNCEMENTS_URL =
   `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/generic-agy-admin-suite/admin-announcements.json`;
@@ -70,13 +70,13 @@ const DEFAULT_PREFS = {
 };
 
 const WHATS_NEW_BANNER = {
-  id: 'agy-admin-2026-12-10-v1-6-0',
-  badge: 'v1.6.0 Release',
+  id: 'agy-admin-2026-12-10-v1-6-1',
+  badge: 'v1.6.1 Release',
   date: '2026-12-10',
-  title: 'AGY Admin Center v1.6.0 — Reseller Per-User Spend Caps & Firestore User Caps View',
-  body: 'Adds /admin-user-spend-caps (server-side cap, applied within minutes via usage log sink -> Pub/Sub -> Cloud Run -> Firestore -> Cloud Identity group + IAM deny policy) plus read-only User Caps status in Tokenomics.',
-  ctaLabel: 'Open Tokenomics',
-  targetTab: 'tokenomics',
+  title: 'AGY Admin Center v1.6.1 — Incremental Update Fix',
+  body: 'Upgrading with /agy-admin-update works again cleanly (run twice with --ref agy-admin-v1.6.1 from installs older than 1.6.1 to also sync README.md and plugin.json, or re-run the installer once, then reload the window).',
+  ctaLabel: 'Open Playbooks',
+  targetTab: 'playbooks',
   playbookId: ''
 };
 
@@ -192,7 +192,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.6.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
+    summary: 'Refresh AGY Admin Center playbooks and UI in <1 second from pinned release tag agy-admin-v1.6.1 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/agy-admin-update Check for updates to AGY Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -630,7 +630,7 @@ function writeConfigAndLayer3(cfgObj) {
     provenance: {
       creator: 'Peter Fisher',
       watermarkId: 'PF-AGY-ADMIN',
-      version: '1.6.0'
+      version: '1.6.1'
     }
   };
   const layer3Json = JSON.stringify(layer3, null, 2) + '\n';
@@ -646,7 +646,7 @@ function writeConfigAndLayer3(cfgObj) {
     `* Runtime Service Account: ${sa}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.6.0 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-AGY-ADMIN v1.6.1 -->'
   ].join('\n') + '\n';
   fs.writeFileSync(HANDOFF_MD_FILE, handoffMd, 'utf-8');
   return { layer3Json, handoffMd };
@@ -709,7 +709,7 @@ function sanitizeAnnouncementsPayload(raw) {
     });
   }
   return {
-    version: String((raw && raw.version) || '1.6.0').slice(0, 24),
+    version: String((raw && raw.version) || '1.6.1').slice(0, 24),
     updatedAt: String((raw && raw.updatedAt) || '').slice(0, 40),
     announcements: safeItems
   };
@@ -725,7 +725,7 @@ function readAnnouncements() {
       }
     } catch {}
   }
-  return { version: '1.6.0', updatedAt: '', announcements: [] };
+  return { version: '1.6.1', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -755,7 +755,7 @@ function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_GITHUB_HOST) {
       return reject(new Error('Blocked non-HTTPS or disallowed host'));
     }
-    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.6.0' } }, (res) => {
+    const req = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'agy-admin-center/1.6.1' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error('Too many redirects'));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -868,7 +868,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'AGY Admin Center',
-      version: '1.6.0',
+      version: '1.6.1',
       releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-AGY-ADMIN',
       creator: 'Peter Fisher',

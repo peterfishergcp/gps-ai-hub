@@ -1,9 +1,19 @@
 {
   "suite": "generic-agy-admin-suite",
-  "version": "1.6.0",
-  "releaseTag": "agy-admin-v1.6.0",
-  "updatedAt": "2026-12-10T20:12:00Z",
+  "version": "1.6.1",
+  "releaseTag": "agy-admin-v1.6.1",
+  "updatedAt": "2026-12-10T22:20:00Z",
   "announcements": [
+    {
+      "id": "ann-v1-6-1",
+      "date": "2026-12-10",
+      "kind": "Release",
+      "badge": "PATCH",
+      "title": "AGY Admin Center v1.6.1 - Incremental Update Fix",
+      "body": "Upgrading with /agy-admin-update works again cleanly (replaced .gcloudignore with gcloudignore.txt and added allow-listed plugin.json + README.md root sync). From installs older than 1.6.1, run the updater twice with --ref agy-admin-v1.6.1 (or re-run the installer once), then reload the window.",
+      "targetTab": "playbooks",
+      "playbookId": "agy-admin-update"
+    },
     {
       "id": "ann-v1-6-0",
       "date": "2026-12-10",
