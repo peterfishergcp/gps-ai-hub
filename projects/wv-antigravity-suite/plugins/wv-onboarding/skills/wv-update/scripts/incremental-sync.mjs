@@ -104,7 +104,7 @@ function httpsGetBuffer(urlStr, redirectsLeft = 4) {
       {
         agent: HTTPS_AGENT,
         headers: {
-          'User-Agent': 'WV-Antigravity-Suite-Incremental-Updater/2.5.0',
+          'User-Agent': 'WV-Antigravity-Suite-Incremental-Updater/2.5.1',
           Accept: '*/*'
         },
         timeout: 12000

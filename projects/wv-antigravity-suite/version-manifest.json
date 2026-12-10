@@ -1,6 +1,6 @@
 {
-  "suiteVersion": "2.5.0",
-  "updatedAt": "2026-12-06T20:45:00Z",
+  "suiteVersion": "2.5.1",
+  "updatedAt": "2026-12-10T01:45:00Z",
   "skillCount": 43,
   "skillManifest": {
     "automations": {
@@ -163,9 +163,9 @@
     "refresh-skills-automation": {
       "plugin": "wv-onboarding",
       "skill": "refresh-skills-automation",
-      "treeSha256": "b3964276aa2cacf0",
+      "treeSha256": "8da4475e191e1afa",
       "files": {
-        "SKILL.md": "2e25cda6aba3d305f1855188f8fce5fc9cba599e449f110765691c08d2e5f396"
+        "SKILL.md": "b5a791d873b82bf42f991bea220738e1709ce819a6812b7c5c3ecd8844f5a1ec"
       }
     },
     "token-usage": {
@@ -190,12 +190,12 @@
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "3db4e029d2fc84f3",
+      "treeSha256": "65e011731e8281aa",
       "files": {
-        "SKILL.md": "fa76fd923117a4435836a7119ed542890c68eabc670dfbf89d96a5085accbf1c",
-        "scripts/incremental-sync.mjs": "73a1139a0731f68c1a067a6922e0a95cbde4b6d0b3ac6ac412825214e5a39f24",
-        "scripts/install-wv-suite.ps1": "977c6e1099833bd5afa6a6d750527cd42d1af5f4159a3f9bdabeefb2d82804da",
-        "scripts/install-wv-suite.sh": "8b6ed0a17bd8769e166204fef080773ad6a2fdf00ffcb8f4ebc8b765eaac2482"
+        "SKILL.md": "1b25bed25b26c88d96ed5e0a8a13cc5d0302c7151c4301ecea403a24afb4239a",
+        "scripts/incremental-sync.mjs": "dec69f74014f515578cdb3d9cd6409b66c27e6ffd6d7627d0e2ca1076f47185a",
+        "scripts/install-wv-suite.ps1": "f66a463145d70be385980b6a5be05463acfb45fa2995e93d32ef045fdfbc8e5c",
+        "scripts/install-wv-suite.sh": "f6827ac991e1abc3e723e0a7acf71db06fc42bfbca8f4f71f5a34ff39fd6cfb5"
       }
     },
     "deep-research": {
@@ -393,9 +393,9 @@
       "plugin": "wv-design-studio",
       "sidecar": "wv-design-preview",
       "files": {
-        "app.js": "69dcab5b8817b3dcfb327f1d8879195c81868f86f7f7b0637b0fcd836855d904",
-        "index.html": "d48ff022f841294a2f7313896853e55867f925a930151850bdda488eda751d3c",
-        "main.mjs": "081ee1d3baf3bd99dec84526aa2477ca6142a41d57e145187c86a69f59754142",
+        "app.js": "7b7c112fcec715b3345b0bf56e657b2ba4c09037ba4d30d9d6bf4b2d72ad5a53",
+        "index.html": "a631d3dcdc7476bd6bb85fa00dead2c608ee7b4efd2d68982a3b5f16859eca47",
+        "main.mjs": "96d91a4e96f324da435e1fce0747a5ac790f77feaa91fbd2d82f6cb5333d6eb9",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "bf600d3d819920bedcf8f7ab983faf69d1300d9d2c6e47c3845bffb1a2f0a148",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
@@ -408,9 +408,9 @@
       "plugin": "wv-onboarding",
       "sidecar": "wv-skill-manager",
       "files": {
-        "app.js": "76b4353b2bf5f0fc1a7b6fd637fafd69cfda9fd9b35f9775eba5c8e5190315f4",
-        "index.html": "eacbe58c895ad77af3360ef334c93502f9de80501b80ea47d67a2172b8ac8691",
-        "main.mjs": "dcdc43d5efbbad0da7965715fc67caed9cbcb401046959af2cb8009aec5fedb3",
+        "app.js": "a36dac06de506bcb0bcde8f0084876979f4f79ff1f847475bee30a0cbc04483d",
+        "index.html": "3c806661543cdbf7bd26dd1c1960359a098f4343889924c487ba96aca9fb3146",
+        "main.mjs": "578753acded42b605b05eab17261607f56df5e911f11c06782a41af609aa65c2",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
         "seed_prompts_catalog.mjs": "b043631268f2f6cc241b70f2e3e7d6aed9b4ecd9aae4e341392b3bbd2aabb0b6",
         "sidecar.json": "e94ac7b48fc28a64723f802cae24f09efefbb40a92b7d8af14bd2c3d3f0cbfd7",
@@ -436,8 +436,8 @@
       "files": {
         "antigravity_updates.mjs": "124c4a1f33b3015df47a80a3e5055eac287691837e6f493dd374eebcdcf4e3a4",
         "app.js": "0a1b03b69a7fa9d80da4d32d3242c56153a13eb0a4c03388d351cb9748014293",
-        "index.html": "135d3d7d8e0c6690f27ce5cd770c1a0537d7092c8b4e39d3959f30e69563e9e9",
-        "main.mjs": "934a190f17424a7a9f618ccfdbeb3a94913ad4372cd55eb941c64aa9fd8a6f3f",
+        "index.html": "b91ea142998239ca0236b01c9c0605ee024ca8dcf296de372c0814d6ffba696f",
+        "main.mjs": "d218b821cf4ad27cfb826103d55e19a0c6a8b96bae3286dd0bdcc1e142ec6d41",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
         "seed_prompts_catalog.mjs": "26399871e0f7fd6f0d5c3f7f77af06ad8b68078ea41859aa7e80e31cbadf41b4",
         "sidecar.json": "563089364ee82518b71127058cdec98e622195465d5e00331f124cf0c786348c",

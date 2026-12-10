@@ -22,7 +22,7 @@ Execute the bundled zero-git SHA-256 sync script over HTTPS 443 (preserves per-s
   node "$env:USERPROFILE\.gemini\config\plugins\wv-onboarding\skills\wv-update\scripts\incremental-sync.mjs"
   ```
 - **Fallback if `node` is not on `PATH`:** Tell the user to open **`WV Skills`** in the left sidebar (`Plugins -> WV Skills`) and click **`Sync Updates`** (runs inside the built-in sidecar runtime with zero `node` on `PATH` required).
-- Report briefly what changed (number of skills checked, added, or updated, or confirm everything is already up to date). If a newer suite release includes sidecar UI updates beyond `wv-v2.5.0`, note that reloading Antigravity (or running the pinned 1-line installer) restarts the updated sidecars.
+- Report briefly what changed (number of skills checked, added, or updated, or confirm everything is already up to date). If a newer suite release includes sidecar UI updates beyond `wv-v2.5.1`, note that reloading Antigravity (or running the pinned 1-line installer) restarts the updated sidecars.
 
 ## Step 2 - Confirm the User's IANA Timezone & Weekly Slot
 
