@@ -54,6 +54,8 @@ gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member=serviceAccount:a
 
 gcloud pubsub topics create agy-spend-cap-usage --project=YOUR_PROJECT_ID --quiet
 
+# The upload exclusion list ships as gcloudignore.txt. Copy it into place before deploying.
+cp ./service/gcloudignore.txt ./service/.gcloudignore
 gcloud run deploy agy-spend-cap --source=./service --region=YOUR_REGION --no-allow-unauthenticated --ingress=internal --service-account=agy-spend-cap@YOUR_PROJECT_ID.iam.gserviceaccount.com --max-instances=2 --set-env-vars=PROJECT_ID=YOUR_PROJECT_ID,FIRESTORE_DB=agy-spend-caps,CAP_GROUP_EMAIL=YOUR_CAP_GROUP_EMAIL,MONTHLY_CAP_USD=25,ENFORCEMENT_MODE=monitor --project=YOUR_PROJECT_ID --quiet
 gcloud run services add-iam-policy-binding agy-spend-cap --region=YOUR_REGION --member=serviceAccount:agy-spend-cap-invoker@YOUR_PROJECT_ID.iam.gserviceaccount.com --role=roles/run.invoker --project=YOUR_PROJECT_ID --quiet
 

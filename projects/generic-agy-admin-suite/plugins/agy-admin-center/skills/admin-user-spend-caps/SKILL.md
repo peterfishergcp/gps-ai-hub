@@ -12,7 +12,7 @@ Deploys a **server-side cap, applied within minutes**, for projects billed throu
 ## Bundled Deploy Files (Read Before Generating Commands)
 Always read the bundled deploy guide for the exact `gcloud` commands, settings table, optional zero-retention Cloud Logging exclusion, single-user override/unblock commands, and reverse-order removal commands instead of inventing flags:
 - **Deploy Guide:** `assets/spend-cap/README.md` (installed: `~/.gemini/config/plugins/agy-admin-center/skills/admin-user-spend-caps/assets/spend-cap/README.md`)
-- **Cloud Run Service (zero npm dependencies):** `assets/spend-cap/service/` (`server.mjs`, `package.json`, `.gcloudignore`, `test/server.test.mjs`)
+- **Cloud Run Service (zero npm dependencies):** `assets/spend-cap/service/` (`server.mjs`, `package.json`, `gcloudignore.txt`, `test/server.test.mjs`)
 - **IAM Deny Policy Template:** `assets/spend-cap/deploy/deny-policy.json`
 
 ## Mandatory 4-Step Safe Execution Protocol

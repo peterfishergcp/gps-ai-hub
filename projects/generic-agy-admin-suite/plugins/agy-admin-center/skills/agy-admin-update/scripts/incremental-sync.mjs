@@ -9,12 +9,14 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
+import { fileURLToPath } from 'node:url';
 
 const ALLOWED_HOST = 'raw.githubusercontent.com';
 const ALLOWED_REPO = 'peterfishergcp/gps-ai-hub';
 const SUITE_DIR = 'generic-agy-admin-suite';
 const ALLOWED_PLUGIN = 'agy-admin-center';
-const DEFAULT_REF = 'agy-admin-v1.6.0';
+const ALLOWED_ROOT_FILES = ['README.md', 'plugin.json'];
+const DEFAULT_REF = 'agy-admin-v1.6.1';
 const REF_ENV_VAR = 'AGY_ADMIN_REF';
 const SAFE_REF_RE = /^[a-zA-Z0-9._/-]{1,80}$/;
 const SAFE_SEG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
@@ -83,7 +85,7 @@ function httpsGetBuffer(urlStr, redirectsLeft = MAX_REDIRECTS) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_HOST) {
       return reject(new Error(`Refusing disallowed URL host or protocol: ${urlStr}`));
     }
-    const req = https.get(u, { agent: HTTPS_AGENT, timeout: TIMEOUT_MS, headers: { 'User-Agent': `${ALLOWED_PLUGIN}-updater/1.6.0` } }, (res) => {
+    const req = https.get(u, { agent: HTTPS_AGENT, timeout: TIMEOUT_MS, headers: { 'User-Agent': `${ALLOWED_PLUGIN}-updater/1.6.1` } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error(`Exceeded redirect limit fetching ${urlStr}`));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -143,14 +145,43 @@ async function syncFile(rawBase, allowedRoot, relUrlPath, destPath, expectedSha,
   return exists ? 'updated' : 'added';
 }
 
-async function main() {
-  const { dryRun, skillFilter, ref } = parseArgs(process.argv);
+export async function syncPluginRootFiles({ rawBase, allowedRoot, rootManifest, dryRun, syncFn = syncFile }) {
+  const entries = rootManifest && typeof rootManifest === 'object' ? rootManifest : {};
+  for (const key of Object.keys(entries)) {
+    if (!ALLOWED_ROOT_FILES.includes(key)) {
+      throw new Error(`Refusing non-allow-listed plugin root file in manifest: ${key}`);
+    }
+  }
+  const results = [];
+  // Sync in fixed order so plugin.json is always written LAST after README.md
+  for (const relFile of ALLOWED_ROOT_FILES) {
+    if (!(relFile in entries)) continue;
+    const expectedSha = entries[relFile];
+    const urlPath = `plugins/${ALLOWED_PLUGIN}/${relFile}`;
+    const dest = path.join(allowedRoot, relFile);
+    const status = await syncFn(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun);
+    results.push({ relFile, status });
+  }
+  return results;
+}
+
+export async function runUpdater({ argv = process.argv, syncFn = syncFile, fetchManifestFn = httpsGetBuffer } = {}) {
+  const { dryRun, skillFilter, ref } = parseArgs(argv);
   const rawBase = `https://${ALLOWED_HOST}/${ALLOWED_REPO}/${ref}/projects/${SUITE_DIR}`;
   const allowedRoot = path.join(os.homedir(), '.gemini', 'config', 'plugins', ALLOWED_PLUGIN);
 
-  const manifestBuf = await httpsGetBuffer(`${rawBase}/version-manifest.json`);
+  const manifestBuf = await fetchManifestFn(`${rawBase}/version-manifest.json`);
   const manifest = JSON.parse(manifestBuf.toString('utf-8').replace(/^\uFEFF/, ''));
   const summary = { suiteVersion: manifest.suiteVersion, ref, added: [], updated: [], unchanged: 0 };
+
+  // Pre-validate root manifest allow-list cleanly even before partial writes
+  if (manifest.pluginRootManifest && typeof manifest.pluginRootManifest === 'object') {
+    for (const key of Object.keys(manifest.pluginRootManifest)) {
+      if (!ALLOWED_ROOT_FILES.includes(key)) {
+        throw new Error(`Refusing non-allow-listed plugin root file in manifest: ${key}`);
+      }
+    }
+  }
 
   const skillManifest = manifest.skillManifest || {};
   const skills = Object.keys(skillManifest).filter((k) => !skillFilter || k === skillFilter);
@@ -163,7 +194,7 @@ async function main() {
       if (!isSafeRelPath(relFile)) throw new Error(`Unsafe skill file path: ${relFile}`);
       const urlPath = `plugins/${ALLOWED_PLUGIN}/skills/${entry.skill}/${relFile}`;
       const dest = path.join(allowedRoot, 'skills', entry.skill, relFile);
-      const status = await syncFile(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun);
+      const status = await syncFn(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun);
       if (status === 'unchanged') summary.unchanged += 1;
       else if (status.includes('add')) summary.added.push(`${entry.skill}/${relFile}`);
       else summary.updated.push(`${entry.skill}/${relFile}`);
@@ -180,11 +211,24 @@ async function main() {
         if (!isSafeRelPath(relFile)) throw new Error(`Unsafe sidecar file path: ${relFile}`);
         const urlPath = `plugins/${ALLOWED_PLUGIN}/sidecars/${scName}/${relFile}`;
         const dest = path.join(allowedRoot, 'sidecars', scName, relFile);
-        const status = await syncFile(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun);
+        const status = await syncFn(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun);
         if (status === 'unchanged') summary.unchanged += 1;
         else if (status.includes('add')) summary.added.push(`sidecar/${relFile}`);
         else summary.updated.push(`sidecar/${relFile}`);
       }
+    }
+
+    const rootResults = await syncPluginRootFiles({
+      rawBase,
+      allowedRoot,
+      rootManifest: manifest.pluginRootManifest,
+      dryRun,
+      syncFn,
+    });
+    for (const { relFile, status } of rootResults) {
+      if (status === 'unchanged') summary.unchanged += 1;
+      else if (status.includes('add')) summary.added.push(relFile);
+      else summary.updated.push(relFile);
     }
   }
 
@@ -192,13 +236,24 @@ async function main() {
   console.log(`Added: ${summary.added.length} | Updated: ${summary.updated.length} | Unchanged: ${summary.unchanged}`);
   if (summary.added.length) console.log('  + ' + summary.added.join(', '));
   if (summary.updated.length) console.log('  ~ ' + summary.updated.join(', '));
+  return summary;
 }
 
-main().catch((err) => {
-  const msg = String((err && err.message) || err);
-  console.error(msg);
-  if (/UNABLE_TO_GET_ISSUER_CERT|SELF_SIGNED_CERT|CERT_HAS_EXPIRED|local issuer certificate/i.test(msg)) {
-    console.error('TLS proxy CA hint (never disable TLS verification): export your OS/proxy root CA PEM to ~/.gemini/config/.corp-ca.pem (macOS: security find-certificate -a -p /Library/Keychains/System.keychain > ~/.gemini/config/.corp-ca.pem) or set NODE_EXTRA_CA_CERTS, then re-run.');
+const isCliEntry = (() => {
+  try {
+    return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
   }
-  process.exit(1);
-});
+})();
+
+if (isCliEntry) {
+  runUpdater().catch((err) => {
+    const msg = String((err && err.message) || err);
+    console.error(msg);
+    if (/UNABLE_TO_GET_ISSUER_CERT|SELF_SIGNED_CERT|CERT_HAS_EXPIRED|local issuer certificate/i.test(msg)) {
+      console.error('TLS proxy CA hint (never disable TLS verification): export your OS/proxy root CA PEM to ~/.gemini/config/.corp-ca.pem (macOS: security find-certificate -a -p /Library/Keychains/System.keychain > ~/.gemini/config/.corp-ca.pem) or set NODE_EXTRA_CA_CERTS, then re-run.');
+    }
+    process.exit(1);
+  });
+}

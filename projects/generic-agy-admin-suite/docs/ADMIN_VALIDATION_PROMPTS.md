@@ -1,4 +1,4 @@
-# AGY Admin Center - Admin Validation & Test Prompts (`v1.6.0`)
+# AGY Admin Center - Admin Validation & Test Prompts (`v1.6.1`)
 
 All prompts below are **read-only or dry-run first** and pause for explicit confirmation before changing any GCP resource.
 
@@ -15,6 +15,6 @@ All prompts below are **read-only or dry-run first** and pause for explicit conf
 6. **Project-Wide Adoption & GE Metrics Snapshot:**  
    `/admin-adoption-dashboard Collect read-only Adoption, Developer Tools, Usage & Spend, Managed Users, Data Stores, and IAM telemetry and write directly to ~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<YOUR_PROJECT_ID>.json.`
 7. **Incremental Updater (Pinned Tag Dry-Run):**  
-   `/agy-admin-update Run with --dry-run --ref agy-admin-v1.6.0 to verify SHA-256 manifest connectivity.`
+   `/agy-admin-update Run with --dry-run --ref agy-admin-v1.6.1 to verify SHA-256 manifest connectivity.`
 8. **Reseller Per-User Spend Caps (Read-Only Discovery & Monitor-First Dry-Run):**  
    `/admin-user-spend-caps Inspect my project read-only (check inference_response logs, warn if jsonPayload.output is present, list deny policies, check roles/iam.denyAdmin) and walk through the monitor-first dry-run plan.`

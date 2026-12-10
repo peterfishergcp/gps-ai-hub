@@ -9,8 +9,8 @@ DIST_DIR = SUITE_ROOT / "dist"
 ZIP_PATH = DIST_DIR / "generic-agy-admin-suite.zip"
 SHA_PATH = DIST_DIR / "generic-agy-admin-suite.zip.sha256"
 MANIFEST_PATH = SUITE_ROOT / "version-manifest.json"
-VERSION = "1.6.0"
-RELEASE_TAG = "agy-admin-v1.6.0"
+VERSION = "1.6.1"
+RELEASE_TAG = "agy-admin-v1.6.1"
 
 
 def sha256_file(path: Path) -> str:
@@ -45,6 +45,10 @@ def update_manifest() -> None:
             "sidecar": sc_dir.name,
             "files": files,
         }
+    plugin_root_manifest = {
+        "README.md": sha256_file(plugin_root / "README.md"),
+        "plugin.json": sha256_file(plugin_root / "plugin.json"),
+    }
     manifest = {
         "suite": "generic-agy-admin-suite",
         "suiteVersion": VERSION,
@@ -55,6 +59,7 @@ def update_manifest() -> None:
             "watermarkId": "PF-AGY-ADMIN",
             "repository": "https://github.com/peterfishergcp/gps-ai-hub",
         },
+        "pluginRootManifest": plugin_root_manifest,
         "skillManifest": skill_manifest,
         "sidecarManifest": sidecar_manifest,
     }

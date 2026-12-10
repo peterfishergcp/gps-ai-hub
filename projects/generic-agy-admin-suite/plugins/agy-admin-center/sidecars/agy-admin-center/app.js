@@ -1,4 +1,4 @@
-// AGY Admin Center Frontend v1.6.0 (Live Per-User BAIC Tokenomics, _AllSpans Multi-Model Tokens, Billing Spend Caps & Zero-PII Setup Guide)
+// AGY Admin Center Frontend v1.6.1 (Live Per-User BAIC Tokenomics, _AllSpans Multi-Model Tokens, Billing Spend Caps & Zero-PII Setup Guide)
 (function () {
   'use strict';
 
@@ -427,7 +427,7 @@
           type: 'button',
           id: 'btn-restore-whats-new',
           className: 'btn btn-ghost btn-sm',
-          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.6.0') + ')',
+          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.6.1') + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
