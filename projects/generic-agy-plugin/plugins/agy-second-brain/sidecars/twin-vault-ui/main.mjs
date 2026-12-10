@@ -599,9 +599,9 @@ function getMascotDataUri() {
 function readSuiteVersion() {
   try {
     const pj = __parseJsonNoBom(fs.readFileSync(path.join(PLUGIN_ROOT, 'plugin.json'), 'utf-8'));
-    return (pj && pj.version) || '2.2.0';
+    return (pj && pj.version) || '2.2.1';
   } catch {
-    return '2.2.0';
+    return '2.2.1';
   }
 }
 
