@@ -1,6 +1,7 @@
 /**
- * WV Preview — Antigravity Visual Deliverable Frontend (v2.5.1)
- * - Newest-first sorting with Search, Sort toggle & Today/Yesterday/Earlier dropdown picker
+ * WV Preview — Antigravity Visual Deliverable Frontend (v2.5.2)
+ * - Auto-refreshes deliverable index on focus/visibility without losing selection
+ * - Request ordering guard + explicit HTTP/network/sidecar-restart error surfacing
  * - Working Open in Browser, Print / PDF (unsandboxed tab), and Save HTML (~/Downloads)
  * - postMessage bridge so buttons inside embedded dashboards/slides/flyers work too!
  * - 100% Pure DOM API construction (createElement + textContent + replaceChildren).
@@ -8,7 +9,10 @@
 (function () {
   'use strict';
 
+  var AUTO_REFRESH_THROTTLE_MS = 4000;
   var deliverables = [];
+  var totalDeliverablesCount = 0;
+  var maxDeliverablesCap = 50;
   var selectedKind = 'all';
   var searchQuery = '';
   var sortMode = 'newest';
@@ -16,6 +20,14 @@
   var activeId = '';
   var activeDeliverable = null;
   var currentHtml = '';
+  var loadedArtifactId = '';
+  var loadedArtifactMtimeMs = 0;
+  var staleUpdateAvailable = false;
+  var isLoadingPreview = false;
+  var listRequestSeq = 0;
+  var renderRequestSeq = 0;
+  var retryErrorHandler = null;
+  var lastAutoRefreshMs = 0;
   var lastSavedPath = '';
   var toastTimer = null;
 
@@ -199,6 +211,124 @@
     if (banner) banner.hidden = true;
   }
 
+  function hidePreviewErrorBanner() {
+    var banner = document.getElementById('previewErrorBanner');
+    if (banner) banner.hidden = true;
+    retryErrorHandler = null;
+  }
+
+  function hideStaleUpdateBanner() {
+    staleUpdateAvailable = false;
+    var banner = document.getElementById('staleUpdateBanner');
+    if (banner) banner.hidden = true;
+  }
+
+  function showStaleUpdateBanner(title) {
+    staleUpdateAvailable = true;
+    var banner = document.getElementById('staleUpdateBanner');
+    var tip = document.getElementById('staleUpdateTip');
+    if (!banner) return;
+    if (tip) {
+      tip.textContent =
+        '"' + (title || 'This artifact') + '" changed on disk. Click Reload Artifact when you are ready to view the update.';
+    }
+    banner.hidden = false;
+  }
+
+  function isSessionDisconnectedError(err) {
+    if (!err) return false;
+    if (err.isSessionStale) return true;
+    var status = Number(err.httpStatus || 0);
+    if (status === 401 || status === 403 || status === 502 || status === 503) return true;
+    if (!status) {
+      var msg = String(err.message || '');
+      if (err.name === 'TypeError' || /failed to fetch|network|load failed|connection|abort|fetch/i.test(msg)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function parseSidecarResponse(res, fallbackLabel) {
+    if (!res) {
+      var emptyErr = new Error((fallbackLabel || 'Request failed') + ' (no response)');
+      emptyErr.isSessionStale = true;
+      throw emptyErr;
+    }
+    var rawText = '';
+    try {
+      if (typeof res.text === 'function') {
+        rawText = await res.text();
+      } else if (typeof res.json === 'function') {
+        var direct = await res.json();
+        rawText = JSON.stringify(direct);
+      }
+    } catch (_) {
+      rawText = '';
+    }
+    var parsed = null;
+    if (rawText) {
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (_) {
+        parsed = null;
+      }
+    }
+    var serverText =
+      parsed && parsed.error
+        ? String(parsed.error)
+        : rawText
+          ? String(rawText).replace(/\s+/g, ' ').trim().slice(0, 180)
+          : '';
+    if (res.ok === false) {
+      var httpErr = new Error('HTTP ' + (res.status || 'Error') + (serverText ? ' (' + serverText + ')' : ''));
+      httpErr.httpStatus = res.status || 0;
+      httpErr.serverMessage = serverText;
+      httpErr.isSessionStale =
+        httpErr.httpStatus === 401 ||
+        httpErr.httpStatus === 403 ||
+        httpErr.httpStatus === 502 ||
+        httpErr.httpStatus === 503;
+      throw httpErr;
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      var badJson = new Error((fallbackLabel || 'Invalid server response') + (serverText ? ' (' + serverText + ')' : ' (non-JSON response)'));
+      badJson.httpStatus = res.status || 0;
+      throw badJson;
+    }
+    if (parsed.ok === false) {
+      var apiErr = new Error(serverText || fallbackLabel || 'Request failed');
+      apiErr.httpStatus = res.status || 200;
+      apiErr.serverMessage = serverText;
+      throw apiErr;
+    }
+    return parsed;
+  }
+
+  function showPreviewError(err, actionLabel, onRetry) {
+    var banner = document.getElementById('previewErrorBanner');
+    var badgeEl = document.getElementById('previewErrorBadge');
+    var msgEl = document.getElementById('previewErrorMsg');
+    var retryBtn = document.getElementById('retryErrorBtn');
+    var stale = isSessionDisconnectedError(err);
+    var reason = (err && err.message) ? String(err.message) : 'Unknown error';
+    var frameNotice = '';
+    if (loadedArtifactId && activeId && loadedArtifactId !== activeId) {
+      var loadedItem = deliverables.find(function (d) { return d.id === loadedArtifactId; });
+      frameNotice = ' Frame still displays "' + ((loadedItem && loadedItem.title) || loadedArtifactId) + '".';
+    }
+    var fullMessage = stale
+      ? (actionLabel || 'Preview request') + ' failed: ' + reason + '. The Preview sidecar may have restarted or disconnected — close and reopen WV Preview to reconnect.' + frameNotice
+      : (actionLabel || 'Preview request') + ' failed: ' + reason + '.' + frameNotice;
+
+    retryErrorHandler = typeof onRetry === 'function' ? onRetry : null;
+    if (badgeEl) badgeEl.textContent = stale ? '! Preview Disconnected' : '! Sync Error';
+    if (msgEl) msgEl.textContent = fullMessage;
+    if (retryBtn) retryBtn.hidden = !retryErrorHandler;
+    if (banner) banner.hidden = false;
+    showToast(fullMessage);
+  }
+
   function showDownloadBannerState(opts) {
     var banner = document.getElementById('saveConfirmBanner');
     var badgeEl = document.getElementById('saveConfirmBadge');
@@ -283,9 +413,13 @@
     var clearBtn = document.getElementById('clearSearchBtn');
 
     var visible = filteredDeliverables();
+    var isCapped = totalDeliverablesCount > deliverables.length && deliverables.length > 0;
     if (finderBar) finderBar.hidden = deliverables.length === 0;
     if (pickerBtn) {
-      pickerBtn.textContent = 'All Artifacts (' + visible.length + ') \u25BE';
+      pickerBtn.textContent =
+        isCapped
+          ? 'All Artifacts (' + visible.length + ' of ' + totalDeliverablesCount + ') \u25BE'
+          : 'All Artifacts (' + visible.length + ') \u25BE';
       pickerBtn.setAttribute('aria-expanded', String(dropdownOpen));
     }
     if (searchIn && deliverables.length > 0) {
@@ -300,15 +434,16 @@
         sub.textContent = 'Dashboards, 16:9 Slides & Branded Docs';
       } else {
         var latestStamp = activeDeliverable ? formatRelativeStamp(getTimestampMs(activeDeliverable)) : '';
+        var countSummary = isCapped
+          ? 'Showing newest ' + deliverables.length + ' of ' + totalDeliverablesCount + ' artifacts'
+          : deliverables.length + (deliverables.length === 1 ? ' artifact' : ' artifacts') + ' \u00B7 Newest first';
         sub.textContent =
-          deliverables.length +
-          (deliverables.length === 1 ? ' artifact' : ' artifacts') +
-          ' \u00B7 Newest first' +
-          (latestStamp ? ' \u00B7 Viewing: ' + latestStamp : '');
+          countSummary +
+          (isLoadingPreview ? ' \u00B7 Loading...' : (latestStamp ? ' \u00B7 Viewing: ' + latestStamp : ''));
       }
     }
 
-    var hasActive = Boolean(activeDeliverable && currentHtml);
+    var hasActive = Boolean(activeDeliverable && currentHtml && loadedArtifactId === activeId);
     if (openBrowserBtn) openBrowserBtn.disabled = !hasActive;
     if (saveBtn) saveBtn.disabled = !hasActive;
     if (openConvBtn) {
@@ -331,6 +466,15 @@
     menu.replaceChildren();
 
     var visible = filteredDeliverables();
+    if (totalDeliverablesCount > deliverables.length && deliverables.length > 0) {
+      menu.appendChild(
+        el(
+          'div',
+          'artifact-cap-notice',
+          'Showing newest ' + deliverables.length + ' of ' + totalDeliverablesCount + ' artifacts'
+        )
+      );
+    }
     if (!visible.length) {
       menu.appendChild(el('div', 'artifact-group-label', 'No matching artifacts'));
       return;
@@ -407,7 +551,9 @@
         renderKindFilter();
         renderTabs();
         renderDropdown();
-        loadSelectedPreview();
+        if (activeId && activeId !== loadedArtifactId) {
+          loadSelectedPreview();
+        }
       });
       bar.appendChild(chip);
     });
@@ -424,7 +570,6 @@
 
     if (!visible.length) {
       activeDeliverable = null;
-      currentHtml = '';
       if (empty) empty.hidden = false;
       if (frame) frame.hidden = true;
       updateSubtitleAndButtons();
@@ -435,6 +580,10 @@
       activeId = visible[0].id;
     }
     activeDeliverable = visible.find(function (d) { return d.id === activeId; }) || visible[0];
+    if (loadedArtifactId && loadedArtifactId === activeId && currentHtml) {
+      if (empty) empty.hidden = true;
+      if (frame) frame.hidden = false;
+    }
 
     visible.forEach(function (d) {
       var ts = getTimestampMs(d);
@@ -469,56 +618,178 @@
   function loadSelectedPreview() {
     var empty = document.getElementById('emptyState');
     var frame = document.getElementById('previewFrame');
-    var visible = filteredDeliverables();
-    if (!visible.length || !activeId || !frame) return;
+    var targetId = activeId;
+    if (!targetId || !frame) return Promise.resolve(false);
 
-    sidecarFetch('/api/render', {
+    var seq = ++renderRequestSeq;
+    isLoadingPreview = true;
+    hidePreviewErrorBanner();
+    hideStaleUpdateBanner();
+    updateSubtitleAndButtons();
+
+    return sidecarFetch('/api/render', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: activeId })
+      body: JSON.stringify({ id: targetId })
     })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return parseSidecarResponse(r, 'Could not load artifact'); })
       .then(function (data) {
-        if (!data || !data.ok) return;
+        if (seq !== renderRequestSeq || targetId !== activeId) {
+          return false;
+        }
+        isLoadingPreview = false;
         currentHtml = data.html || '';
         activeDeliverable = data.deliverable || activeDeliverable;
+        loadedArtifactId = targetId;
+        loadedArtifactMtimeMs = getTimestampMs(activeDeliverable);
+        hideStaleUpdateBanner();
+        hidePreviewErrorBanner();
         if (empty) empty.hidden = true;
         frame.hidden = false;
         frame.srcdoc = currentHtml;
         updateSubtitleAndButtons();
+        return true;
       })
-      .catch(function () {});
+      .catch(function (err) {
+        if (seq !== renderRequestSeq || targetId !== activeId) {
+          return false;
+        }
+        isLoadingPreview = false;
+        var label = (activeDeliverable && activeDeliverable.title) || targetId;
+        showPreviewError(err, 'Could not load "' + label + '"', function () {
+          loadSelectedPreview();
+        });
+        updateSubtitleAndButtons();
+        return false;
+      });
   }
 
-  function fetchDeliverables(isManualRefresh) {
+  function fetchDeliverables(refreshMode) {
+    var mode =
+      refreshMode === true
+        ? 'manual'
+        : refreshMode === false || !refreshMode
+          ? 'initial'
+          : String(refreshMode);
+    var seq = ++listRequestSeq;
+    lastAutoRefreshMs = Date.now();
+
     return sidecarFetch('/api/deliverables')
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (!data || !data.ok) return;
-        var prevTopId = deliverables.length > 0 ? deliverables[0].id : '';
+      .then(function (r) { return parseSidecarResponse(r, 'Could not load artifact list'); })
+      .then(async function (data) {
+        if (seq !== listRequestSeq) return false;
+        lastAutoRefreshMs = Date.now();
+        hidePreviewErrorBanner();
+
+        var prevActiveId = activeId;
+        var hadPrevSelection = Boolean(prevActiveId);
         deliverables = Array.isArray(data.deliverables) ? data.deliverables : [];
-        // Auto-jump to newest deliverable when a brand-new artifact appears on Refresh
-        if (deliverables.length > 0 && (!activeId || (isManualRefresh && deliverables[0].id !== prevTopId))) {
-          activeId = deliverables[0].id;
-        }
+        totalDeliverablesCount =
+          typeof data.totalCount === 'number' && data.totalCount >= deliverables.length
+            ? data.totalCount
+            : deliverables.length;
+        maxDeliverablesCap = typeof data.maxDeliverables === 'number' ? data.maxDeliverables : 50;
+
         if (selectedKind !== 'all' && !deliverables.some(function (d) { return d.kind === selectedKind; })) {
           selectedKind = 'all';
         }
+
+        if (deliverables.length === 0) {
+          activeId = '';
+          activeDeliverable = null;
+          currentHtml = '';
+          loadedArtifactId = '';
+          loadedArtifactMtimeMs = 0;
+          hideStaleUpdateBanner();
+          renderKindFilter();
+          renderTabs();
+          renderDropdown();
+          if (mode === 'manual') {
+            showToast('No HTML deliverables found yet');
+          }
+          return true;
+        }
+
+        var matchedPrev = prevActiveId
+          ? deliverables.find(function (d) { return d.id === prevActiveId; })
+          : null;
+
+        if (!matchedPrev) {
+          // Jump to newest deliverable only when nothing is selected or the previous selection is gone.
+          activeId = deliverables[0].id;
+          activeDeliverable = deliverables[0];
+          hideStaleUpdateBanner();
+          renderKindFilter();
+          renderTabs();
+          renderDropdown();
+          var jumpedOk = await loadSelectedPreview();
+          if (jumpedOk && hadPrevSelection) {
+            showToast('Previous artifact was removed — showing newest artifact');
+          } else if (jumpedOk && mode === 'manual') {
+            showToast(
+              totalDeliverablesCount > deliverables.length
+                ? 'Refreshed — showing newest ' + deliverables.length + ' of ' + totalDeliverablesCount + ' artifacts'
+                : 'Refreshed — ' + deliverables.length + ' artifacts sorted newest first'
+            );
+          }
+          return jumpedOk;
+        }
+
+        // Preserve existing selection when it still exists.
+        activeDeliverable = matchedPrev;
+        var diskMtime = getTimestampMs(matchedPrev);
+        var changedOnDisk = Boolean(
+          loadedArtifactId === activeId &&
+          loadedArtifactMtimeMs > 0 &&
+          diskMtime > loadedArtifactMtimeMs
+        );
+        if (changedOnDisk) {
+          showStaleUpdateBanner(matchedPrev.title || matchedPrev.fileName);
+        }
+
         renderKindFilter();
         renderTabs();
         renderDropdown();
-        if (deliverables.length > 0) {
-          loadSelectedPreview();
+
+        if (loadedArtifactId !== activeId && mode !== 'auto') {
+          await loadSelectedPreview();
         }
-        if (isManualRefresh) {
-          showToast(
-            deliverables.length > 0
-              ? 'Refreshed — ' + deliverables.length + ' artifacts sorted newest first'
-              : 'No HTML deliverables found yet'
-          );
+
+        if (mode === 'manual') {
+          if (changedOnDisk) {
+            showToast('Newer version of "' + (matchedPrev.title || 'artifact') + '" is ready — click Reload Artifact');
+          } else {
+            showToast(
+              totalDeliverablesCount > deliverables.length
+                ? 'Refreshed — showing newest ' + deliverables.length + ' of ' + totalDeliverablesCount + ' artifacts'
+                : 'Refreshed — ' + deliverables.length + ' artifacts sorted newest first'
+            );
+          }
+        } else if (mode === 'auto' && changedOnDisk) {
+          showToast('Newer version available on disk — click Reload Artifact to update');
         }
+        return true;
       })
-      .catch(function () {});
+      .catch(function (err) {
+        if (seq !== listRequestSeq) return false;
+        showPreviewError(err, 'Could not load artifact list', function () {
+          fetchDeliverables(mode === 'auto' ? 'auto' : 'manual');
+        });
+        updateSubtitleAndButtons();
+        return false;
+      });
+  }
+
+  function maybeAutoRefresh() {
+    if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') {
+      return;
+    }
+    var now = Date.now();
+    if (now - lastAutoRefreshMs < AUTO_REFRESH_THROTTLE_MS) {
+      return;
+    }
+    lastAutoRefreshMs = now;
+    fetchDeliverables('auto');
   }
 
   // Returns true only when the host actually handed back a window. window.open(..., 'noopener') always
@@ -545,15 +816,14 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: activeId })
       });
-      var data = await res.json();
-      if (data && data.ok) {
-        showSaveConfirmBanner(data.savedPath, data.fileName, customTip);
-        showToast('Saved to Downloads/' + data.fileName);
-        return true;
-      }
-      showToast('Save failed: ' + ((data && data.error) || 'Could not write to Downloads'));
+      var data = await parseSidecarResponse(res, 'Could not write to Downloads');
+      showSaveConfirmBanner(data.savedPath, data.fileName, customTip);
+      showToast('Saved to Downloads/' + data.fileName);
+      return true;
     } catch (err) {
-      showToast('Could not save to Downloads — try Open in Browser instead.');
+      showPreviewError(err, 'Save to Host Downloads', function () {
+        saveToUserDownloads(customTip);
+      });
     }
     return false;
   }
@@ -598,8 +868,50 @@
     if (refreshBtn) {
       refreshBtn.addEventListener('click', function () {
         if (tokenMeter) tokenMeter.refresh();
-        fetchDeliverables(true);
+        fetchDeliverables('manual');
       });
+    }
+
+    var retryErrorBtn = document.getElementById('retryErrorBtn');
+    if (retryErrorBtn) {
+      retryErrorBtn.addEventListener('click', function () {
+        var fn = retryErrorHandler;
+        hidePreviewErrorBanner();
+        if (typeof fn === 'function') {
+          fn();
+        } else {
+          fetchDeliverables('manual');
+        }
+      });
+    }
+
+    var dismissErrorBtn = document.getElementById('dismissErrorBtn');
+    if (dismissErrorBtn) {
+      dismissErrorBtn.addEventListener('click', function () {
+        hidePreviewErrorBanner();
+        // Never leave the selected pill and rendered frame silently disagreeing after dismissing an error.
+        if (loadedArtifactId && activeId && loadedArtifactId !== activeId) {
+          var loadedItem = deliverables.find(function (d) { return d.id === loadedArtifactId; });
+          if (loadedItem) {
+            activeId = loadedArtifactId;
+            activeDeliverable = loadedItem;
+            renderTabs();
+            renderDropdown();
+          }
+        }
+      });
+    }
+
+    var reloadStaleBtn = document.getElementById('reloadStaleArtifactBtn');
+    if (reloadStaleBtn) {
+      reloadStaleBtn.addEventListener('click', function () {
+        loadSelectedPreview();
+      });
+    }
+
+    var dismissStaleBtn = document.getElementById('dismissStaleBannerBtn');
+    if (dismissStaleBtn) {
+      dismissStaleBtn.addEventListener('click', hideStaleUpdateBanner);
     }
 
     var openConvBtn = document.getElementById('openConvBtn');
@@ -653,7 +965,7 @@
         searchQuery = searchIn.value || '';
         renderTabs();
         renderDropdown();
-        if (filteredDeliverables().length > 0) {
+        if (filteredDeliverables().length > 0 && activeId && activeId !== loadedArtifactId) {
           loadSelectedPreview();
         }
       });
@@ -666,7 +978,7 @@
         if (searchIn) searchIn.value = '';
         renderTabs();
         renderDropdown();
-        if (filteredDeliverables().length > 0) {
+        if (filteredDeliverables().length > 0 && activeId && activeId !== loadedArtifactId) {
           loadSelectedPreview();
         }
         if (searchIn) searchIn.focus();
@@ -719,7 +1031,14 @@
       }
     });
 
-    fetchDeliverables(false);
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', maybeAutoRefresh);
+    }
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', maybeAutoRefresh);
+    }
+
+    fetchDeliverables('initial');
   }
 
   if (document.readyState === 'loading') {

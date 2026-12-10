@@ -69,6 +69,28 @@
       </div>
     </div>
 
+    <div class="preview-error-banner" id="previewErrorBanner" role="alert" aria-live="assertive" hidden>
+      <div class="preview-error-main">
+        <span class="preview-error-badge" id="previewErrorBadge">! Sync Issue</span>
+        <span class="preview-error-msg" id="previewErrorMsg"></span>
+      </div>
+      <div class="save-confirm-actions">
+        <button type="button" class="btn-secondary save-confirm-btn" id="retryErrorBtn">Retry</button>
+        <button type="button" class="btn-secondary save-confirm-btn" id="dismissErrorBtn" aria-label="Dismiss error">×</button>
+      </div>
+    </div>
+
+    <div class="stale-update-banner" id="staleUpdateBanner" role="status" aria-live="polite" hidden>
+      <div class="save-confirm-main">
+        <span class="stale-update-badge">↻ Newer version available</span>
+        <span class="save-confirm-tip" id="staleUpdateTip">This artifact changed on disk. Click Reload Artifact when ready.</span>
+      </div>
+      <div class="save-confirm-actions">
+        <button type="button" class="btn-primary save-confirm-btn" id="reloadStaleArtifactBtn">Reload Artifact</button>
+        <button type="button" class="btn-secondary save-confirm-btn" id="dismissStaleBannerBtn" aria-label="Dismiss update notice">×</button>
+      </div>
+    </div>
+
     <div class="filter-bar" id="kindFilterBar" hidden></div>
     <div class="tabs-bar" id="deliverableTabs" role="tablist" aria-label="Generated design deliverables"></div>
   </header>
@@ -81,9 +103,9 @@
     </div>
     <iframe id="previewFrame" class="preview-frame" title="Rendered Visual Deliverable Preview" sandbox="allow-scripts allow-forms allow-downloads allow-modals allow-popups" hidden></iframe>
   </main>
-    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="wv-antigravity-suite" data-version="2.5.1" style="padding:6px 14px;font-size:11px;color:var(--tv-muted-fg,var(--pv-muted,var(--muted-foreground,#64748b)));border-top:1px solid var(--tv-border,var(--pv-border,var(--border,rgba(148,163,184,0.22))));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
+    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="wv-antigravity-suite" data-version="2.5.2" style="padding:6px 14px;font-size:11px;color:var(--tv-muted-fg,var(--pv-muted,var(--muted-foreground,#64748b)));border-top:1px solid var(--tv-border,var(--pv-border,var(--border,rgba(148,163,184,0.22))));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
       <span>Created by Peter Fisher &middot; github.com/peterfishergcp/gps-ai-hub</span>
-      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-WV-SUITE &middot; v2.5.1</span>
+      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-WV-SUITE &middot; v2.5.2</span>
     </footer>
 
   <div class="toast" id="statusToast" hidden></div>

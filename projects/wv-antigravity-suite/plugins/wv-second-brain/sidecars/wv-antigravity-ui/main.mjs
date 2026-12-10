@@ -654,7 +654,7 @@ app.api(
     const tokenEconomics = await getTokenMeterSummary('', stateDir);
     const updates = getUpdatesState(stateDir);
     const hasPreviewDeliverables = hasAnyPreviewDeliverable();
-    let suiteVersion = '2.5.1';
+    let suiteVersion = '2.5.2';
     try {
       const pjPath = path.join(PLUGIN_ROOT, 'plugin.json');
       if (fs.existsSync(pjPath)) {

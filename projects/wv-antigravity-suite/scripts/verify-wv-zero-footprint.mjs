@@ -606,7 +606,7 @@ async function checkHermeticLifecycleGates() {
             return {
               ok: true,
               json: async () => ({
-                suiteVersion: '2.5.1',
+                suiteVersion: '2.5.2',
                 vaultRoot: migratedRoot,
                 profile: vs.profile || { role: 'Public Sector Analyst' },
                 gtd: vs.gtd || { items: [] },
@@ -731,7 +731,7 @@ async function checkHermeticLifecycleGates() {
         URLSearchParams,
         fetch: async (u) => {
           if (String(u).includes('/api/state')) {
-            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.1', categories: personalSeedCat }) };
+            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.2', categories: personalSeedCat }) };
           }
           return { ok: true, json: async () => ({ ok: true }) };
         }
@@ -945,15 +945,24 @@ async function checkHermeticLifecycleGates() {
             'artifactFinderBar', 'artifactPickerBtn', 'artifactDropdown', 'artifactSearchInput',
             'clearSearchBtn', 'artifactSortSelect', 'saveConfirmBanner', 'saveConfirmBadge',
             'saveConfirmPath', 'saveConfirmTip', 'saveToHostBtn', 'copySavedPathBtn',
-            'dismissSaveBannerBtn', 'kindFilterBar', 'deliverableTabs', 'previewStage',
-            'emptyState', 'starterGrid', 'previewFrame', 'statusToast'
+            'dismissSaveBannerBtn', 'previewErrorBanner', 'previewErrorBadge', 'previewErrorMsg',
+            'retryErrorBtn', 'dismissErrorBtn', 'staleUpdateBanner', 'staleUpdateTip',
+            'reloadStaleArtifactBtn', 'dismissStaleBannerBtn', 'kindFilterBar', 'deliverableTabs',
+            'previewStage', 'emptyState', 'starterGrid', 'previewFrame', 'statusToast'
           ];
           const elMap = {};
           ids.forEach((id) => {
             const n = new FakeNode(id.endsWith('Btn') ? 'button' : 'div');
             n.id = id;
             if (id === 'previewFrame') n.contentWindow = { previewMarker: true };
-            if (id === 'saveConfirmBanner' || id === 'saveToHostBtn') n.hidden = true;
+            if (
+              id === 'saveConfirmBanner' ||
+              id === 'saveToHostBtn' ||
+              id === 'previewErrorBanner' ||
+              id === 'staleUpdateBanner'
+            ) {
+              n.hidden = true;
+            }
             elMap[id] = n;
             pBody.appendChild(n);
           });
@@ -963,23 +972,29 @@ async function checkHermeticLifecycleGates() {
           pBody.appendChild(pickerWrap);
 
           const msgListeners = [];
+          const docListeners = {};
+          const winListeners = {};
           const openedTabs = [];
           const hostSaveCalls = [];
           const pDoc = {
             readyState: 'complete',
+            visibilityState: 'visible',
             head: pHead,
             body: pBody,
             createElement: (t) => new FakeNode(t),
             getElementById: (id) => elMap[id] || findById(pBody, id),
             querySelector: (sel) => (sel.startsWith('.') ? findByClass(pBody, sel.slice(1))[0] || null : null),
             querySelectorAll: (sel) => (sel.startsWith('.') ? findByClass(pBody, sel.slice(1)) : []),
-            addEventListener: () => {},
+            addEventListener: (ev, fn) => { (docListeners[ev] = docListeners[ev] || []).push(fn); },
           };
           const pWin = {
             location: { origin: 'https://sidecar.local', search: '' },
             document: pDoc,
             URL,
-            addEventListener: (ev, fn) => { if (ev === 'message') msgListeners.push(fn); },
+            addEventListener: (ev, fn) => {
+              if (ev === 'message') msgListeners.push(fn);
+              (winListeners[ev] = winListeners[ev] || []).push(fn);
+            },
             open: (url, target) => {
               if (!allowPopup) return null;
               const tab = { url, target, opener: 'self' };
@@ -989,16 +1004,20 @@ async function checkHermeticLifecycleGates() {
             fetch: async (url, opts) => {
               const u = String(url || '');
               if (u.includes('/api/deliverables')) {
-                return { ok: true, json: async () => listRes };
+                return { ok: true, status: 200, text: async () => JSON.stringify(listRes), json: async () => listRes };
               }
               if (u.includes('/api/render')) {
-                return { ok: true, json: async () => ({ ok: true, deliverable: listRes.deliverables[0], html: '<html><body>Rendered</body></html>' }) };
+                const bodyObj = opts && opts.body ? JSON.parse(opts.body) : {};
+                const found = (listRes.deliverables || []).find((d) => d.id === bodyObj.id) || listRes.deliverables[0];
+                const payload = { ok: true, deliverable: found, html: '<html><body>Rendered</body></html>' };
+                return { ok: true, status: 200, text: async () => JSON.stringify(payload), json: async () => payload };
               }
               if (u.includes('/api/save-download')) {
                 hostSaveCalls.push({ url: u, opts });
-                return { ok: true, json: async () => ({ ok: true, savedPath: '/Users/demo/Downloads/wv_budget_preview.html', fileName: 'wv_budget_preview.html' }) };
+                const payload = { ok: true, savedPath: '/Users/demo/Downloads/wv_budget_preview.html', fileName: 'wv_budget_preview.html' };
+                return { ok: true, status: 200, text: async () => JSON.stringify(payload), json: async () => payload };
               }
-              return { ok: true, json: async () => ({ ok: true }) };
+              return { ok: true, status: 200, text: async () => '{"ok":true}', json: async () => ({ ok: true }) };
             },
           };
           pWin.window = pWin; pWin.self = pWin;
@@ -1081,6 +1100,316 @@ async function checkHermeticLifecycleGates() {
         ) {
           throw new Error('WV Preview desktop popup-blocked fallback failed: ' + JSON.stringify(desktopRes));
         }
+
+        // 5) Automated tests for A (auto-refresh + stale banner), B (HTTP/network error surfacing + pill/frame agreement),
+        //    C (request ordering guard), D (manual Refresh keeps selection unless gone), E (502/network disconnect message), F (cap notice)
+        async function runPreviewReliabilityTests() {
+          // 5a) Backend cap check with 52 seeded deliverables -> lists 50 with totalCount=52, truncated=true
+          const extraCapDir = path.join(brainBase, 'conv-preview-cap');
+          fs.mkdirSync(extraCapDir, { recursive: true });
+          const baseEpoch = Date.now() - 120000;
+          for (let i = 0; i < 51; i++) {
+            const p = path.join(extraCapDir, 'cap_item_' + String(i).padStart(2, '0') + '.html');
+            fs.writeFileSync(p, '<!doctype html><html><head><title>Cap Item ' + i + '</title></head><body>Hi</body></html>', 'utf-8');
+            const dt = new Date(baseEpoch + i * 1000);
+            fs.utimesSync(p, dt, dt);
+          }
+          const cappedListRes = await routes.gets.get('/api/deliverables')();
+          fs.rmSync(extraCapDir, { recursive: true, force: true });
+          if (
+            !cappedListRes ||
+            !cappedListRes.ok ||
+            cappedListRes.deliverables.length !== 50 ||
+            cappedListRes.totalCount !== 52 ||
+            cappedListRes.truncated !== true
+          ) {
+            throw new Error('Backend cap truncation test failed: ' + JSON.stringify({
+              len: cappedListRes && cappedListRes.deliverables && cappedListRes.deliverables.length,
+              totalCount: cappedListRes && cappedListRes.totalCount,
+              truncated: cappedListRes && cappedListRes.truncated
+            }));
+          }
+
+          // 5b) Frontend A-F VM tests
+          const pHead = new FakeNode('head');
+          const pBody = new FakeNode('body');
+          const ids = [
+            'previewSubtitle', 'openConvBtn', 'refreshListBtn', 'openBrowserBtn', 'saveDownloadsBtn',
+            'artifactFinderBar', 'artifactPickerBtn', 'artifactDropdown', 'artifactSearchInput',
+            'clearSearchBtn', 'artifactSortSelect', 'saveConfirmBanner', 'saveConfirmBadge',
+            'saveConfirmPath', 'saveConfirmTip', 'saveToHostBtn', 'copySavedPathBtn',
+            'dismissSaveBannerBtn', 'previewErrorBanner', 'previewErrorBadge', 'previewErrorMsg',
+            'retryErrorBtn', 'dismissErrorBtn', 'staleUpdateBanner', 'staleUpdateTip',
+            'reloadStaleArtifactBtn', 'dismissStaleBannerBtn', 'kindFilterBar', 'deliverableTabs',
+            'previewStage', 'emptyState', 'starterGrid', 'previewFrame', 'statusToast'
+          ];
+          const elMap = {};
+          ids.forEach((id) => {
+            const n = new FakeNode(id.endsWith('Btn') ? 'button' : 'div');
+            n.id = id;
+            if (id === 'previewFrame') n.contentWindow = { previewMarker: true };
+            if (
+              id === 'saveConfirmBanner' ||
+              id === 'saveToHostBtn' ||
+              id === 'previewErrorBanner' ||
+              id === 'staleUpdateBanner'
+            ) {
+              n.hidden = true;
+            }
+            elMap[id] = n;
+            pBody.appendChild(n);
+          });
+          const headerActions = new FakeNode('div'); headerActions.className = 'header-actions';
+          const pickerWrap = new FakeNode('div'); pickerWrap.className = 'artifact-picker-wrap';
+          pBody.appendChild(headerActions);
+          pBody.appendChild(pickerWrap);
+
+          let fakeNowMs = 1765380000000;
+          const FakeDate = class extends Date {
+            constructor(...args) { super(...(args.length ? args : [fakeNowMs])); }
+            static now() { return fakeNowMs; }
+          };
+
+          const docListeners = {};
+          const winListeners = {};
+          let listFetchCount = 0;
+          let listHandler = null;
+          let renderHandler = null;
+
+          const pDoc = {
+            readyState: 'complete',
+            visibilityState: 'visible',
+            head: pHead,
+            body: pBody,
+            createElement: (t) => new FakeNode(t),
+            getElementById: (id) => elMap[id] || findById(pBody, id),
+            querySelector: (sel) => (sel.startsWith('.') ? findByClass(pBody, sel.slice(1))[0] || null : null),
+            querySelectorAll: (sel) => (sel.startsWith('.') ? findByClass(pBody, sel.slice(1)) : []),
+            addEventListener: (ev, fn) => { (docListeners[ev] = docListeners[ev] || []).push(fn); },
+          };
+          const pWin = {
+            location: { origin: 'https://sidecar.local', search: '' },
+            document: pDoc,
+            URL,
+            addEventListener: (ev, fn) => { (winListeners[ev] = winListeners[ev] || []).push(fn); },
+            open: () => null,
+            fetch: async (url, opts) => {
+              const u = String(url || '');
+              if (u.includes('/api/deliverables')) {
+                listFetchCount += 1;
+                return listHandler();
+              }
+              if (u.includes('/api/render')) {
+                const bodyObj = opts && opts.body ? JSON.parse(opts.body) : {};
+                return renderHandler(bodyObj.id);
+              }
+              return { ok: true, status: 200, text: async () => '{"ok":true}', json: async () => ({ ok: true }) };
+            },
+          };
+          pWin.window = pWin; pWin.self = pWin;
+
+          const artA = { id: 'art-alpha', kind: 'dashboard', title: 'Alpha Dashboard', fileName: 'alpha.html', mtimeMs: 1000, updatedAt: '2026-12-10T10:00:00.000Z' };
+          const artB = { id: 'art-beta', kind: 'dashboard', title: 'Beta Lakehouse', fileName: 'beta.html', mtimeMs: 2000, updatedAt: '2026-12-10T11:00:00.000Z' };
+          const artC = { id: 'art-gamma', kind: 'slides', title: 'Gamma Slides', fileName: 'gamma.html', mtimeMs: 3000, updatedAt: '2026-12-10T12:00:00.000Z' };
+          const okJson = (obj, status = 200) => ({ ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(obj), json: async () => obj });
+
+          let currentList = [artB, artA];
+          let currentTotal = 52;
+          listHandler = async () => okJson({ ok: true, deliverables: currentList, totalCount: currentTotal, maxDeliverables: 50, truncated: currentTotal > currentList.length });
+          renderHandler = async (id) => {
+            if (id === 'art-alpha') return okJson({ ok: true, deliverable: artA, html: '<html>HTML ALPHA</html>' });
+            if (id === 'art-beta') return okJson({ ok: true, deliverable: artB, html: '<html>HTML BETA</html>' });
+            if (id === 'art-gamma') return okJson({ ok: true, deliverable: artC, html: '<html>HTML GAMMA</html>' });
+            return okJson({ ok: false, error: 'Deliverable not found' }, 200);
+          };
+
+          const pCtx = vm.createContext({
+            window: pWin, self: pWin, document: pDoc, URL, encodeURIComponent,
+            Date: FakeDate, Math, Object, Array, String, Number, Boolean, JSON, Promise, setTimeout, clearTimeout, console
+          });
+          vm.runInContext(fs.readFileSync(path.join(previewRoot, 'app.js'), 'utf-8'), pCtx, { filename: 'wv-design-preview/app.js' });
+          await new Promise((r) => setTimeout(r, 40));
+
+          // Check F: Cap disclosure in subtitle and dropdown when totalCount > deliverables.length
+          if (!elMap.previewSubtitle.textContent.includes('Showing newest 2 of 52 artifacts')) {
+            throw new Error('Subtitle missing cap notice: ' + elMap.previewSubtitle.textContent);
+          }
+          await elMap.artifactPickerBtn.listeners.click[0]({ target: elMap.artifactPickerBtn, stopPropagation() {} });
+          if (!collectText(elMap.artifactDropdown).includes('Showing newest 2 of 52 artifacts')) {
+            throw new Error('Dropdown missing cap notice: ' + collectText(elMap.artifactDropdown));
+          }
+          await elMap.artifactPickerBtn.listeners.click[0]({ target: elMap.artifactPickerBtn, stopPropagation() {} });
+          currentTotal = 2;
+
+          // Initially newest (art-beta) should be loaded
+          if (elMap.previewFrame.srcdoc !== '<html>HTML BETA</html>') {
+            throw new Error('Initial render did not load newest art-beta');
+          }
+
+          // Click Alpha pill to switch to art-alpha cleanly
+          const alphaTab = findByClass(elMap.deliverableTabs, 'tab-pill').find((t) => collectText(t).includes('Alpha Dashboard'));
+          await alphaTab.listeners.click[0]({ target: alphaTab, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 25));
+          if (elMap.previewFrame.srcdoc !== '<html>HTML ALPHA</html>') {
+            throw new Error('Clicking Alpha pill did not load Alpha HTML');
+          }
+
+          // Test D: Manual Refresh keeps Alpha selected even when Gamma arrives at top; jumps only when Alpha is removed!
+          currentList = [artC, artB, artA];
+          await elMap.refreshListBtn.listeners.click[0]({ target: elMap.refreshListBtn, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 25));
+          const activeTabAfterRefresh = findByClass(elMap.deliverableTabs, 'active')[0];
+          if (!activeTabAfterRefresh || !collectText(activeTabAfterRefresh).includes('Alpha Dashboard') || elMap.previewFrame.srcdoc !== '<html>HTML ALPHA</html>') {
+            throw new Error('Requirement D failed: manual Refresh did not preserve Alpha selection');
+          }
+
+          // Now remove Alpha from disk and click Refresh -> should jump to newest (Gamma)
+          currentList = [artC, artB];
+          await elMap.refreshListBtn.listeners.click[0]({ target: elMap.refreshListBtn, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 25));
+          const activeTabAfterRemoval = findByClass(elMap.deliverableTabs, 'active')[0];
+          if (!activeTabAfterRemoval || !collectText(activeTabAfterRemoval).includes('Gamma Slides') || elMap.previewFrame.srcdoc !== '<html>HTML GAMMA</html>') {
+            throw new Error('Requirement D failed: Refresh did not jump to Gamma after Alpha was removed');
+          }
+
+          // Test A: Throttled auto-refresh on focus/visibility + stale-file notice without resetting user frame
+          const fetchesBeforeThrottle = listFetchCount;
+          fakeNowMs += 1000; // < 4000ms throttle
+          (winListeners.focus || []).forEach((fn) => fn());
+          await new Promise((r) => setTimeout(r, 15));
+          if (listFetchCount !== fetchesBeforeThrottle) {
+            throw new Error('Requirement A throttle failed: focus fired auto-refresh inside 4000ms window');
+          }
+
+          fakeNowMs += 5000; // > 4000ms window
+          const artCUpdated = { ...artC, mtimeMs: 4500, updatedAt: '2026-12-10T13:00:00.000Z' };
+          currentList = [artCUpdated, artB];
+          renderHandler = async (id) => {
+            if (id === 'art-gamma') return okJson({ ok: true, deliverable: artCUpdated, html: '<html>HTML GAMMA V2</html>' });
+            if (id === 'art-beta') return okJson({ ok: true, deliverable: artB, html: '<html>HTML BETA</html>' });
+            return okJson({ ok: false, error: 'Deliverable not found' }, 200);
+          };
+          (docListeners.visibilitychange || []).forEach((fn) => fn());
+          await new Promise((r) => setTimeout(r, 25));
+          if (
+            listFetchCount !== fetchesBeforeThrottle + 1 ||
+            elMap.previewFrame.srcdoc !== '<html>HTML GAMMA</html>' ||
+            elMap.staleUpdateBanner.hidden !== false
+          ) {
+            throw new Error('Requirement A failed: visibilitychange either skipped refresh, reset frame, or hid staleUpdateBanner');
+          }
+          // Clicking Reload Artifact updates frame cleanly and hides stale banner
+          await elMap.reloadStaleArtifactBtn.listeners.click[0]({ target: elMap.reloadStaleArtifactBtn, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 25));
+          if (elMap.previewFrame.srcdoc !== '<html>HTML GAMMA V2</html>' || elMap.staleUpdateBanner.hidden !== true) {
+            throw new Error('Requirement A Reload Artifact button failed');
+          }
+
+          // Test B & E: Error surfacing for /api/render HTTP 502 (sidecar restart) -> visible banner + frame notice + dismiss reverts pill!
+          renderHandler = async (id) => {
+            if (id === 'art-beta') return { ok: false, status: 502, text: async () => 'plugin unavailable' };
+            return okJson({ ok: true, deliverable: artCUpdated, html: '<html>HTML GAMMA V2</html>' });
+          };
+          const betaTab = findByClass(elMap.deliverableTabs, 'tab-pill').find((t) => collectText(t).includes('Beta Lakehouse'));
+          await betaTab.listeners.click[0]({ target: betaTab, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 25));
+          if (
+            elMap.previewErrorBanner.hidden !== false ||
+            !elMap.previewErrorMsg.textContent.includes('HTTP 502') ||
+            !elMap.previewErrorMsg.textContent.includes('plugin unavailable') ||
+            !elMap.previewErrorMsg.textContent.includes('close and reopen WV Preview') ||
+            !elMap.previewErrorMsg.textContent.includes('Frame still displays') ||
+            elMap.previewFrame.srcdoc !== '<html>HTML GAMMA V2</html>' ||
+            elMap.saveDownloadsBtn.disabled !== true
+          ) {
+            throw new Error('Requirements B/E failed on HTTP 502 /api/render: ' + JSON.stringify({
+              hidden: elMap.previewErrorBanner.hidden,
+              msg: elMap.previewErrorMsg.textContent,
+              disabled: elMap.saveDownloadsBtn.disabled
+            }));
+          }
+          // Dismissing error banner reverts active pill back to Gamma so pill & frame agree!
+          await elMap.dismissErrorBtn.listeners.click[0]({ target: elMap.dismissErrorBtn, preventDefault() {} });
+          const revertedTab = findByClass(elMap.deliverableTabs, 'active')[0];
+          if (
+            elMap.previewErrorBanner.hidden !== true ||
+            !revertedTab ||
+            !collectText(revertedTab).includes('Gamma Slides') ||
+            elMap.saveDownloadsBtn.disabled !== false
+          ) {
+            throw new Error('Requirement B failed: dismissing error left pill/frame out of sync');
+          }
+
+          // Also verify network TypeError on /api/deliverables surfaces clear disconnect error
+          listHandler = async () => { throw new TypeError('Failed to fetch'); };
+          await elMap.refreshListBtn.listeners.click[0]({ target: elMap.refreshListBtn, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 25));
+          if (
+            elMap.previewErrorBanner.hidden !== false ||
+            !elMap.previewErrorMsg.textContent.includes('Failed to fetch') ||
+            !elMap.previewErrorMsg.textContent.includes('close and reopen WV Preview')
+          ) {
+            throw new Error('Requirement B/E failed on network TypeError for /api/deliverables: ' + elMap.previewErrorMsg.textContent);
+          }
+          // Verify HTTP 500 JSON error text surfaces on /api/deliverables
+          listHandler = async () => okJson({ ok: false, error: 'Disk scan error' }, 500);
+          await elMap.retryErrorBtn.listeners.click[0]({ target: elMap.retryErrorBtn, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 25));
+          if (
+            elMap.previewErrorBanner.hidden !== false ||
+            !elMap.previewErrorMsg.textContent.includes('HTTP 500') ||
+            !elMap.previewErrorMsg.textContent.includes('Disk scan error')
+          ) {
+            throw new Error('Requirement B failed on HTTP 500 /api/deliverables: ' + elMap.previewErrorMsg.textContent);
+          }
+
+          // Restore valid list and Test C: Request ordering guard (slow B vs fast C; slow B resolves/fails after C)
+          listHandler = async () => okJson({ ok: true, deliverables: [artCUpdated, artB, artA], totalCount: 3, maxDeliverables: 50, truncated: false });
+          renderHandler = async (id) => okJson({ ok: true, deliverable: artCUpdated, html: '<html>HTML GAMMA V2</html>' });
+          await elMap.retryErrorBtn.listeners.click[0]({ target: elMap.retryErrorBtn, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 25));
+
+          let resolveSlowBeta = null;
+          let rejectSlowBeta2 = null;
+          renderHandler = (id) => {
+            if (id === 'art-beta') {
+              return new Promise((res, rej) => {
+                if (!resolveSlowBeta) resolveSlowBeta = res;
+                else rejectSlowBeta2 = rej;
+              });
+            }
+            if (id === 'art-alpha') {
+              return Promise.resolve(okJson({ ok: true, deliverable: artA, html: '<html>FAST ALPHA</html>' }));
+            }
+            return Promise.resolve(okJson({ ok: true, deliverable: artCUpdated, html: '<html>HTML GAMMA V2</html>' }));
+          };
+          const betaTab2 = findByClass(elMap.deliverableTabs, 'tab-pill').find((t) => collectText(t).includes('Beta Lakehouse'));
+          const alphaTab2 = findByClass(elMap.deliverableTabs, 'tab-pill').find((t) => collectText(t).includes('Alpha Dashboard'));
+          // Click Beta (slow) then quickly click Alpha (fast) before Beta settles
+          betaTab2.listeners.click[0]({ target: betaTab2, preventDefault() {} });
+          alphaTab2.listeners.click[0]({ target: alphaTab2, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 20));
+          if (elMap.previewFrame.srcdoc !== '<html>FAST ALPHA</html>') {
+            throw new Error('Requirement C setup failed: fast Alpha did not load');
+          }
+          // Now resolve slow stale Beta -> must NOT overwrite Alpha!
+          resolveSlowBeta(okJson({ ok: true, deliverable: artB, html: '<html>STALE SLOW BETA</html>' }));
+          await new Promise((r) => setTimeout(r, 20));
+          if (elMap.previewFrame.srcdoc !== '<html>FAST ALPHA</html>') {
+            throw new Error('Requirement C failed: slow out-of-order response overwrote latest selection!');
+          }
+          // Now also test delayed error from slow Beta -> must NOT surface error over fast Gamma!
+          betaTab2.listeners.click[0]({ target: betaTab2, preventDefault() {} });
+          const gammaTab2 = findByClass(elMap.deliverableTabs, 'tab-pill').find((t) => collectText(t).includes('Gamma Slides'));
+          gammaTab2.listeners.click[0]({ target: gammaTab2, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 20));
+          rejectSlowBeta2(new Error('late timeout'));
+          await new Promise((r) => setTimeout(r, 20));
+          if (elMap.previewFrame.srcdoc !== '<html>HTML GAMMA V2</html>' || elMap.previewErrorBanner.hidden !== true) {
+            throw new Error('Requirement C failed: stale delayed error disrupted newer selection!');
+          }
+        }
+        await runPreviewReliabilityTests();
       } finally {
         fs.rmSync(brainBase, { recursive: true, force: true });
       }
