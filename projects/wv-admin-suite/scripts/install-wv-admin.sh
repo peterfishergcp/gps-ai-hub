@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Opt-in tag-pinned installer for West Virginia Antigravity Admin Suite (PF-WV-ADMIN v1.5.1)
+# Opt-in tag-pinned installer for West Virginia Antigravity Admin Suite (PF-WV-ADMIN v1.6.0)
 # Installs strictly inside ~/.gemini/config/plugins/wv-admin-center (zero system temp writes, zero mutable main downloads)
 set -euo pipefail
 
-REPO_REF="${WV_ADMIN_REF:-wv-admin-v1.5.1}"
+REPO_REF="${WV_ADMIN_REF:-wv-admin-v1.6.0}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --ref)

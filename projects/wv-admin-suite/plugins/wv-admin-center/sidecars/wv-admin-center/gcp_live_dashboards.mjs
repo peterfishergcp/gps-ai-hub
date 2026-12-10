@@ -902,6 +902,90 @@ async function fetchProjectSpendCaps(projectId, accessToken, billingAccountName,
   };
 }
 
+function decodeFirestoreValue(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('stringValue' in v) return String(v.stringValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  if ('timestampValue' in v) return String(v.timestampValue);
+  return null;
+}
+
+export function parseUserCapsStatusDoc(res, nowMs = Date.now()) {
+  if (!res || !res.ok) {
+    return {
+      available: false,
+      status: res && res.status ? res.status : 0,
+      mode: 'unknown',
+      monthlyCapUsd: null,
+      velocityCapUsd: null,
+      costBasis: '',
+      updatedAt: '',
+      stale: false,
+    };
+  }
+  const f = (res.data && res.data.fields) || {};
+  const modeRaw = String(decodeFirestoreValue(f.mode) || '').trim().toLowerCase();
+  const mode = (modeRaw === 'monitor' || modeRaw === 'enforce') ? modeRaw : 'unknown';
+  const capVal = decodeFirestoreValue(f.monthlyCapUsd);
+  const velVal = decodeFirestoreValue(f.velocityCapUsd);
+  const monthlyCapUsd = (capVal !== null && capVal !== undefined && Number.isFinite(Number(capVal))) ? Number(capVal) : null;
+  const velocityCapUsd = (velVal !== null && velVal !== undefined && Number.isFinite(Number(velVal))) ? Number(velVal) : null;
+  const costBasis = String(decodeFirestoreValue(f.costBasis) || '');
+  const updatedAtRaw = decodeFirestoreValue(f.updatedAt);
+  const updatedAt = updatedAtRaw ? String(updatedAtRaw) : '';
+  const updatedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+  const stale = Number.isFinite(updatedMs) ? (nowMs - updatedMs > 15 * 60 * 1000) : false;
+  return {
+    available: true,
+    status: 200,
+    mode,
+    monthlyCapUsd,
+    velocityCapUsd,
+    costBasis,
+    updatedAt,
+    stale,
+  };
+}
+
+export function parseUserCapsDocuments(res, currentMonthUtc = new Date().toISOString().slice(0, 7)) {
+  if (!res || !res.ok) return [];
+  const targetMonth = String(currentMonthUtc || '').trim() || new Date().toISOString().slice(0, 7);
+  const docs = Array.isArray(res.data && res.data.documents) ? res.data.documents : [];
+  const rows = [];
+  for (const d of docs) {
+    const f = (d && d.fields) || {};
+    const docId = String((d && d.name) || '').split('/').pop() || '';
+    const user = String(decodeFirestoreValue(f.user) || docId.replace(/^\d{4}-\d{2}_/, '') || '(unknown)');
+    const month = String(decodeFirestoreValue(f.month) || (docId.match(/^(\d{4}-\d{2})_/)?.[1] || ''));
+    if (month !== targetMonth) continue;
+    const usd = Number(decodeFirestoreValue(f.usd) || 0);
+    const wtu = Number(decodeFirestoreValue(f.wtu) || 0);
+    const tokens = Number(decodeFirestoreValue(f.tokens) || 0);
+    const calls = Number(decodeFirestoreValue(f.calls) || 0);
+    const state = String(decodeFirestoreValue(f.state) || 'ok').toLowerCase();
+    const cooldownUntil = decodeFirestoreValue(f.cooldownUntil);
+    const updatedAt = decodeFirestoreValue(f.updatedAt);
+    rows.push({
+      user,
+      month,
+      usd: Number.isFinite(usd) ? usd : 0,
+      wtu: Number.isFinite(wtu) ? wtu : 0,
+      tokens: Number.isFinite(tokens) ? tokens : 0,
+      calls: Number.isFinite(calls) ? calls : 0,
+      state,
+      cooldownUntil: cooldownUntil ? String(cooldownUntil) : '',
+      updatedAt: updatedAt ? String(updatedAt) : '',
+    });
+  }
+  rows.sort((a, b) => {
+    if (b.usd !== a.usd) return b.usd - a.usd;
+    return a.user.localeCompare(b.user);
+  });
+  return rows;
+}
+
 function classifySourceStatus(res, okLabel = 'Live') {
   if (res && res.ok) return { ok: true, statusLabel: okLabel, error: '' };
   const err = String((res && res.error) || 'Unavailable');
@@ -939,20 +1023,22 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
       gcpGetJson(`https://cloudresourcemanager.googleapis.com/v3/projects/${encProj}`, tok, cleanProj),
       queryTraceAllSpansWithDiscovery(cleanProj, tok, days, datasetsPromise),
       queryBaicTokenomicsWithDiscovery(cleanProj, tok, days, datasetsPromise),
+      gcpGetJson(`https://firestore.googleapis.com/v1/projects/${encProj}/databases/agy-spend-caps/documents/usage?pageSize=300`, tok, cleanProj),
+      gcpGetJson(`https://firestore.googleapis.com/v1/projects/${encProj}/databases/agy-spend-caps/documents/status/service`, tok, cleanProj),
     ]);
   }
 
-  let [deByLoc, billRes, runRes, iamRes, crmProjRes, bqTrace, baicTokenomics] = await runParallelBatch(auth.token);
+  let [deByLoc, billRes, runRes, iamRes, crmProjRes, bqTrace, baicTokenomics, userCapsRes, userCapsStatusRes] = await runParallelBatch(auth.token);
 
   // Retry once on 401 token expiry
   const any401 = deByLoc.some((d) => [d.dsRes, d.engRes, d.ulRes, d.lcRes].some((r) => r.status === 401)) ||
-    [billRes, runRes, iamRes, crmProjRes].some((r) => r.status === 401);
+    [billRes, runRes, iamRes, crmProjRes, userCapsRes, userCapsStatusRes].some((r) => r.status === 401);
   if (any401) {
     cachedAccessToken = null;
     const refreshed = await resolveAdminAccessToken({ forceRefresh: true });
     if (refreshed && refreshed.token !== auth.token) {
       auth = refreshed;
-      [deByLoc, billRes, runRes, iamRes, crmProjRes, bqTrace, baicTokenomics] = await runParallelBatch(auth.token);
+      [deByLoc, billRes, runRes, iamRes, crmProjRes, bqTrace, baicTokenomics, userCapsRes, userCapsStatusRes] = await runParallelBatch(auth.token);
     }
   }
 
@@ -1241,6 +1327,24 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
     deByLoc[0].dsRes;
   const firstDeErr = deByLoc.map((b) => b.lcRes.error || b.ulRes.error || b.dsRes.error).find(Boolean) || 'Discovery Engine API unavailable';
 
+  const currentMonthUtc = checkedAt.slice(0, 7);
+  const userCapsRows = parseUserCapsDocuments(userCapsRes, currentMonthUtc);
+  const userCapsService = parseUserCapsStatusDoc(userCapsStatusRes, nowMs);
+  const userCapsCapped = userCapsRows.filter((r) => r.state === 'capped').length;
+  const userCapsCooldown = userCapsRows.filter((r) => r.state === 'cooldown').length;
+  const userCapsTotalUsd = Number(userCapsRows.reduce((acc, r) => acc + r.usd, 0).toFixed(4));
+  const userCapsOk = Boolean(userCapsRes && userCapsRes.ok);
+  const userCapsModeDesc = userCapsService.mode === 'enforce'
+    ? 'blocking is on'
+    : (userCapsService.mode === 'monitor' ? 'metering only (nobody is blocked)' : 'mode: unknown');
+  const userCapsStatusLabel = !userCapsOk
+    ? 'Not Configured'
+    : userCapsService.stale
+      ? 'service not reporting'
+      : (userCapsService.mode === 'enforce' ? 'Blocking On' : (userCapsService.mode === 'monitor' ? 'Metering Only' : 'Mode Unknown'));
+  const userCapsCapSuffix = userCapsService.monthlyCapUsd !== null ? ` · default cap $${userCapsService.monthlyCapUsd}` : '';
+  const userCapsStaleSuffix = userCapsService.stale ? ' · service not reporting' : '';
+
   const telemetrySources = {
     discoveryEngine: {
       label: 'Discovery Engine',
@@ -1278,6 +1382,15 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
       detail: billRes.ok
         ? (billingEnabled ? `Billing Active${billingAccount ? ` (${billingAccount})` : ''}` : 'Billing Disabled on Project')
         : (billRes.error || 'Cloud Billing API unavailable'),
+    },
+    userCaps: {
+      label: 'User Caps',
+      ok: userCapsOk,
+      statusLabel: userCapsStatusLabel,
+      error: '',
+      detail: userCapsOk
+        ? `${userCapsRows.length} user(s) (${currentMonthUtc}) · ${userCapsModeDesc}${userCapsCapSuffix}${userCapsStaleSuffix}`
+        : 'Server-side per-user caps not set up (/admin-user-spend-caps)',
     },
   };
 
@@ -1435,6 +1548,28 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
       baicTokenomics,
       geModels,
       spendCaps,
+      userCaps: {
+        available: userCapsOk,
+        status: userCapsOk ? 'configured' : 'not-set-up',
+        database: 'agy-spend-caps',
+        collection: 'usage',
+        currentMonth: currentMonthUtc,
+        mode: userCapsService.mode,
+        monthlyCapUsd: userCapsService.monthlyCapUsd,
+        velocityCapUsd: userCapsService.velocityCapUsd,
+        costBasis: userCapsService.costBasis,
+        updatedAt: userCapsService.updatedAt,
+        stale: userCapsService.stale,
+        serviceStatusAvailable: userCapsService.available,
+        rows: userCapsRows,
+        summary: {
+          month: currentMonthUtc,
+          totalUsers: userCapsRows.length,
+          totalUsd: userCapsTotalUsd,
+          cappedCount: userCapsCapped,
+          cooldownCount: userCapsCooldown,
+        },
+      },
       monthlyCloudFloorUsd: (spendCaps.cloudRunCap && spendCaps.cloudRunCap.amountUsd) || 3500,
       perUserSoftCapUsd: 35,
       thirdPartyModels: [

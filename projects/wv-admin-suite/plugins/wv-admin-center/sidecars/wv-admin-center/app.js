@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.5.1 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics & Guided Setup)
+// WV Admin Center Frontend v1.6.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics & Server-Side User Caps)
 (function () {
   'use strict';
 
@@ -59,13 +59,13 @@
 
   const WV_ADMIN_MWF_DROPS = [
     {
-      id: 'wv-admin-2026-12-09-v1-5-1',
+      id: 'wv-admin-2026-12-10-v1-6-0',
       daySlot: 'MON',
       pill: "What's New",
-      badge: 'Monday Admin Drop \u00B7 /admin-adoption-dashboard',
-      title: 'Live Per-User Tokenomics, Multi-Model Spans & Spend Caps',
+      badge: 'Monday Admin Drop \u00B7 /admin-user-spend-caps',
+      title: 'Server-Side Per-User Spend Caps & Firestore User Caps Telemetry',
       summary:
-        'Auto-discover inference_response token logs, multi-model _AllSpans tokens, Paid vs Trial seats, and Billing Budgets spend caps with 1-click guided setup.',
+        'Reseller-billed projects can deploy /admin-user-spend-caps (server-side cap, applied within minutes; stores user email and usage totals, never prompts, code or responses) and inspect User Caps in Tokenomics.',
       ctaLabel: 'Open Live Tokenomics \u2192',
       targetTab: 'tokenomics',
       playbookId: '',
@@ -1266,7 +1266,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.5.1') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.6.0') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -1408,7 +1408,7 @@
 
   function getPlaybookAccent(pb) {
     const id = String((pb && pb.id) || '').toLowerCase();
-    if (id.includes('iam') || id.includes('wif')) return 'red';
+    if (id.includes('iam') || id.includes('wif') || id.includes('spend-cap')) return 'red';
     if (id.includes('adoption') || id.includes('model')) return 'blue';
     if (id.includes('update') || id.includes('sharepoint')) return 'green';
     return 'amber';
@@ -1652,21 +1652,33 @@
     cloudRunAndIam: 'Cloud Run & IAM',
     traceBigQuery: 'Trace -> BQ _AllSpans',
     billing: 'Billing',
+    userCaps: 'User Caps',
   };
+
+  function buildUserSpendCapsPrompt() {
+    return (
+      '/admin-user-spend-caps Guide me step-by-step (read-only discovery first; print dry-run + rollback commands from assets/spend-cap/README.md and PAUSE for explicit confirmation before any mutation) through deploying a server-side cap, applied within minutes, for reseller/channel-billed project <YOUR_PROJECT_ID>. Note: stores the user\'s email and usage totals; never prompts, code or responses. Start with ENFORCEMENT_MODE=monitor, check inference_response logs and jsonPayload.output, list deny policies, and verify roles/iam.denyAdmin.'
+    );
+  }
 
   function buildTokenLoggingAndSpendCapsPrompt() {
     return (
-      'Guide me step-by-step (strictly read-only inspection first; print exact dry-run + rollback commands and PAUSE for explicit confirmation before any mutation) through the 4-step WV / New-Customer Per-User Token Logging & Project Spend Cap setup for project <YOUR_PROJECT_ID>: ' +
-      '(1) Zero-PII Metadata Logging: Verify Console path Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging = Enabled (keep Prompts & responses logging OFF unless formally eDiscovery-approved); note counting rule that cachedContentTokenCount is a subset of promptTokenCount and never added onto input tokens; ' +
+      'Guide me step-by-step (strictly read-only inspection first; print exact dry-run + rollback commands and PAUSE for explicit confirmation before any mutation) through the 4-step WV / New-Customer Per-User Token Logging & Spend Cap setup for project <YOUR_PROJECT_ID>: ' +
+      '(1) Metadata Logging: Verify Console path Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging = Enabled (keep Prompts & responses logging OFF unless formally eDiscovery-approved); note counting rule that cachedContentTokenCount is a subset of promptTokenCount and never added onto input tokens; ' +
       '(2) Route businessaicode.googleapis.com/inference_response to BigQuery (choose Option A or Option B): ' +
       'Option A (_Default bucket Observability Analytics upgrade + link): dry-run `gcloud logging buckets update _Default --location=global --enable-analytics --project=<YOUR_PROJECT_ID>` + `gcloud logging links create default_logs_link --bucket=_Default --location=global --project=<YOUR_PROJECT_ID>`, OR ' +
       'Option B (>30d dedicated FinOps dataset + partitioned sink): dry-run `bq --project_id=<YOUR_PROJECT_ID> mk --dataset ai_token_analytics` + `gcloud logging sinks create ai-token-usage-bq-sink bigquery.googleapis.com/projects/<YOUR_PROJECT_ID>/datasets/ai_token_analytics --log-filter=\'logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response"\' --use-partitioned-tables --project=<YOUR_PROJECT_ID>` plus rollback delete commands; ' +
       '(3) Link Cloud Trace _AllSpans: inspect trace_link read-only and print dry-run `gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>` + rollback; ' +
-      '(4) Configure Project Monthly Spend Cap: dry-run enable `billingbudgets.googleapis.com`, explain Console path Gemini Enterprise -> Usage & spend -> Usage -> Project monthly spend limit (Vertex AI services/C7E2-9256-1C43 aiplatform.googleapis.com + optional Cloud Run services/152E-C115-5142 run.googleapis.com) + Single-User Quota Multiplier (1x-10x), noting reseller/channel billing account limitation where spend caps require billing administrator permissions. Finish by instructing me to click Refresh Live (GCP REST) in WV Admin Center.'
+      '(4) Configure Project Monthly Spend Cap OR Reseller Per-User Caps: ' +
+      'Option A (Direct Cloud Billing): dry-run enable `billingbudgets.googleapis.com`, explain Console path Gemini Enterprise -> Usage & spend -> Usage -> Project monthly spend limit (Vertex AI services/C7E2-9256-1C43 aiplatform.googleapis.com + optional Cloud Run services/152E-C115-5142 run.googleapis.com) + Single-User Quota Multiplier (1x-10x). ' +
+      'Option B (Reseller / Channel-Billed Projects where Cloud Billing per-user spend caps are unavailable): offer /admin-user-spend-caps (log sink -> Pub/Sub -> Cloud Run -> Firestore agy-spend-caps -> security group -> IAM deny policy; a server-side cap, applied within minutes, starting in monitor mode; stores the user\'s email and usage totals; never prompts, code or responses). Finish by instructing me to click Refresh Live (GCP REST) in WV Admin Center.'
     );
   }
 
   function buildLiveSetupPrompt(focusKey) {
+    if (focusKey === 'userCaps') {
+      return buildUserSpendCapsPrompt();
+    }
     const focusLine = focusKey === 'discoveryEngine'
       ? 'Focus first on Discovery Engine API (discoveryengine.googleapis.com) and roles/discoveryengine.viewer plus licenseConfigs / userLicenses / dataStores read-only.'
       : focusKey === 'cloudRunAndIam'
@@ -1674,15 +1686,15 @@
         : focusKey === 'traceBigQuery'
           ? 'Focus first on Trace -> BigQuery _AllSpans linking (bigquery.googleapis.com, logging.googleapis.com, roles/bigquery.jobUser, roles/logging.viewer) and print dry-run gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID> plus rollback commands.'
           : focusKey === 'billing'
-            ? 'Focus first on Cloud Billing API (cloudbilling.googleapis.com), billingbudgets.googleapis.com, project billing attachment, and roles/billing.viewer read-only.'
-            : 'Walk me through verifying all 4 live telemetry sources plus per-user zero-PII Metadata logging and Project Spend Caps cleanly.';
+            ? 'Focus first on Cloud Billing API (cloudbilling.googleapis.com), billingbudgets.googleapis.com, project billing attachment, and roles/billing.viewer read-only (and if reseller/channel-billed, offer /admin-user-spend-caps for server-side per-user caps applied within minutes).'
+            : 'Walk me through verifying all 5 live telemetry sources (Discovery Engine, Cloud Run & IAM, Trace _AllSpans, Billing, and optional Firestore User Caps) cleanly.';
 
     return (
       'Guide me step-by-step to enable 1-click Live Telemetry & Tokenomics for project <YOUR_PROJECT_ID> in WV Admin Center (' + focusLine + '): ' +
       '(1) Verify active gcloud sign-in and target project <YOUR_PROJECT_ID> read-only (assume gcloud CLI is installed); ' +
       '(2) Audit read-only viewer IAM roles (roles/discoveryengine.viewer, roles/run.viewer, roles/iam.securityReviewer, roles/bigquery.jobUser, roles/logging.viewer, roles/billing.viewer) and required GCP APIs (discoveryengine.googleapis.com, run.googleapis.com, cloudresourcemanager.googleapis.com, bigquery.googleapis.com, logging.googleapis.com, cloudbilling.googleapis.com, billingbudgets.googleapis.com) read-only, printing exact dry-run + rollback commands for any missing role or API; ' +
-      '(3) Check Cloud Trace Log Analytics link (`trace_link._AllSpans`) AND zero-PII Metadata logging (`Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging = Enabled`, Prompts & responses OFF) + BigQuery inference_response routing (`_Default --enable-analytics` or `ai-token-usage-bq-sink`), printing exact dry-run + rollback commands and PAUSING for explicit approval before any mutation; ' +
-      '(4) Check Project Monthly Spend Cap (`billingbudgets.googleapis.com` / Vertex AI `aiplatform.googleapis.com` + Single-User 1x-10x multiplier, noting reseller billing caveats), then remind me to click Refresh Live (GCP REST) in WV Admin Center.'
+      '(3) Check Cloud Trace Log Analytics link (`trace_link._AllSpans`), Metadata logging (`Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging = Enabled`, Prompts & responses OFF), and BigQuery inference_response routing (`_Default --enable-analytics` or `ai-token-usage-bq-sink`), printing exact dry-run + rollback commands and PAUSING for explicit approval before any mutation; ' +
+      '(4) Check Project Monthly Spend Cap (`billingbudgets.googleapis.com` / Vertex AI `aiplatform.googleapis.com` + Single-User 1x-10x multiplier), or for reseller/channel-billed projects offer `/admin-user-spend-caps` (server-side cap, applied within minutes; stores user email and usage totals, never prompts, code or responses), then remind me to click Refresh Live (GCP REST) in WV Admin Center.'
     );
   }
 
@@ -1708,15 +1720,17 @@
     }
     if (!sources || typeof sources !== 'object') return null;
 
-    const order = ['discoveryEngine', 'cloudRunAndIam', 'traceBigQuery', 'billing'];
+    const order = ['discoveryEngine', 'cloudRunAndIam', 'traceBigQuery', 'billing', 'userCaps'];
     const items = order.map((k) => ({ key: k, src: sources[k] })).filter((x) => x.src);
     if (!items.length) return null;
 
     return el('div', { className: 'telemetry-strip', id: 'telemetry-sources-strip', style: 'margin-top:10px;' }, items.map(({ key, src }) => {
       const lbl = String(src.statusLabel || '');
       const cleanLabel = (src.label && src.label !== key) ? src.label : (TELEMETRY_LABELS[key] || key);
-      const cls = src.ok ? 'badge-green' : (lbl.includes('Permission') || lbl.includes('Not Configured') ? 'badge-amber' : 'badge-neutral');
-      const dotCls = src.ok ? 'ok' : (lbl.includes('Permission') || lbl.includes('Not Configured') ? 'warn' : 'muted');
+      const isWarn = /not reporting|stale|permission|not configured/i.test(lbl);
+      const isMuted = /metering only|mode unknown/i.test(lbl);
+      const cls = isWarn ? 'badge-amber' : (isMuted ? 'badge-neutral' : (src.ok ? 'badge-green' : 'badge-neutral'));
+      const dotCls = isWarn ? 'warn' : (isMuted ? 'muted' : (src.ok ? 'ok' : 'muted'));
       const pillChildren = [
         el('div', { className: 'telemetry-pill-head' }, [
           el('span', { className: 'telemetry-dot ' + dotCls }),
@@ -2463,6 +2477,9 @@
     const baicModels = Array.isArray(baic.baicModels) ? baic.baicModels : [];
     const geModels = Array.isArray(tk.geModels) && tk.geModels.length ? tk.geModels : (tk.models || []);
     const sc = tk.spendCaps || {};
+    const uc = tk.userCaps || {};
+    const ucRows = Array.isArray(uc.rows) ? uc.rows : [];
+    const ucSummary = uc.summary || {};
     const pidLabel = hasActiveProject() ? cfg.projectId : (snap.projectId || 'Set Project ID');
 
     const simPoolUsd = SIM.seats * SIM.pupm;
@@ -2536,6 +2553,64 @@
     const capNote = sc.cloudRunCap
       ? ('Cloud Run Cap: ' + fmtUsd(sc.cloudRunCap.amountUsd) + ' (' + sc.cloudRunCap.outputState + ') \u00B7 ' + singleUserLimitText)
       : (singleUserLimitText + ' \u00B7 Run Floor: ' + fmtOptUsd(tk.monthlyCloudFloorUsd, 'N/A'));
+    const showResellerCapHint = isLive && (
+      sc.status === 'permission-denied' ||
+      sc.status === 'no-billing' ||
+      sc.status === 'api-disabled' ||
+      sc.status === 'none-for-project'
+    );
+    const fmtCapUsd = (v) => {
+      const n = Number(v);
+      return Number.isInteger(n)
+        ? ('$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 }))
+        : fmtUsdExact(n);
+    };
+    const currentMonthUtc = String(uc.currentMonth || new Date().toISOString().slice(0, 7));
+    const ucMonthRows = ucRows.filter((r) => String(r.month || '') === currentMonthUtc);
+    const ucModeRaw = String(uc.mode || 'unknown').toLowerCase();
+    const ucMode = (ucModeRaw === 'monitor' || ucModeRaw === 'enforce') ? ucModeRaw : 'unknown';
+    const ucCapUsd = (uc.monthlyCapUsd !== null && uc.monthlyCapUsd !== undefined && Number.isFinite(Number(uc.monthlyCapUsd)))
+      ? Number(uc.monthlyCapUsd)
+      : null;
+    const ucIsStale = Boolean(uc.stale) || (uc.updatedAt ? (Date.now() - Date.parse(uc.updatedAt) > 15 * 60 * 1000) : false);
+    const ucCappedCount = ucMonthRows.filter((r) => String(r.state || '').toLowerCase() === 'capped').length;
+    const ucTotalUsd = Number(ucMonthRows.reduce((a, r) => a + Number(r.usd || 0), 0).toFixed(4));
+
+    const kpi4Children = [
+      el('div', { className: 'kpi-label', text: 'Project Spend Caps & User Limit' }),
+      el('div', { className: 'kpi-val', id: 'kpi-project-cap-val', style: 'font-size:17px;', text: capVal }),
+      el('div', { className: 'kpi-note', text: capNote })
+    ];
+    if (isLive) {
+      let ucLine = uc.available
+        ? (ucMode === 'monitor'
+            ? ('User caps (' + currentMonthUtc + '): metering only \u2014 nobody is blocked \u00B7 ' + ucMonthRows.length + ' user(s)')
+            : ucMode === 'enforce'
+              ? ('User caps (' + currentMonthUtc + '): blocking is on \u00B7 ' + ucCappedCount + ' capped / ' + ucMonthRows.length + ' user(s)')
+              : ('User caps (' + currentMonthUtc + '): mode unknown \u00B7 ' + ucMonthRows.length + ' user(s)'))
+        : 'User caps: Not configured (optional reseller option)';
+      if (uc.available && ucCapUsd !== null) ucLine += ' \u00B7 default cap ' + fmtCapUsd(ucCapUsd);
+      if (uc.available && ucIsStale) ucLine += ' \u00B7 service not reporting';
+      kpi4Children.push(el('div', {
+        className: 'kpi-note',
+        id: 'kpi-user-caps-line',
+        style: 'margin-top:4px;padding-top:4px;border-top:1px dashed var(--border);',
+        text: ucLine
+      }));
+    }
+    if (showResellerCapHint) {
+      kpi4Children.push(el('button', {
+        type: 'button',
+        id: 'btn-reseller-user-spend-caps',
+        className: 'btn btn-sky btn-sm',
+        style: 'margin-top:6px;',
+        'data-cta': 'tokenomics-reseller-spend-caps',
+        text: (sc.status === 'permission-denied' || sc.status === 'no-billing')
+          ? 'Reseller / Restricted Billing? /admin-user-spend-caps \u2192'
+          : 'Reseller User Cap Option: /admin-user-spend-caps \u2192',
+        onClick: () => runInAgent(buildUserSpendCapsPrompt())
+      }));
+    }
 
     root.appendChild(el('section', { className: 'grid-4' }, [
       el('div', { className: 'kpi-card' }, [
@@ -2553,14 +2628,109 @@
         el('div', { className: 'kpi-val', style: 'font-size:18px;', text: kpi3Val }),
         el('div', { className: 'kpi-note', text: kpi3Note })
       ]),
-      el('div', { className: 'kpi-card' }, [
-        el('div', { className: 'kpi-label', text: 'Project Spend Caps & User Limit' }),
-        el('div', { className: 'kpi-val', style: 'font-size:17px;', text: capVal }),
-        el('div', { className: 'kpi-note', text: capNote })
-      ])
+      el('div', { className: 'kpi-card', id: 'kpi-project-spend-caps' }, kpi4Children)
     ]));
 
-    // Per-User Token, WTU & Est. Cost Leaderboard OR New-Customer Setup Readiness Card
+    const buildUserCapsCard = (rows, isFallback) => {
+      const modeBadgeCls = ucMode === 'enforce' ? 'badge-red' : (ucMode === 'monitor' ? 'badge-amber' : 'badge-neutral');
+      const modeBadgeTxt = ucMode === 'enforce'
+        ? 'Blocking is on'
+        : (ucMode === 'monitor' ? 'Metering only \u2014 nobody is blocked' : 'Mode: unknown');
+      const modeSubTxt = ucMode === 'enforce'
+        ? 'Service is in enforce mode (blocking is on). '
+        : (ucMode === 'monitor'
+            ? 'Service is in monitor mode (metering only and nobody is blocked). '
+            : 'Service status/service document not found (older build; mode is unknown). ');
+      const headerBadges = [
+        el('span', { className: 'badge ' + modeBadgeCls, id: 'user-caps-mode-badge', text: modeBadgeTxt }),
+      ];
+      if (ucIsStale) {
+        headerBadges.push(el('span', { className: 'badge badge-amber', id: 'user-caps-stale-badge', text: 'service not reporting' }));
+      }
+      headerBadges.push(el('span', {
+        className: 'badge badge-neutral',
+        id: 'user-caps-mtd-badge',
+        text: fmtUsdExact(ucTotalUsd) + ' MTD (' + currentMonthUtc + ')' + (ucCappedCount > 0 ? ' \u00B7 ' + ucCappedCount + ' capped' : '')
+      }));
+
+      return el('section', { className: 'card', id: isFallback ? 'per-user-token-leaderboard' : 'user-caps-leaderboard' }, [
+        el('div', { className: 'card-head' }, [
+          el('div', null, [
+            el('h3', {
+              className: 'card-title',
+              text: (isFallback ? 'Per-User Tokenomics & User Caps (' : 'User Caps \u2014 Server-Side Totals (') + rows.length + ' \u00B7 ' + currentMonthUtc + ')'
+            }),
+            el('p', {
+              className: 'card-sub',
+              text: modeSubTxt +
+                (isFallback
+                  ? 'Firestore agy-spend-caps (shown while log-based rows are empty or zero-retention exclusion is active). '
+                  : 'Firestore agy-spend-caps/usage & status/service. ') +
+                'Current UTC month (' + currentMonthUtc + ') only. Server-side cap, applied within minutes; stores the user\'s email and usage totals; never prompts, code or responses.'
+            })
+          ]),
+          el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;' }, headerBadges)
+        ]),
+        rows.length > 0
+          ? el('div', { className: 'table-wrap' }, [
+              el('table', null, [
+                el('thead', null, [el('tr', null, [
+                  el('th', { text: 'User' }),
+                  el('th', { text: 'Month' }),
+                  el('th', { text: 'Spend vs default cap (' + currentMonthUtc + ')' }),
+                  el('th', { text: 'State' }),
+                  el('th', { text: 'WTU' }),
+                  el('th', { text: 'Tokens' }),
+                  el('th', { text: 'Calls' }),
+                  el('th', { text: 'Updated' })
+                ])]),
+                el('tbody', null, rows.map((r) => {
+                  const st = String(r.state || 'ok').toLowerCase();
+                  const stCls = st === 'capped' ? 'badge-red' : (st === 'cooldown' ? 'badge-amber' : 'badge-green');
+                  const spendText = ucCapUsd !== null
+                    ? (fmtUsdExact(r.usd || 0) + ' of ' + fmtCapUsd(ucCapUsd))
+                    : (fmtUsdExact(r.usd || 0) + ' (cap unknown)');
+                  return el('tr', null, [
+                    el('td', { className: 'mono', style: 'font-weight:600;', text: r.user || '-' }),
+                    el('td', { className: 'mono', text: r.month || '-' }),
+                    el('td', { className: 'mono', style: 'font-weight:700;', text: spendText }),
+                    el('td', null, [el('span', { className: 'badge ' + stCls, text: st })]),
+                    el('td', { className: 'mono', text: fmtNum(Math.round(r.wtu || 0)) }),
+                    el('td', { className: 'mono', text: fmtCompactTokens(r.tokens || 0) }),
+                    el('td', { className: 'mono', text: fmtNum(r.calls || 0) }),
+                    el('td', { style: 'font-size:10.5px;color:var(--text-muted);', text: (r.updatedAt || '').slice(0, 19) || '-' })
+                  ]);
+                }))
+              ])
+            ])
+          : el('p', { className: 'card-sub', text: 'No usage records for ' + currentMonthUtc + ' yet (prior months are excluded from MTD totals).' })
+      ]);
+    };
+
+    const buildUserCapsNotConfiguredCard = () => el('section', { className: 'card', id: 'user-caps-setup-pill' }, [
+      el('div', { className: 'card-head' }, [
+        el('div', null, [
+          el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
+            el('h3', { className: 'card-title', text: 'User Caps (Server-Side, Reseller Billing Option)' }),
+            el('span', { className: 'badge badge-amber', text: 'Not Configured' })
+          ]),
+          el('p', {
+            className: 'card-sub',
+            text: 'Server-side cap, applied within minutes, for reseller or channel-billed projects where Cloud Billing per-user caps are unavailable. Stores the user\'s email and usage totals; never prompts, code or responses.'
+          })
+        ]),
+        el('button', {
+          type: 'button',
+          id: 'btn-setup-user-caps',
+          className: 'btn btn-sky btn-sm',
+          'data-cta': 'tokenomics-setup-user-caps',
+          text: 'Set Up User Caps (/admin-user-spend-caps) \u2192',
+          onClick: () => runInAgent(buildUserSpendCapsPrompt())
+        })
+      ])
+    ]);
+
+    // Per-User Token, WTU & Est. Cost Leaderboard OR Firestore User Caps Fallback OR Setup Readiness Card
     if (baicUsers.length > 0) {
       root.appendChild(el('section', { className: 'card', id: 'per-user-token-leaderboard' }, [
         el('div', { className: 'card-head' }, [
@@ -2601,6 +2771,13 @@
           ])
         ])
       ]));
+      if (uc.available || ucMonthRows.length > 0) {
+        root.appendChild(buildUserCapsCard(ucMonthRows, false));
+      } else if (isLive) {
+        root.appendChild(buildUserCapsNotConfiguredCard());
+      }
+    } else if (uc.available || ucMonthRows.length > 0) {
+      root.appendChild(buildUserCapsCard(ucMonthRows, true));
     } else {
       root.appendChild(el('section', { className: 'card', id: 'tokenomics-setup-readiness-card' }, [
         el('div', { className: 'card-head' }, [
@@ -2617,6 +2794,7 @@
           })
         ])
       ]));
+      root.appendChild(buildUserCapsNotConfiguredCard());
     }
 
     // Interactive What-If Floor & Quota Estimator + 3P Model Governance Matrix
