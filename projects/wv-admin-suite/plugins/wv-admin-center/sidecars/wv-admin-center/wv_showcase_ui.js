@@ -98,7 +98,7 @@
     if (s.includes('sheet') || s.includes('expense') || s.includes('budget')) return 'sheet';
     if (s.includes('bigquery') || s.includes('sql') || s.includes('datastore')) return 'database';
     if (s.includes('frontend') || s.includes('port-prototype') || s.includes('browser') || s.includes('web')) return 'browser';
-    if (s.includes('security') || s.includes('iam') || s.includes('scrub') || s.includes('drift') || s.includes('badge') || s.includes('wif')) return 'shield';
+    if (s.includes('security') || s.includes('iam') || s.includes('scrub') || s.includes('drift') || s.includes('badge') || s.includes('wif') || s.includes('spend') || s.includes('cap')) return 'shield';
     if (s.includes('sharepoint') || s.includes('preflight') || s.includes('connector') || s.includes('memory') || s.includes('swarm') || s.includes('research') || s.includes('meeting') || s.includes('followup') || s.includes('contacts')) return 'graph';
     if (s.includes('automat') || s.includes('refresh') || s.includes('modernize') || s.includes('replace-demo') || s.includes('workflow')) return 'workflow';
     if (s.includes('voice') || s.includes('slop') || s.includes('brief') || s.includes('impact') || s.includes('inbox') || s.includes('live')) return 'voice';

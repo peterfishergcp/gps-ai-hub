@@ -1,0 +1,6 @@
+.env*
+*credentials*.json
+*.pem
+*.key
+.git/
+node_modules/

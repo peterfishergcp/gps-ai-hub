@@ -14,7 +14,7 @@ const ALLOWED_HOST = 'raw.githubusercontent.com';
 const ALLOWED_REPO = 'peterfishergcp/gps-ai-hub';
 const SUITE_DIR = 'wv-admin-suite';
 const ALLOWED_PLUGIN = 'wv-admin-center';
-const DEFAULT_REF = 'wv-admin-v1.5.1';
+const DEFAULT_REF = 'wv-admin-v1.6.0';
 const REF_ENV_VAR = 'WV_ADMIN_REF';
 const SAFE_REF_RE = /^[a-zA-Z0-9._/-]{1,80}$/;
 const SAFE_SEG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
@@ -83,7 +83,7 @@ function httpsGetBuffer(urlStr, redirectsLeft = MAX_REDIRECTS) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_HOST) {
       return reject(new Error(`Refusing disallowed URL host or protocol: ${urlStr}`));
     }
-    const req = https.get(u, { agent: HTTPS_AGENT, timeout: TIMEOUT_MS, headers: { 'User-Agent': `${ALLOWED_PLUGIN}-updater/1.5.1` } }, (res) => {
+    const req = https.get(u, { agent: HTTPS_AGENT, timeout: TIMEOUT_MS, headers: { 'User-Agent': `${ALLOWED_PLUGIN}-updater/1.6.0` } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error(`Exceeded redirect limit fetching ${urlStr}`));
         const nextUrl = new URL(res.headers.location, u).toString();

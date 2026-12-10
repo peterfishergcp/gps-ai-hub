@@ -1,4 +1,4 @@
-/* WV Admin Center v1.5.1 — Frosted Pastel-Wash Governance UI (Light + Dark), 6-Tab Governance & 1-Click Live GCP REST Analytics */
+/* WV Admin Center v1.6.0 — Frosted Pastel-Wash Governance UI (Light + Dark), 6-Tab Governance & 1-Click Live GCP REST Analytics */
 :root {
   --bg: #ffffff;
   --bg-subtle: #f6f9fd;
@@ -1256,7 +1256,7 @@ body::before {
   }
 }
 
-/* Telemetry Source Status Pills (Keyless Live GCP REST Dashboards v1.5.1) */
+/* Telemetry Source Status Pills (Keyless Live GCP REST Dashboards v1.6.0) */
 .telemetry-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));

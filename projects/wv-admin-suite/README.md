@@ -1,4 +1,4 @@
-# West Virginia Antigravity Admin Suite (`v1.5.1`)
+# West Virginia Antigravity Admin Suite (`v1.6.0`)
 
 > **Disclaimer:** This is NOT an official Google product or officially supported Google software. This repository contains demo and reference code provided as-is, without warranty or support, and is not intended for production use. Review, test, and adapt it to your own security, compliance, and operational requirements before using any part of it. Provided under the Apache License 2.0.
 
@@ -8,33 +8,33 @@ A dedicated, **opt-in IT Admin & Project Owner plugin** (`WV Admin Center`) for 
 
 ## Safe Tag-Pinned Install (Immutable Release Tag, Zero Pipe-to-Shell, Zero Temp Writes)
 
-Always download and execute from an **immutable release tag** (`wv-admin-v1.5.1` — never pipe mutable `main` into a shell):
+Always download and execute from an **immutable release tag** (`wv-admin-v1.6.0` — never pipe mutable `main` into a shell):
 
 - **macOS / Linux / Cloud Shell:**
   ```bash
-  TAG="wv-admin-v1.5.1"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" \
+  TAG="wv-admin-v1.6.0"; S="$HOME/.gemini/config/.install_stage_dl"; mkdir -p "$S" \
     && curl --proto '=https' --tlsv1.2 -fsSL "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/${TAG}/projects/wv-admin-suite/scripts/install-wv-admin.sh" -o "$S/install-wv-admin.sh" \
     && bash "$S/install-wv-admin.sh" --ref "$TAG" \
     && rm -rf "$S"
   ```
 - **Windows PowerShell 5.1+:**
   ```powershell
-  $Tag="wv-admin-v1.5.1"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null;
+  $Tag="wv-admin-v1.6.0"; $s="$env:USERPROFILE\.gemini\config\.install_stage_dl"; New-Item -ItemType Directory -Force $s | Out-Null;
   Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/peterfishergcp/gps-ai-hub/$Tag/projects/wv-admin-suite/scripts/install-wv-admin.ps1" -OutFile "$s\install-wv-admin.ps1";
   powershell -NoProfile -ExecutionPolicy Bypass -File "$s\install-wv-admin.ps1" -Ref $Tag; Remove-Item -Recurse -Force $s
   ```
 - **Incremental `<1s` Updates (Path-Confined & SHA-256 Verified):** Run `/wv-admin-update` inside Antigravity (supports `--ref <tag>` for pinned upgrades or rollback).
 
-## 6-Tab `WV Admin Center` Sidecar UI (`v1.5.1`)
+## 6-Tab `WV Admin Center` Sidecar UI (`v1.6.0`)
 
 1. **Admin** - Tasteful dismissible **M-W-F What's New** drop banner (`MON` / `WED` / `FRI`), frosted Ask pill with Clawy mascot + Vertex AI Gemini Live voice controls, computed Security Posture KPI (never hardcoded), interactive action queue, display-only advisories (zero remote prompt execution), and local `admin_audit_log.md` ledger.
-2. **Playbooks (7)** - Numbered, color-coded frosted showcase cards (`01`..`07`) with pure-SVG mini schematic previews, `Detailed List` / `2-Col Grid` toggle, 1-click `Run ->`, inline `Edit Prompt`, and `SKILL.md` viewer.
+2. **Playbooks (8)** - Numbered, color-coded frosted showcase cards (`01`..`08`) with pure-SVG mini schematic previews, `Detailed List` / `2-Col Grid` toggle, 1-click `Run ->`, inline `Edit Prompt`, and `SKILL.md` viewer.
 3. **Dashboards (5 Embedded Project-Scoped Sub-Tabs + 1-Click Live GCP REST)** - Click **`Refresh Live (GCP REST)`** to pull keyless real-time **Adoption & Rollout** (Discovery Engine seats, 30d/90d MAU, Cloud Run v2), **Developer Tools & Metrics** (auto-discovered BigQuery `_AllSpans` OTel span counts, error rate, latency & daily trends with 1-click dry-run setup when unlinked), **Usage & Spend** (Cloud Billing linkage & service breakdown), **Managed Users** (paginated `userLicenses` & `licenseConfigs`), and **Data Stores** (SDP protection & attached engines) with auto-saved snapshot persistence, plus `Import JSON`, `Print / Save as PDF`, and `Open / Download HTML`.
 4. **Security** - Project-scoped CMEK / WIF / Resource Access Control cards, 6-control IAM & Cloud Run drift matrix, Cloud Run + IAP inventory, and 1-click read-only audits.
-5. **Tokenomics** - Pooled `$` quota utilization, 2-meter breakdown (Thinking & Reasoning vs VM Sandbox), read-only 3P Anthropic model posture (`OFF` by default, 1P Gemini Frontier First), `_AllSpans` utilization, and interactive Floor-First commercial simulator.
+5. **Tokenomics** - Pooled `$` quota utilization, 2-meter breakdown (Thinking & Reasoning vs VM Sandbox), read-only 3P Anthropic model posture (`OFF` by default, 1P Gemini Frontier First), `_AllSpans` utilization, read-only Firestore **User Caps** (`agy-spend-caps/usage` for `/admin-user-spend-caps` reseller projects), and interactive Floor-First commercial simulator.
 6. **Permissions & Groups** - Strict Least-Privilege Default deployer profile (SA-scoped `actAs` + Org Policies), optional Zone 2 non-prod sandbox reference, IT bootstrap-only JIT roles, and validated Layer 3 `agency-config.json` / `Antigravity Templates` export.
 
 ## Provenance & 9-Gate Verification
 
-- **Watermark ID:** `PF-WV-ADMIN · v1.5.1` (subtle sidecar footer, native `plugin.json` metadata, and `version-manifest.json` provenance block — zero telemetry or phone-home).
+- **Watermark ID:** `PF-WV-ADMIN · v1.6.0` (subtle sidecar footer, native `plugin.json` metadata, and `version-manifest.json` provenance block — zero telemetry or phone-home).
 - **9-Gate Admin Audit:** Run `node scripts/verify-admin-suite.mjs` to verify zero unsafe DOM sinks, zero internal leaks/secrets, mandatory rollback guidance, tag-pinned installers, brand isolation, and dist zip / manifest SHA-256 integrity.
