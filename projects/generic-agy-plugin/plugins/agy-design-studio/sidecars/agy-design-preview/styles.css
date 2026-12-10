@@ -867,3 +867,73 @@ svg.brand-logo {
   padding: 4px 10px;
   font-size: 11.5px;
 }
+
+.preview-error-banner,
+.update-notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  padding: 9px 13px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.preview-error-banner[hidden],
+.update-notice-banner[hidden] {
+  display: none;
+}
+
+.preview-error-banner {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+}
+
+:root[data-theme="dark"] .preview-error-banner {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.update-notice-banner {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+:root[data-theme="dark"] .update-notice-banner {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.preview-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.preview-error-badge,
+.update-notice-badge {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.preview-error-msg,
+.update-notice-msg {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.preview-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}

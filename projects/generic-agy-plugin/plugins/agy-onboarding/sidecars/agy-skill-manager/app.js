@@ -2640,7 +2640,7 @@
       ]),
       el('div', { className: 'topbar-actions' }, [
         layoutBtn,
-        el('span', { className: 'agy-count-pill agy-hero-count', text: 'v' + (appState.suiteVersion || '2.2.1') }),
+        el('span', { className: 'agy-count-pill agy-hero-count', text: 'v' + (appState.suiteVersion || '2.2.2') }),
       ]),
     ]);
 
@@ -2752,7 +2752,7 @@
       showToast(
         res.updatedSkillsCount > 0
           ? 'Updated ' + res.updatedSkillsCount + ' skills (' + res.updatedFilesCount + ' files)'
-          : 'All ' + (res.checkedSkillsCount || 43) + ' skills are up to date (v' + (res.suiteVersion || '2.2.1') + ')'
+          : 'All ' + (res.checkedSkillsCount || 43) + ' skills are up to date (v' + (res.suiteVersion || '2.2.2') + ')'
       );
     } catch (err) {
       showToast('Sync check offline or unreachable — local skills remain ready');

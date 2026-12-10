@@ -69,6 +69,29 @@
       </div>
     </div>
 
+    <div class="preview-error-banner" id="previewErrorBanner" role="alert" aria-live="assertive" hidden>
+      <div class="preview-banner-main">
+        <span class="preview-error-badge" id="previewErrorBadge">Preview Error</span>
+        <span class="preview-error-msg" id="previewErrorMessage"></span>
+      </div>
+      <div class="preview-banner-actions">
+        <button type="button" class="btn-secondary save-confirm-btn" id="reconnectPreviewBtn" hidden>Reconnect Preview</button>
+        <button type="button" class="btn-secondary save-confirm-btn" id="retryErrorBtn">Retry</button>
+        <button type="button" class="btn-secondary save-confirm-btn" id="dismissErrorBannerBtn" aria-label="Dismiss error">×</button>
+      </div>
+    </div>
+
+    <div class="update-notice-banner" id="updateNoticeBanner" role="status" aria-live="polite" hidden>
+      <div class="preview-banner-main">
+        <span class="update-notice-badge" id="updateNoticeBadge">Update Ready</span>
+        <span class="update-notice-msg" id="updateNoticeText"></span>
+      </div>
+      <div class="preview-banner-actions">
+        <button type="button" class="btn-secondary save-confirm-btn" id="reloadUpdatedBtn">Reload Updated Preview</button>
+        <button type="button" class="btn-secondary save-confirm-btn" id="dismissUpdateBannerBtn" aria-label="Dismiss update notice">×</button>
+      </div>
+    </div>
+
     <div class="filter-bar" id="kindFilterBar" hidden></div>
     <div class="tabs-bar" id="deliverableTabs" role="tablist" aria-label="Generated design deliverables"></div>
   </header>
@@ -81,9 +104,9 @@
     </div>
     <iframe id="previewFrame" class="preview-frame" title="Rendered Visual Deliverable Preview" sandbox="allow-scripts allow-forms allow-downloads allow-modals allow-popups" hidden></iframe>
   </main>
-    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="generic-agy-plugin" data-version="2.2.1" style="padding:6px 14px;font-size:11px;color:var(--tv-muted-fg,var(--pv-muted,var(--muted-foreground,#64748b)));border-top:1px solid var(--tv-border,var(--pv-border,var(--border,rgba(148,163,184,0.22))));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
+    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="generic-agy-plugin" data-version="2.2.2" style="padding:6px 14px;font-size:11px;color:var(--tv-muted-fg,var(--pv-muted,var(--muted-foreground,#64748b)));border-top:1px solid var(--tv-border,var(--pv-border,var(--border,rgba(148,163,184,0.22))));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
       <span>Created by Peter Fisher &middot; github.com/peterfishergcp/gps-ai-hub</span>
-      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-AGY-SUITE &middot; v2.2.1</span>
+      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-AGY-SUITE &middot; v2.2.2</span>
     </footer>
 
   <div class="toast" id="statusToast" hidden></div>
