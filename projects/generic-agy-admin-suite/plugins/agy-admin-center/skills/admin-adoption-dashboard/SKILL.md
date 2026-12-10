@@ -46,9 +46,10 @@ Always inspect read-only first, print exact commands + rollback commands, and pa
    ```bash
    gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>
    ```
-4. **Configure Project Monthly Spend Caps & Single-User Quota Limit:**
+4. **Configure Project Monthly Spend Caps & Single-User Quota Limit (with Reseller Option):**
    - Dry-run enable `billingbudgets.googleapis.com` (`gcloud services enable billingbudgets.googleapis.com --project=<YOUR_PROJECT_ID>`).
-   - In Console **Gemini Enterprise -> Usage & spend -> Usage**, set **Project monthly spend limit** for Vertex AI (`aiplatform.googleapis.com` / `services/C7E2-9256-1C43`) + optional Cloud Run (`run.googleapis.com` / `services/152E-C115-5142`) and configure the **Single-User Quota Multiplier (`1x-10x`)** (note: customers on reseller-managed billing accounts may need the reseller or subaccount admin to create Cloud Billing budgets).
+   - In Console **Gemini Enterprise -> Usage & spend -> Usage**, set **Project monthly spend limit** for Vertex AI (`aiplatform.googleapis.com` / `services/C7E2-9256-1C43`) + optional Cloud Run (`run.googleapis.com` / `services/152E-C115-5142`) and configure the **Single-User Quota Multiplier (`1x-10x`)**.
+   - **Reseller or channel-billed projects:** When Cloud Billing per-user spend caps are not available (or Budgets API returns permission denied), offer `/admin-user-spend-caps` to deploy the bundled server-side per-user spend cap (applied within minutes via usage log sink -> Pub/Sub -> Cloud Run -> Firestore -> Cloud Identity group + IAM deny policy; stores the user's email and usage totals; never prompts, code or responses).
 
 ## Step 3: Mandatory Zero-Clipping Visual & Security Rules
 - Never place centered/white text inside narrow proportional funnel bars — always render full-width horizontal tracks with labels, counts, and `%` badges cleanly outside the fill bar.

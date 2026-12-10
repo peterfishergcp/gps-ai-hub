@@ -1,0 +1,15 @@
+{
+  "displayName": "Antigravity per-user spend cap",
+  "rules": [
+    {
+      "denyRule": {
+        "deniedPrincipals": [
+          "principalSet://goog/group/YOUR_CAP_GROUP_EMAIL"
+        ],
+        "deniedPermissions": [
+          "businessaicode.googleapis.com/locations.generateContent"
+        ]
+      }
+    }
+  ]
+}
