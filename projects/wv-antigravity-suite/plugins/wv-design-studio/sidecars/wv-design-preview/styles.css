@@ -867,3 +867,87 @@ svg.brand-logo {
   padding: 4px 10px;
   font-size: 11.5px;
 }
+
+.preview-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 12px;
+}
+
+.preview-error-banner[hidden] {
+  display: none;
+}
+
+:root[data-theme="dark"] .preview-error-banner {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.44);
+  color: #fecaca;
+}
+
+.preview-error-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.preview-error-badge {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.preview-error-msg {
+  line-height: 1.4;
+}
+
+.stale-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 12px;
+}
+
+.stale-update-banner[hidden] {
+  display: none;
+}
+
+:root[data-theme="dark"] .stale-update-banner {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.44);
+  color: #fde68a;
+}
+
+.stale-update-badge {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.artifact-cap-notice {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pv-accent);
+  background: color-mix(in srgb, var(--pv-accent) 10%, var(--pv-card));
+  border: 1px solid color-mix(in srgb, var(--pv-accent) 26%, var(--pv-border));
+  border-radius: 8px;
+  padding: 5px 9px;
+  margin-bottom: 6px;
+}

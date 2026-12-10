@@ -2593,7 +2593,7 @@
 
     const activeCatObj = visibleCategories.find((c) => (c.categoryId || c.plugin) === skillsCategory);
     const activeCatLabel = skillsCategory === 'all' ? 'All Categories' : (activeCatObj && (activeCatObj.chipLabel || activeCatObj.categoryLabel)) || skillsCategory;
-    const suiteVerText = (appState && appState.suiteVersion) || '2.5.1';
+    const suiteVerText = (appState && appState.suiteVersion) || '2.5.2';
 
     const heroBar = el('div', { className: 'wv-hero-bar' }, [
       el('div', null, [
