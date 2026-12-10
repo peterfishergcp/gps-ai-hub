@@ -382,7 +382,7 @@ function readRegistryDeliverables() {
   return out;
 }
 
-function readDeliverables() {
+function readDeliverablesIndex() {
   const brainItems = discoverBrainDeliverables();
   const registryItems = readRegistryDeliverables();
 
@@ -408,7 +408,8 @@ function readDeliverables() {
 
   merged.sort((a, b) => (b.mtimeMs || 0) - (a.mtimeMs || 0));
 
-  return merged.slice(0, MAX_DELIVERABLES).map((item) => ({
+  const totalCount = merged.length;
+  const items = merged.slice(0, MAX_DELIVERABLES).map((item) => ({
     id: item.id,
     kind: item.kind,
     title: item.title,
@@ -419,6 +420,17 @@ function readDeliverables() {
     updatedAt: item.updatedAt,
     _realPath: item.htmlPath,
   }));
+
+  return {
+    items,
+    totalCount,
+    cap: MAX_DELIVERABLES,
+    truncated: totalCount > MAX_DELIVERABLES,
+  };
+}
+
+function readDeliverables() {
+  return readDeliverablesIndex().items;
 }
 
 const PREVIEW_BRIDGE_SCRIPT =
@@ -543,10 +555,14 @@ app.api('/api/token-summary', async (data) => {
 }, 'GET');
 
 app.api('/api/deliverables', async () => {
-  const list = readDeliverables().map(({ _realPath, ...publicMeta }) => publicMeta);
+  const index = readDeliverablesIndex();
+  const list = index.items.map(({ _realPath, ...publicMeta }) => publicMeta);
   return {
     ok: true,
     deliverables: list,
+    totalCount: index.totalCount,
+    cap: index.cap,
+    truncated: index.truncated,
   };
 }, 'GET');
 

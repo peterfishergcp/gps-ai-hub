@@ -753,7 +753,7 @@ async function checkHermeticLifecycleGates() {
               text: async () => '{}',
               json: async () => ({
                 ok: true,
-                suiteVersion: '2.2.1',
+                suiteVersion: '2.2.2',
                 clawyMascotDataUri: 'data:image/png;base64,AA==',
                 categories: [{
                   scope: 'suite',
@@ -821,6 +821,251 @@ async function checkHermeticLifecycleGates() {
       if (findByClass(skRoot, 'agy-cat-list').length === 0 || findByAttr(skRoot, 'data-cta', 'share-agy-sheets-pro').length === 0) {
         throw new Error('Skills Hub Detailed List layout toggle failed or dropped card actions');
       }
+
+      // Exercise AGY Preview (agy-design-preview) behaviors A-F in VM DOM with PATH=""
+      const pvUiRoot = path.join(plugins, 'agy-design-studio', 'sidecars', 'agy-design-preview');
+      const pvBody = new FakeNode('body');
+      const mkPv = (tag, id, cls) => { const n = new FakeNode(tag); if (id) n.id = id; if (cls) n.className = cls; return n; };
+      const pvHeaderActions = mkPv('div', '', 'header-actions');
+      const pvRefreshBtn = mkPv('button', 'refreshListBtn');
+      const pvOpenConvBtn = mkPv('button', 'openConvBtn'); pvOpenConvBtn.hidden = true;
+      const pvOpenBrowserBtn = mkPv('button', 'openBrowserBtn');
+      const pvSaveBtn = mkPv('button', 'saveDownloadsBtn');
+      const pvSubtitle = mkPv('p', 'previewSubtitle');
+      [pvOpenConvBtn, pvRefreshBtn, pvOpenBrowserBtn, pvSaveBtn].forEach((n) => pvHeaderActions.appendChild(n));
+      const pvFinderBar = mkPv('div', 'artifactFinderBar'); pvFinderBar.hidden = true;
+      const pvPickerBtn = mkPv('button', 'artifactPickerBtn');
+      const pvDropdown = mkPv('div', 'artifactDropdown'); pvDropdown.hidden = true;
+      const pvPickerWrap = mkPv('div', '', 'artifact-picker-wrap');
+      pvPickerWrap.appendChild(pvPickerBtn); pvPickerWrap.appendChild(pvDropdown);
+      const pvSearchIn = mkPv('input', 'artifactSearchInput');
+      const pvClearBtn = mkPv('button', 'clearSearchBtn'); pvClearBtn.hidden = true;
+      const pvSortSel = mkPv('select', 'artifactSortSelect'); pvSortSel.value = 'newest';
+      [pvPickerWrap, pvSearchIn, pvClearBtn, pvSortSel].forEach((n) => pvFinderBar.appendChild(n));
+      const pvSaveBanner = mkPv('div', 'saveConfirmBanner'); pvSaveBanner.hidden = true;
+      const pvSaveBadge = mkPv('span', 'saveConfirmBadge');
+      const pvSavePath = mkPv('code', 'saveConfirmPath');
+      const pvSaveTip = mkPv('span', 'saveConfirmTip');
+      const pvCopyPathBtn = mkPv('button', 'copySavedPathBtn');
+      const pvSaveHostBtn = mkPv('button', 'saveHostDownloadsBtn'); pvSaveHostBtn.hidden = true;
+      const pvDismissSaveBtn = mkPv('button', 'dismissSaveBannerBtn');
+      [pvSaveBadge, pvSavePath, pvSaveTip, pvCopyPathBtn, pvSaveHostBtn, pvDismissSaveBtn].forEach((n) => pvSaveBanner.appendChild(n));
+      const pvErrBanner = mkPv('div', 'previewErrorBanner'); pvErrBanner.hidden = true;
+      const pvErrBadge = mkPv('span', 'previewErrorBadge');
+      const pvErrMsg = mkPv('span', 'previewErrorMessage');
+      const pvReconnectBtn = mkPv('button', 'reconnectPreviewBtn'); pvReconnectBtn.hidden = true;
+      const pvRetryErrBtn = mkPv('button', 'retryErrorBtn');
+      const pvDismissErrBtn = mkPv('button', 'dismissErrorBannerBtn');
+      [pvErrBadge, pvErrMsg, pvReconnectBtn, pvRetryErrBtn, pvDismissErrBtn].forEach((n) => pvErrBanner.appendChild(n));
+      const pvUpdBanner = mkPv('div', 'updateNoticeBanner'); pvUpdBanner.hidden = true;
+      const pvUpdBadge = mkPv('span', 'updateNoticeBadge');
+      const pvUpdText = mkPv('span', 'updateNoticeText');
+      const pvReloadUpdBtn = mkPv('button', 'reloadUpdatedBtn');
+      const pvDismissUpdBtn = mkPv('button', 'dismissUpdateBannerBtn');
+      [pvUpdBadge, pvUpdText, pvReloadUpdBtn, pvDismissUpdBtn].forEach((n) => pvUpdBanner.appendChild(n));
+      const pvKindBar = mkPv('div', 'kindFilterBar');
+      const pvTabsBar = mkPv('div', 'deliverableTabs');
+      const pvEmpty = mkPv('div', 'emptyState');
+      const pvStarterGrid = mkPv('div', 'starterGrid');
+      pvEmpty.appendChild(pvStarterGrid);
+      const pvFrame = mkPv('iframe', 'previewFrame'); pvFrame.hidden = true; pvFrame.srcdoc = '';
+      const pvToast = mkPv('div', 'statusToast'); pvToast.hidden = true;
+      [pvHeaderActions, pvSubtitle, pvFinderBar, pvSaveBanner, pvErrBanner, pvUpdBanner, pvKindBar, pvTabsBar, pvEmpty, pvFrame, pvToast].forEach((n) => pvBody.appendChild(n));
+
+      const pvDocListeners = {};
+      const pvWinListeners = {};
+      const pvDoc = {
+        readyState: 'complete',
+        visibilityState: 'visible',
+        head: new FakeNode('head'),
+        body: pvBody,
+        activeElement: null,
+        documentElement: new FakeNode('html'),
+        createElement: (t) => new FakeNode(t),
+        createElementNS: (_ns, t) => new FakeNode(t),
+        createTextNode: (t) => { const n = new FakeNode('#text'); n.textContent = String(t); return n; },
+        getElementById: (id) => findById(pvBody, id),
+        querySelector: (sel) => (sel.startsWith('.') ? findByClass(pvBody, sel.slice(1))[0] || null : null),
+        querySelectorAll: (sel) => (sel.startsWith('.') ? findByClass(pvBody, sel.slice(1)) : []),
+        addEventListener: (ev, fn) => { (pvDocListeners[ev] = pvDocListeners[ev] || []).push(fn); }
+      };
+
+      let pvClockMs = 1700000000000;
+      const pvDate = class extends Date {
+        constructor(...a) { super(...(a.length ? a : [pvClockMs])); }
+        static now() { return pvClockMs; }
+        static parse(s) { return Date.parse(s); }
+      };
+
+      const baseNow = 1700000000000;
+      const pvItemsInit = [
+        { id: 'art-medicaid', kind: 'dashboard', title: 'Medicaid Lakehouse', fileName: 'medicaid.html', mtimeMs: baseNow - 1000, updatedAt: new Date(baseNow - 1000).toISOString() },
+        { id: 'art-er', kind: 'dashboard', title: 'Vector ER Tracker', fileName: 'er.html', mtimeMs: baseNow - 5000, updatedAt: new Date(baseNow - 5000).toISOString() },
+        { id: 'art-slides', kind: 'slides', title: 'Executive Slides', fileName: 'slides.html', mtimeMs: baseNow - 9000, updatedAt: new Date(baseNow - 9000).toISOString() },
+      ];
+      let pvListResponse = () => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, deliverables: pvItemsInit, totalCount: 3, cap: 50, truncated: false }) });
+      const deferredRenders = new Map();
+      let pvRenderHandler = (id) => Promise.resolve({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ ok: true, deliverable: pvItemsInit.find((x) => x.id === id), html: '<html>' + id + '</html>' }),
+      });
+      const pvToggleCalls = [];
+      const pvWindow = {
+        location: { origin: 'https://preview.local', search: '' },
+        localStorage: fakeStorage,
+        matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+        innerWidth: 1024,
+        innerHeight: 768,
+        addEventListener: (ev, fn) => { (pvWinListeners[ev] = pvWinListeners[ev] || []).push(fn); },
+        removeEventListener: () => {},
+        document: pvDoc,
+        open: () => null,
+        sidecar: {
+          fetch: async (url, opts) => {
+            const u = String(url || '');
+            if (u.includes('/api/deliverables')) return pvListResponse();
+            if (u.includes('/api/render')) {
+              const body = opts && opts.body ? JSON.parse(opts.body) : {};
+              return pvRenderHandler(body.id);
+            }
+            return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true }) };
+          },
+          ui: { toggleAuxPane: (arg) => pvToggleCalls.push(arg) }
+        },
+        URL,
+        URLSearchParams,
+      };
+      pvWindow.window = pvWindow;
+      pvWindow.self = pvWindow;
+      const pvCtx = vm.createContext({
+        window: pvWindow, self: pvWindow, document: pvDoc, Node: FakeNode, HTMLElement: FakeNode,
+        localStorage: fakeStorage, navigator: { clipboard: { writeText: async () => {} } },
+        URL, URLSearchParams, Set, Array, Object, JSON, Promise, Date: pvDate, Math, RegExp, Error, Number, String, Boolean,
+        encodeURIComponent, setTimeout, clearTimeout, console
+      });
+      vm.runInContext(fs.readFileSync(path.join(pvUiRoot, 'app.js'), 'utf-8'), pvCtx, { filename: 'preview_app.js' });
+      await new Promise((r) => setTimeout(r, 25));
+
+      if (pvFrame.srcdoc !== '<html>art-medicaid</html>') {
+        throw new Error('Preview init failed to render newest artifact: ' + pvFrame.srcdoc);
+      }
+
+      // Test C: Slow response for A must not overwrite faster response for B
+      pvRenderHandler = (id) => new Promise((resolve) => { deferredRenders.set(id, resolve); });
+      const erPill = pvTabsBar.children.find((b) => String(b.title || '').includes('Vector ER Tracker'));
+      const slPill = pvTabsBar.children.find((b) => String(b.title || '').includes('Executive Slides'));
+      if (!erPill || !slPill) throw new Error('Preview missing tab pills for ordering test');
+      erPill.listeners.click[0]();
+      slPill.listeners.click[0]();
+      deferredRenders.get('art-slides')({
+        ok: true, status: 200,
+        text: async () => JSON.stringify({ ok: true, deliverable: pvItemsInit[2], html: '<html>slides-B</html>' }),
+      });
+      await new Promise((r) => setTimeout(r, 15));
+      deferredRenders.get('art-er')({
+        ok: true, status: 200,
+        text: async () => JSON.stringify({ ok: true, deliverable: pvItemsInit[1], html: '<html>er-A-stale</html>' }),
+      });
+      await new Promise((r) => setTimeout(r, 15));
+      if (pvFrame.srcdoc !== '<html>slides-B</html>') {
+        throw new Error('Preview Gate C ordering guard failed: expected slides-B, got ' + pvFrame.srcdoc);
+      }
+
+      // Test B1: Render failure keeps active pill aligned with frame and surfaces visible error
+      pvRenderHandler = async (id) => {
+        if (id === 'art-medicaid') {
+          return { ok: false, status: 500, text: async () => JSON.stringify({ ok: false, error: 'Corrupt HTML' }) };
+        }
+        return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, deliverable: pvItemsInit.find((x) => x.id === id), html: '<html>' + id + '</html>' }) };
+      };
+      const medPill = pvTabsBar.children.find((b) => String(b.title || '').includes('Medicaid Lakehouse'));
+      medPill.listeners.click[0]();
+      await new Promise((r) => setTimeout(r, 20));
+      const activePillAfterErr = pvTabsBar.children.find((b) => b.className.includes('active'));
+      if (pvErrBanner.hidden || !pvErrMsg.textContent.includes('HTTP 500') || !pvErrMsg.textContent.includes('Corrupt HTML')) {
+        throw new Error('Preview Gate B failed to show error reason: ' + pvErrMsg.textContent);
+      }
+      if (pvFrame.srcdoc !== '<html>slides-B</html>' || !activePillAfterErr || !String(activePillAfterErr.title).includes('Executive Slides')) {
+        throw new Error('Preview Gate B pill and frame disagreed after render failure');
+      }
+
+      // Test D: Manual Refresh keeps current selection when top item changes; jumps only when selected is gone
+      pvRenderHandler = async (id) => ({
+        ok: true, status: 200,
+        text: async () => JSON.stringify({ ok: true, deliverable: { id, title: id, mtimeMs: baseNow }, html: '<html>' + id + '-refreshed</html>' }),
+      });
+      const pvItemsNewTop = [
+        { id: 'art-top-new', kind: 'dashboard', title: 'Fresh Top Tracker', fileName: 'top.html', mtimeMs: baseNow + 2000, updatedAt: new Date(baseNow + 2000).toISOString() },
+        pvItemsInit[0],
+        pvItemsInit[1],
+        pvItemsInit[2],
+      ];
+      pvListResponse = () => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, deliverables: pvItemsNewTop, totalCount: 4, cap: 50, truncated: false }) });
+      pvRefreshBtn.listeners.click[0]();
+      await new Promise((r) => setTimeout(r, 20));
+      if (pvFrame.srcdoc !== '<html>art-slides-refreshed</html>') {
+        throw new Error('Preview Gate D manual refresh jumped away from existing selection: ' + pvFrame.srcdoc);
+      }
+      const pvItemsRemovedSelected = [pvItemsNewTop[0], pvItemsInit[0]];
+      pvListResponse = () => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, deliverables: pvItemsRemovedSelected, totalCount: 62, cap: 50, truncated: true }) });
+      pvRefreshBtn.listeners.click[0]();
+      await new Promise((r) => setTimeout(r, 20));
+      if (pvFrame.srcdoc !== '<html>art-top-new-refreshed</html>') {
+        throw new Error('Preview Gate D did not jump to newest when selected disappeared: ' + pvFrame.srcdoc);
+      }
+      // Test F: Cap disclosure in UI
+      if (!pvSubtitle.textContent.includes('Showing newest 2 of 62')) {
+        throw new Error('Preview Gate F cap notice missing: ' + pvSubtitle.textContent);
+      }
+
+      // Test A + E: Auto-refresh on focus (throttled), shows Update Notice instead of reloading under user, and surfaces restart error
+      let listFetchesDuringThrottle = 0;
+      const pvItemsDiskUpdated = [
+        { id: 'art-top-new', kind: 'dashboard', title: 'Fresh Top Tracker', fileName: 'top.html', mtimeMs: baseNow + 9000, updatedAt: new Date(baseNow + 9000).toISOString() },
+        pvItemsInit[0],
+      ];
+      pvListResponse = () => {
+        listFetchesDuringThrottle += 1;
+        return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, deliverables: pvItemsDiskUpdated, totalCount: 2, cap: 50, truncated: false }) };
+      };
+      pvClockMs += 5000;
+      pvWinListeners.focus.forEach((fn) => fn());
+      pvClockMs += 500; // within 4000ms throttle -> must NOT trigger a second list fetch
+      pvWinListeners.focus.forEach((fn) => fn());
+      await new Promise((r) => setTimeout(r, 20));
+      if (listFetchesDuringThrottle !== 1) {
+        throw new Error('Preview Gate A throttle failed: expected 1 fetch, got ' + listFetchesDuringThrottle);
+      }
+      if (pvUpdBanner.hidden || !pvUpdText.textContent.includes('Newer version')) {
+        throw new Error('Preview Gate A update banner did not appear on focus');
+      }
+      if (pvFrame.srcdoc !== '<html>art-top-new-refreshed</html>') {
+        throw new Error('Preview Gate A auto-refresh reloaded iframe under user');
+      }
+      pvReloadUpdBtn.listeners.click[0]();
+      await new Promise((r) => setTimeout(r, 20));
+      if (!pvUpdBanner.hidden) {
+        throw new Error('Preview Gate A update banner stayed visible after reload click');
+      }
+      pvClockMs += 5000;
+      pvListResponse = () => ({ ok: false, status: 502, text: async () => 'plugin unavailable' });
+      pvWinListeners.focus.forEach((fn) => fn());
+      await new Promise((r) => setTimeout(r, 20));
+      if (pvErrBanner.hidden || !pvErrMsg.textContent.includes('HTTP 502') || !pvErrMsg.textContent.includes('Close and reopen Preview') || pvReconnectBtn.hidden) {
+        throw new Error('Preview Gate E restart error / reconnect guidance missing: ' + pvErrMsg.textContent);
+      }
+      pvReconnectBtn.listeners.click[0]();
+      if (pvToggleCalls.length !== 1 || pvToggleCalls[0].uri !== 'sidecar://agy-design-studio/agy-design-preview/') {
+        throw new Error('Preview Gate E reconnect button did not invoke toggleAuxPane cleanly');
+      }
+      pvClockMs += 5000;
+      pvListResponse = () => Promise.reject(new TypeError('Failed to fetch'));
+      pvWinListeners.focus.forEach((fn) => fn());
+      await new Promise((r) => setTimeout(r, 20));
+      if (pvErrBanner.hidden || !pvErrMsg.textContent.includes('Failed to fetch') || !pvErrMsg.textContent.includes('Close and reopen Preview')) {
+        throw new Error('Preview Gate B/E network rejection error banner missing: ' + pvErrMsg.textContent);
+      }
       console.log('RUNTIME_OK');
     `;
 
@@ -871,7 +1116,7 @@ async function checkHermeticLifecycleGates() {
       g9Issues.length === 0,
       g9Issues.length
         ? g9Issues.join('; ')
-        : 'My Hub + VM DOM render (whats-new-banner open & dismissed) + legacy auto-migration + Skills + Updates ran cleanly with PATH="" (0 /tmp writes)'
+        : 'My Hub + Preview (A-F VM checks) + Skills + Updates ran cleanly with PATH="" (0 /tmp writes)'
     );
 
     // --- Gate 10: Clean 1-Command Uninstall (`--purge-data`) Preserving User Personal Skills ---

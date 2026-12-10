@@ -9,15 +9,25 @@
   'use strict';
 
   var deliverables = [];
+  var totalDeliverablesCount = 0;
+  var deliverablesCap = 50;
+  var deliverablesTruncated = false;
   var selectedKind = 'all';
   var searchQuery = '';
   var sortMode = 'newest';
   var dropdownOpen = false;
   var activeId = '';
   var activeDeliverable = null;
+  var renderedId = '';
+  var renderedMtimeMs = 0;
   var currentHtml = '';
   var lastSavedPath = '';
   var toastTimer = null;
+  var previewRequestSeq = 0;
+  var listRequestSeq = 0;
+  var lastAutoRefreshMs = 0;
+  var lastFailureContext = null;
+  var AUTO_REFRESH_THROTTLE_MS = 4000;
 
   var STARTERS = [
     {
@@ -269,6 +279,152 @@
     }
   }
 
+  function isLikelyRestartNetworkError(err) {
+    if (!err) return false;
+    var msg = String(err.message || err || '').toLowerCase();
+    var name = String(err.name || '').toLowerCase();
+    return (
+      msg.indexOf('failed to fetch') !== -1 ||
+      msg.indexOf('networkerror') !== -1 ||
+      msg.indexOf('load failed') !== -1 ||
+      msg.indexOf('econnrefused') !== -1 ||
+      msg.indexOf('fetch failed') !== -1 ||
+      name === 'typeerror'
+    );
+  }
+
+  function createSidecarError(status, message, restartLikely) {
+    var err = new Error(message || 'Request failed');
+    err.status = typeof status === 'number' ? status : 0;
+    err.restartLikely = Boolean(restartLikely);
+    return err;
+  }
+
+  function formatErrorReason(err) {
+    if (!err) return 'Unknown error';
+    if (typeof err === 'string') return err;
+    return err.message || String(err);
+  }
+
+  async function readSidecarJsonResponse(res) {
+    if (!res) {
+      throw createSidecarError(0, 'No response from Preview sidecar', true);
+    }
+    var status = typeof res.status === 'number' ? res.status : 0;
+    var restartStatus = status === 401 || status === 403 || status === 502 || status === 503;
+    var text = '';
+    try {
+      if (typeof res.text === 'function') {
+        text = await res.text();
+      } else if (typeof res.json === 'function') {
+        var jsonFallback = await res.json();
+        text = JSON.stringify(jsonFallback);
+      }
+    } catch (readErr) {
+      throw createSidecarError(
+        status,
+        (status ? 'HTTP ' + status + ' — ' : '') + ((readErr && readErr.message) || 'Failed to read response'),
+        restartStatus
+      );
+    }
+
+    var parsed = null;
+    if (text) {
+      try {
+        parsed = JSON.parse(text);
+      } catch (_) {
+        parsed = null;
+      }
+    }
+
+    if ((typeof res.ok === 'boolean' && !res.ok) || (parsed && parsed.ok === false)) {
+      var serverMsg = (parsed && parsed.error) || String(text || '').trim();
+      var fullMsg = status
+        ? 'HTTP ' + status + (serverMsg ? ' \u2014 ' + serverMsg : '')
+        : (serverMsg || 'Request failed');
+      throw createSidecarError(status, fullMsg, restartStatus);
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      var previewText = String(text || '').trim().slice(0, 120);
+      var nonJsonMsg =
+        (status ? 'HTTP ' + status + ' \u2014 ' : '') +
+        'Unexpected response' +
+        (previewText ? ': ' + previewText : '');
+      throw createSidecarError(status, nonJsonMsg, restartStatus);
+    }
+
+    return parsed;
+  }
+
+  function hideErrorBanner(kindFilterArg) {
+    if (kindFilterArg && lastFailureContext && lastFailureContext.kind !== kindFilterArg) {
+      return;
+    }
+    lastFailureContext = null;
+    var banner = document.getElementById('previewErrorBanner');
+    if (banner) banner.hidden = true;
+  }
+
+  function showErrorBanner(summaryMsg, ctx) {
+    var banner = document.getElementById('previewErrorBanner');
+    var badgeEl = document.getElementById('previewErrorBadge');
+    var msgEl = document.getElementById('previewErrorMessage');
+    var reconnectBtn = document.getElementById('reconnectPreviewBtn');
+    var retryBtn = document.getElementById('retryErrorBtn');
+    var err = ctx && ctx.err;
+    var status = err && typeof err.status === 'number' ? err.status : 0;
+    var restartLikely = Boolean((err && err.restartLikely) || (!status && isLikelyRestartNetworkError(err)));
+    lastFailureContext = ctx || null;
+
+    if (!banner || !msgEl) return;
+
+    if (badgeEl) {
+      if (status === 401 || status === 403) {
+        badgeEl.textContent = 'Preview Session Expired';
+      } else if (restartLikely) {
+        badgeEl.textContent = 'Preview Disconnected';
+      } else {
+        badgeEl.textContent = 'Preview Error';
+      }
+    }
+
+    var textOut = String(summaryMsg || 'Request failed');
+    if (restartLikely) {
+      textOut += ' Preview may have restarted with a new session token. Close and reopen Preview from Plugins to reconnect.';
+    }
+    msgEl.textContent = textOut;
+
+    if (reconnectBtn) {
+      var canToggle = Boolean(
+        restartLikely &&
+        window.sidecar &&
+        window.sidecar.ui &&
+        typeof window.sidecar.ui.toggleAuxPane === 'function'
+      );
+      reconnectBtn.hidden = !canToggle;
+    }
+    if (retryBtn) {
+      retryBtn.hidden = !lastFailureContext;
+    }
+    banner.hidden = false;
+  }
+
+  function hideUpdateBanner() {
+    var banner = document.getElementById('updateNoticeBanner');
+    if (banner) banner.hidden = true;
+  }
+
+  function showUpdateBanner(item) {
+    var banner = document.getElementById('updateNoticeBanner');
+    var textEl = document.getElementById('updateNoticeText');
+    if (!banner || !textEl || !item) return;
+    var stamp = formatRelativeStamp(getTimestampMs(item));
+    textEl.textContent =
+      'Newer version of "' + (item.title || item.id) + '" saved' + (stamp ? ' (' + stamp + ')' : '') + '. Reload when ready.';
+    banner.hidden = false;
+  }
+
   function updateSubtitleAndButtons() {
     var sub = document.getElementById('previewSubtitle');
     var openBrowserBtn = document.getElementById('openBrowserBtn');
@@ -280,13 +436,23 @@
     var clearBtn = document.getElementById('clearSearchBtn');
 
     var visible = filteredDeliverables();
+    var isTruncated = Boolean(deliverablesTruncated || totalDeliverablesCount > deliverables.length);
     if (finderBar) finderBar.hidden = deliverables.length === 0;
     if (pickerBtn) {
-      pickerBtn.textContent = 'All Artifacts (' + visible.length + ') \u25BE';
+      if (isTruncated) {
+        pickerBtn.textContent =
+          visible.length === deliverables.length
+            ? 'Newest ' + visible.length + ' of ' + totalDeliverablesCount + ' \u25BE'
+            : 'Showing ' + visible.length + ' of newest ' + deliverables.length + ' (' + totalDeliverablesCount + ' total) \u25BE';
+      } else {
+        pickerBtn.textContent = 'All Artifacts (' + visible.length + ') \u25BE';
+      }
       pickerBtn.setAttribute('aria-expanded', String(dropdownOpen));
     }
     if (searchIn && deliverables.length > 0) {
-      searchIn.placeholder = 'Search ' + deliverables.length + ' artifacts by title, type, or date...';
+      searchIn.placeholder = isTruncated
+        ? 'Search newest ' + deliverables.length + ' of ' + totalDeliverablesCount + ' artifacts...'
+        : 'Search ' + deliverables.length + ' artifacts by title, type, or date...';
     }
     if (clearBtn) {
       clearBtn.hidden = !String(searchQuery || '').trim();
@@ -297,11 +463,21 @@
         sub.textContent = 'Dashboards, 16:9 Slides & Branded Docs';
       } else {
         var latestStamp = activeDeliverable ? formatRelativeStamp(getTimestampMs(activeDeliverable)) : '';
-        sub.textContent =
-          deliverables.length +
-          (deliverables.length === 1 ? ' artifact' : ' artifacts') +
-          ' \u00B7 Newest first' +
-          (latestStamp ? ' \u00B7 Viewing: ' + latestStamp : '');
+        if (isTruncated) {
+          sub.textContent =
+            'Showing newest ' +
+            deliverables.length +
+            ' of ' +
+            totalDeliverablesCount +
+            ' artifacts' +
+            (latestStamp ? ' \u00B7 Viewing: ' + latestStamp : '');
+        } else {
+          sub.textContent =
+            deliverables.length +
+            (deliverables.length === 1 ? ' artifact' : ' artifacts') +
+            ' \u00B7 Newest first' +
+            (latestStamp ? ' \u00B7 Viewing: ' + latestStamp : '');
+        }
       }
     }
 
@@ -356,9 +532,10 @@
         activeDeliverable = d;
         dropdownOpen = false;
         hideSaveConfirmBanner();
+        hideUpdateBanner();
         renderDropdown();
         renderTabs();
-        loadSelectedPreview();
+        loadSelectedPreview(d.id);
       });
       menu.appendChild(item);
     });
@@ -404,7 +581,9 @@
         renderKindFilter();
         renderTabs();
         renderDropdown();
-        loadSelectedPreview();
+        if (filteredDeliverables().length > 0 && (activeId !== renderedId || !currentHtml)) {
+          loadSelectedPreview(activeId);
+        }
       });
       bar.appendChild(chip);
     });
@@ -421,6 +600,8 @@
 
     if (!visible.length) {
       activeDeliverable = null;
+      renderedId = '';
+      renderedMtimeMs = 0;
       currentHtml = '';
       if (empty) empty.hidden = false;
       if (frame) frame.hidden = true;
@@ -453,9 +634,10 @@
         activeId = d.id;
         activeDeliverable = d;
         hideSaveConfirmBanner();
+        hideUpdateBanner();
         renderTabs();
         renderDropdown();
-        loadSelectedPreview();
+        loadSelectedPreview(d.id);
       });
       bar.appendChild(btn);
     });
@@ -463,59 +645,165 @@
     updateSubtitleAndButtons();
   }
 
-  function loadSelectedPreview() {
+  function loadSelectedPreview(explicitId) {
     var empty = document.getElementById('emptyState');
     var frame = document.getElementById('previewFrame');
     var visible = filteredDeliverables();
-    if (!visible.length || !activeId || !frame) return;
+    var targetId = String(explicitId || activeId || '');
+    if (!visible.length || !targetId || !frame) return Promise.resolve(false);
 
-    sidecarFetch('/api/render', {
+    var requestedMeta =
+      visible.find(function (d) { return d.id === targetId; }) ||
+      deliverables.find(function (d) { return d.id === targetId; }) ||
+      activeDeliverable;
+    var seq = ++previewRequestSeq;
+
+    return sidecarFetch('/api/render', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: activeId })
+      body: JSON.stringify({ id: targetId })
     })
-      .then(function (r) { return r.json(); })
+      .then(readSidecarJsonResponse)
       .then(function (data) {
-        if (!data || !data.ok) return;
+        if (seq !== previewRequestSeq) return false;
+        var loadedDeliverable = data.deliverable || requestedMeta || activeDeliverable;
+        activeId = (loadedDeliverable && loadedDeliverable.id) || targetId;
+        activeDeliverable = loadedDeliverable;
+        renderedId = activeId;
+        renderedMtimeMs = getTimestampMs(loadedDeliverable);
         currentHtml = data.html || '';
-        activeDeliverable = data.deliverable || activeDeliverable;
         if (empty) empty.hidden = true;
         frame.hidden = false;
         frame.srcdoc = currentHtml;
-        updateSubtitleAndButtons();
+        hideErrorBanner('render');
+        hideUpdateBanner();
+        renderTabs();
+        renderDropdown();
+        return true;
       })
-      .catch(function () {});
+      .catch(function (err) {
+        if (seq !== previewRequestSeq) return false;
+        var reason = formatErrorReason(err);
+        var requestedTitle = (requestedMeta && (requestedMeta.title || requestedMeta.id)) || targetId;
+        var visibleAfter = filteredDeliverables();
+        var fallbackMatch = renderedId && currentHtml
+          ? visibleAfter.find(function (d) { return d.id === renderedId; })
+          : null;
+        if (fallbackMatch) {
+          activeId = fallbackMatch.id;
+          activeDeliverable = fallbackMatch;
+          renderTabs();
+          renderDropdown();
+          showErrorBanner(
+            'Could not load "' + requestedTitle + '" (' + reason + '). Still showing "' + (fallbackMatch.title || fallbackMatch.id) + '".',
+            { kind: 'render', targetId: targetId, err: err }
+          );
+        } else {
+          renderedId = '';
+          renderedMtimeMs = 0;
+          currentHtml = '';
+          frame.hidden = true;
+          if (empty) empty.hidden = false;
+          updateSubtitleAndButtons();
+          showErrorBanner(
+            'Could not load "' + requestedTitle + '" (' + reason + ').',
+            { kind: 'render', targetId: targetId, err: err }
+          );
+        }
+        return false;
+      });
   }
 
-  function fetchDeliverables(isManualRefresh) {
+  function fetchDeliverables(modeArg) {
+    var mode = modeArg === true ? 'manual' : (modeArg === false || !modeArg ? 'init' : String(modeArg));
+    var seq = ++listRequestSeq;
+    if (mode === 'manual' || mode === 'init') {
+      lastAutoRefreshMs = Date.now();
+    }
+
     return sidecarFetch('/api/deliverables')
-      .then(function (r) { return r.json(); })
+      .then(readSidecarJsonResponse)
       .then(function (data) {
-        if (!data || !data.ok) return;
-        var prevTopId = deliverables.length > 0 ? deliverables[0].id : '';
-        deliverables = Array.isArray(data.deliverables) ? data.deliverables : [];
-        // Auto-jump to newest deliverable when a brand-new artifact appears on Refresh
-        if (deliverables.length > 0 && (!activeId || (isManualRefresh && deliverables[0].id !== prevTopId))) {
-          activeId = deliverables[0].id;
+        if (seq !== listRequestSeq) return false;
+        var nextList = Array.isArray(data.deliverables) ? data.deliverables : [];
+        deliverables = nextList;
+        totalDeliverablesCount = typeof data.totalCount === 'number' ? data.totalCount : nextList.length;
+        deliverablesCap = typeof data.cap === 'number' && data.cap > 0 ? data.cap : 50;
+        deliverablesTruncated = Boolean(data.truncated) || totalDeliverablesCount > nextList.length;
+
+        var hasSelection = Boolean(activeId && deliverables.some(function (d) { return d.id === activeId; }));
+        if (!hasSelection) {
+          activeId = deliverables.length > 0 ? deliverables[0].id : '';
         }
         if (selectedKind !== 'all' && !deliverables.some(function (d) { return d.kind === selectedKind; })) {
           selectedKind = 'all';
         }
+
+        hideErrorBanner('list');
         renderKindFilter();
         renderTabs();
         renderDropdown();
+
         if (deliverables.length > 0) {
-          loadSelectedPreview();
+          var selectedItem = deliverables.find(function (d) { return d.id === activeId; }) || deliverables[0];
+          var selectedTs = getTimestampMs(selectedItem);
+          var needsRender = !hasSelection || renderedId !== activeId || !currentHtml;
+
+          if (mode === 'auto') {
+            if (needsRender) {
+              loadSelectedPreview(activeId);
+            } else if (renderedMtimeMs > 0 && selectedTs > renderedMtimeMs) {
+              showUpdateBanner(selectedItem);
+            }
+          } else if (mode === 'manual') {
+            hideUpdateBanner();
+            loadSelectedPreview(activeId);
+          } else if (needsRender) {
+            loadSelectedPreview(activeId);
+          }
+        } else {
+          renderedId = '';
+          renderedMtimeMs = 0;
+          currentHtml = '';
+          hideUpdateBanner();
         }
-        if (isManualRefresh) {
+
+        if (mode === 'manual') {
+          var countLabel = deliverablesTruncated
+            ? 'Showing newest ' + deliverables.length + ' of ' + totalDeliverablesCount + ' artifacts'
+            : deliverables.length + (deliverables.length === 1 ? ' artifact' : ' artifacts') + ' sorted newest first';
           showToast(
             deliverables.length > 0
-              ? 'Refreshed — ' + deliverables.length + ' artifacts sorted newest first'
+              ? 'Refreshed \u2014 ' + countLabel
               : 'No HTML deliverables found yet'
           );
         }
+        return true;
       })
-      .catch(function () {});
+      .catch(function (err) {
+        if (seq !== listRequestSeq) return false;
+        var reason = formatErrorReason(err);
+        showErrorBanner(
+          'Could not refresh deliverable list (' + reason + ').',
+          { kind: 'list', mode: mode, err: err }
+        );
+        if (mode === 'manual') {
+          showToast('Refresh failed: ' + reason);
+        }
+        return false;
+      });
+  }
+
+  function maybeAutoRefresh() {
+    if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') {
+      return;
+    }
+    var now = Date.now();
+    if (now - lastAutoRefreshMs < AUTO_REFRESH_THROTTLE_MS) {
+      return;
+    }
+    lastAutoRefreshMs = now;
+    fetchDeliverables('auto');
   }
 
   // Returns true only when the host actually handed back a window. window.open(..., 'noopener') always
@@ -630,14 +918,65 @@
       dismissSaveBtn.addEventListener('click', hideSaveConfirmBanner);
     }
 
+    var dismissErrBtn = document.getElementById('dismissErrorBannerBtn');
+    if (dismissErrBtn) {
+      dismissErrBtn.addEventListener('click', function () {
+        hideErrorBanner();
+      });
+    }
+
+    var retryErrBtn = document.getElementById('retryErrorBtn');
+    if (retryErrBtn) {
+      retryErrBtn.addEventListener('click', function () {
+        var ctx = lastFailureContext;
+        if (ctx && ctx.kind === 'render') {
+          loadSelectedPreview(ctx.targetId || activeId);
+        } else {
+          fetchDeliverables('manual');
+        }
+      });
+    }
+
+    var reconnectBtn = document.getElementById('reconnectPreviewBtn');
+    if (reconnectBtn) {
+      reconnectBtn.addEventListener('click', function () {
+        if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.toggleAuxPane === 'function') {
+          try {
+            window.sidecar.ui.toggleAuxPane({
+              tabType: 'sidecarView',
+              uri: 'sidecar://agy-design-studio/agy-design-preview/'
+            });
+            showToast('Requested Preview reconnect — if the pane does not reload, close and reopen Preview from Plugins.');
+          } catch (_) {
+            showToast('Close and reopen Preview from Plugins to reconnect.');
+          }
+        } else {
+          showToast('Close and reopen Preview from Plugins to reconnect.');
+        }
+      });
+    }
+
+    var reloadUpdatedBtn = document.getElementById('reloadUpdatedBtn');
+    if (reloadUpdatedBtn) {
+      reloadUpdatedBtn.addEventListener('click', function () {
+        hideUpdateBanner();
+        loadSelectedPreview(renderedId || activeId);
+      });
+    }
+
+    var dismissUpdateBtn = document.getElementById('dismissUpdateBannerBtn');
+    if (dismissUpdateBtn) {
+      dismissUpdateBtn.addEventListener('click', hideUpdateBanner);
+    }
+
     var searchIn = document.getElementById('artifactSearchInput');
     if (searchIn) {
       searchIn.addEventListener('input', function () {
         searchQuery = searchIn.value || '';
         renderTabs();
         renderDropdown();
-        if (filteredDeliverables().length > 0) {
-          loadSelectedPreview();
+        if (filteredDeliverables().length > 0 && (activeId !== renderedId || !currentHtml)) {
+          loadSelectedPreview(activeId);
         }
       });
     }
@@ -649,8 +988,8 @@
         if (searchIn) searchIn.value = '';
         renderTabs();
         renderDropdown();
-        if (filteredDeliverables().length > 0) {
-          loadSelectedPreview();
+        if (filteredDeliverables().length > 0 && (activeId !== renderedId || !currentHtml)) {
+          loadSelectedPreview(activeId);
         }
         if (searchIn) searchIn.focus();
       });
@@ -702,7 +1041,15 @@
       }
     });
 
-    fetchDeliverables(false);
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', maybeAutoRefresh);
+    }
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', maybeAutoRefresh);
+    }
+
+    lastAutoRefreshMs = Date.now();
+    fetchDeliverables('init');
   }
 
   if (document.readyState === 'loading') {

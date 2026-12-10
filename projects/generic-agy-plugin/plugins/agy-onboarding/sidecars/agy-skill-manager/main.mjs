@@ -779,9 +779,9 @@ async function buildFullState() {
     suiteVersion: (() => {
       try {
         const pj = __parseJsonNoBom(fs.readFileSync(path.resolve(__dirname, '..', '..', 'plugin.json'), 'utf-8'));
-        return (pj && pj.version) || '2.2.1';
+        return (pj && pj.version) || '2.2.2';
       } catch {
-        return '2.2.1';
+        return '2.2.2';
       }
     })(),
     personalSkillsRoot: getPersonalSkillsRoot(),
