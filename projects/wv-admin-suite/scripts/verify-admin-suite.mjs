@@ -76,8 +76,8 @@ recordGate(4, 'Tag-Pinned Installers & Zero Primitive Grants', badScripts.length
 const pj = JSON.parse(fs.readFileSync(path.join(SUITE_ROOT, 'plugins/wv-admin-center/plugin.json'), 'utf-8'));
 const vm = JSON.parse(fs.readFileSync(path.join(SUITE_ROOT, 'version-manifest.json'), 'utf-8'));
 const html = fs.readFileSync(path.join(SUITE_ROOT, 'plugins/wv-admin-center/sidecars/wv-admin-center/index.html'), 'utf-8');
-const wmOk = pj.author?.name === 'Peter Fisher' && vm.provenance?.watermarkId === 'PF-WV-ADMIN' && html.includes('PF-WV-ADMIN &middot; v1.6.0');
-recordGate(5, '4-Layer Provenance Watermark', wmOk, `author=${pj.author?.name}, watermark=${vm.provenance?.watermarkId}, footer=${html.includes('PF-WV-ADMIN &middot; v1.6.0')}`);
+const wmOk = pj.author?.name === 'Peter Fisher' && vm.provenance?.watermarkId === 'PF-WV-ADMIN' && html.includes('PF-WV-ADMIN &middot; v1.6.1');
+recordGate(5, '4-Layer Provenance Watermark', wmOk, `author=${pj.author?.name}, watermark=${vm.provenance?.watermarkId}, footer=${html.includes('PF-WV-ADMIN &middot; v1.6.1')}`);
 
 // Gate 6: Standardized Apache 2.0 Disclaimer + Creator Line in every README
 const badReadmes = readmeFiles.filter((f) => {
@@ -128,11 +128,35 @@ if (fs.existsSync(zipPath) && fs.existsSync(shaPath)) {
       if (!fs.existsSync(fp) || sha256File(fp) !== expHash) manifestMismatches += 1;
     }
   }
-  archiveOk = expectedZipSha === actualZipSha && manifestMismatches === 0 && checkedFiles > 0;
-  archiveDetail = `zipSha=${expectedZipSha === actualZipSha ? 'MATCH' : 'MISMATCH'} (${actualZipSha.slice(0, 12)}...), manifestFiles=${checkedFiles}, mismatches=${manifestMismatches}`;
+  const rootManifest = vm.pluginRootManifest || {};
+  const rootKeysOk = Object.keys(rootManifest).includes('README.md') && Object.keys(rootManifest).includes('plugin.json') && Object.keys(rootManifest).every((k) => k === 'README.md' || k === 'plugin.json');
+  for (const [relFile, expHash] of Object.entries(rootManifest)) {
+    const fp = path.join(SUITE_ROOT, 'plugins', 'wv-admin-center', relFile);
+    checkedFiles += 1;
+    if (!fs.existsSync(fp) || sha256File(fp) !== expHash) manifestMismatches += 1;
+  }
+  archiveOk = expectedZipSha === actualZipSha && manifestMismatches === 0 && checkedFiles > 0 && rootKeysOk;
+  archiveDetail = `zipSha=${expectedZipSha === actualZipSha ? 'MATCH' : 'MISMATCH'} (${actualZipSha.slice(0, 12)}...), manifestFiles=${checkedFiles}, rootKeys=${rootKeysOk}, mismatches=${manifestMismatches}`;
 }
 recordGate(9, 'Zip Archive & Manifest SHA-256 Integrity', archiveOk, archiveDetail);
 
+// Gate 10: No dot-prefixed path segments in skillManifest, sidecarManifest, or pluginRootManifest
+const dotPaths = [];
+for (const entry of Object.values(vm.skillManifest || {})) {
+  for (const relFile of Object.keys(entry.files || {})) {
+    if (relFile.split('/').some((seg) => seg.startsWith('.'))) dotPaths.push(`${entry.skill}/${relFile}`);
+  }
+}
+for (const [scKey, entry] of Object.entries(vm.sidecarManifest || {})) {
+  for (const relFile of Object.keys(entry.files || {})) {
+    if (relFile.split('/').some((seg) => seg.startsWith('.'))) dotPaths.push(`sidecar:${scKey}/${relFile}`);
+  }
+}
+for (const relFile of Object.keys(vm.pluginRootManifest || {})) {
+  if (relFile.split('/').some((seg) => seg.startsWith('.'))) dotPaths.push(`root:${relFile}`);
+}
+recordGate(10, 'Zero Dot-File Segments in Manifest Paths', dotPaths.length === 0, dotPaths.length ? `Dot paths found: ${dotPaths.join(', ')}` : 'All manifest path segments compatible with incremental-sync SAFE_SEG_RE');
+
 console.log('----------------------------------------------------------------------');
-console.log(passedAll ? 'ALL 9/9 ADMIN SUITE GATES PASSED.' : 'ADMIN SUITE AUDIT FAILED.');
+console.log(passedAll ? 'ALL 10/10 ADMIN SUITE GATES PASSED.' : 'ADMIN SUITE AUDIT FAILED.');
 process.exit(passedAll ? 0 : 1);

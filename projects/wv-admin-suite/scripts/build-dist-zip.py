@@ -9,8 +9,8 @@ DIST_DIR = SUITE_ROOT / "dist"
 ZIP_PATH = DIST_DIR / "wv-admin-suite.zip"
 SHA_PATH = DIST_DIR / "wv-admin-suite.zip.sha256"
 MANIFEST_PATH = SUITE_ROOT / "version-manifest.json"
-VERSION = "1.6.0"
-RELEASE_TAG = "wv-admin-v1.6.0"
+VERSION = "1.6.1"
+RELEASE_TAG = "wv-admin-v1.6.1"
 
 
 def sha256_file(path: Path) -> str:
@@ -45,6 +45,11 @@ def update_manifest() -> None:
             "sidecar": sc_dir.name,
             "files": files,
         }
+    plugin_root_manifest = {}
+    for root_name in ("README.md", "plugin.json"):
+        rf = plugin_root / root_name
+        if rf.is_file():
+            plugin_root_manifest[root_name] = sha256_file(rf)
     manifest = {
         "suite": "wv-admin-suite",
         "suiteVersion": VERSION,
@@ -57,6 +62,7 @@ def update_manifest() -> None:
         },
         "skillManifest": skill_manifest,
         "sidecarManifest": sidecar_manifest,
+        "pluginRootManifest": plugin_root_manifest,
     }
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
