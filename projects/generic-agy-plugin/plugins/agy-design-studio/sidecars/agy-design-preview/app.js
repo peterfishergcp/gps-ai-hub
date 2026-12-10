@@ -202,15 +202,42 @@
   function showSaveConfirmBanner(savedPath, fileName, customTip) {
     lastSavedPath = String(savedPath || '');
     var banner = document.getElementById('saveConfirmBanner');
+    var badgeEl = document.getElementById('saveConfirmBadge');
     var pathEl = document.getElementById('saveConfirmPath');
     var tipEl = document.getElementById('saveConfirmTip');
+    var copyBtn = document.getElementById('copySavedPathBtn');
+    var hostBtn = document.getElementById('saveHostDownloadsBtn');
     if (!banner || !pathEl) return;
+    if (badgeEl) badgeEl.textContent = '\u2713 Saved to Downloads';
     pathEl.textContent = lastSavedPath || ('Downloads/' + (fileName || 'deliverable.html'));
     if (tipEl) {
       tipEl.textContent =
         customTip ||
         'Open Finder / File Explorer \u2192 Downloads and double-click to view or print in Chrome, Safari, or Edge.';
     }
+    if (copyBtn) copyBtn.hidden = false;
+    if (hostBtn) hostBtn.hidden = true;
+    banner.hidden = false;
+  }
+
+  function showBrowserDownloadBanner(fileName, customTip) {
+    lastSavedPath = '';
+    var banner = document.getElementById('saveConfirmBanner');
+    var badgeEl = document.getElementById('saveConfirmBadge');
+    var pathEl = document.getElementById('saveConfirmPath');
+    var tipEl = document.getElementById('saveConfirmTip');
+    var copyBtn = document.getElementById('copySavedPathBtn');
+    var hostBtn = document.getElementById('saveHostDownloadsBtn');
+    if (!banner || !pathEl) return;
+    if (badgeEl) badgeEl.textContent = '\u2713 Download started in your browser';
+    pathEl.textContent = fileName || 'deliverable.html';
+    if (tipEl) {
+      tipEl.textContent =
+        customTip ||
+        'Check your browser Downloads (Cmd+J / Ctrl+J). If needed, use Save to Host ~/Downloads to write a copy on the sidecar host.';
+    }
+    if (copyBtn) copyBtn.hidden = true;
+    if (hostBtn) hostBtn.hidden = false;
     banner.hidden = false;
   }
 
@@ -528,6 +555,17 @@
     return false;
   }
 
+  function handleSaveToDownloads(customTip) {
+    if (!activeId) return Promise.resolve(false);
+    if (openInUnsandboxedTab('/download?id=' + encodeURIComponent(activeId))) {
+      var fileName = (activeDeliverable && (activeDeliverable.fileName || activeDeliverable.subtitle)) || 'deliverable.html';
+      showBrowserDownloadBanner(fileName, customTip);
+      showToast('Download started in your browser: ' + fileName);
+      return Promise.resolve(true);
+    }
+    return saveToUserDownloads(customTip);
+  }
+
   function handleOpenInBrowser() {
     if (!activeId) return;
     if (openInUnsandboxedTab('/api/raw?id=' + encodeURIComponent(activeId))) {
@@ -561,6 +599,13 @@
     var saveBtn = document.getElementById('saveDownloadsBtn');
     if (saveBtn) {
       saveBtn.addEventListener('click', function () {
+        handleSaveToDownloads();
+      });
+    }
+
+    var saveHostBtn = document.getElementById('saveHostDownloadsBtn');
+    if (saveHostBtn) {
+      saveHostBtn.addEventListener('click', function () {
         saveToUserDownloads();
       });
     }
@@ -646,14 +691,14 @@
       if (!frame || ev.source !== frame.contentWindow) return;
       if (!ev.data || (ev.data.type !== 'agy-preview-action' && ev.data.type !== 'wv-preview-action')) return;
       if (ev.data.action === 'print') {
-        saveToUserDownloads('Saved to Downloads — open in Chrome, Safari, or Edge and press Cmd+P / Ctrl+P to print or save as PDF.');
+        handleSaveToDownloads('Download started in your browser (or saved to Downloads) — open and press Cmd+P / Ctrl+P to print or save as PDF.');
       } else if (
         ev.data.action === 'save-downloads' ||
         ev.data.action === 'open' ||
         ev.data.action === 'open-or-save' ||
         ev.data.action === 'download'
       ) {
-        saveToUserDownloads();
+        handleSaveToDownloads();
       }
     });
 

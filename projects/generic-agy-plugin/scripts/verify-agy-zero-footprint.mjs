@@ -753,7 +753,7 @@ async function checkHermeticLifecycleGates() {
               text: async () => '{}',
               json: async () => ({
                 ok: true,
-                suiteVersion: '2.2.0',
+                suiteVersion: '2.2.1',
                 clawyMascotDataUri: 'data:image/png;base64,AA==',
                 categories: [{
                   scope: 'suite',

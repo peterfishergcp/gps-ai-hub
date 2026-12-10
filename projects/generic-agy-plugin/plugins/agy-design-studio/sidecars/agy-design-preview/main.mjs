@@ -587,6 +587,135 @@ app.api('/api/raw', (data) => {
   });
 }, 'GET');
 
+const DOWNLOAD_HELPER_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
+};
+
+function buildDownloadHelperHtml() {
+  return [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head>',
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<title>Downloading Deliverable...</title>',
+    '<style>',
+    'body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;}',
+    '.card{max-width:460px;width:100%;background:#ffffff;border:1px solid #cbd5e1;border-top:4px solid #053254;border-radius:14px;padding:22px;box-shadow:0 12px 32px rgba(15,23,42,0.08);}',
+    'h1{margin:0 0 8px;font-size:18px;font-weight:700;color:#053254;}',
+    'p{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:#475569;}',
+    'code{display:block;padding:8px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:12px;word-break:break-all;margin-bottom:14px;color:#0f172a;}',
+    '.actions{display:flex;gap:8px;flex-wrap:wrap;}',
+    'button{border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;}',
+    'button.pri{background:#053254;border-color:#053254;color:#ffffff;}',
+    '@media (prefers-color-scheme:dark){body{background:#111317;color:#e8eaed;}.card{background:#1b1d22;border-color:#2f333c;border-top-color:#8ab4f8;}h1{color:#e8eaed;}p{color:#9aa0a6;}code{background:#24272e;border-color:#353a45;color:#e8eaed;}button{background:#24272e;border-color:#3c424f;color:#e8eaed;}button.pri{background:#8ab4f8;border-color:#8ab4f8;color:#062e6f;}}',
+    '</style>',
+    '</head>',
+    '<body>',
+    '<div id="dlRoot"></div>',
+    '<script>',
+    '(function(){',
+    '"use strict";',
+    'var root=document.getElementById("dlRoot");',
+    'function mk(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n;}',
+    'var card=mk("div","card");',
+    'var heading=mk("h1","","Preparing download...");',
+    'var statusEl=mk("p","","Fetching standalone HTML from sidecar.");',
+    'var fileCode=mk("code","","deliverable.html");',
+    'fileCode.hidden=true;',
+    'var actions=mk("div","actions");',
+    'var againBtn=mk("button","pri","Download Again");',
+    'againBtn.type="button";',
+    'againBtn.hidden=true;',
+    'var closeBtn=mk("button","","Close Tab");',
+    'closeBtn.type="button";',
+    'closeBtn.addEventListener("click",function(){try{window.close();}catch(_){}});',
+    'actions.appendChild(againBtn);',
+    'actions.appendChild(closeBtn);',
+    'card.appendChild(heading);card.appendChild(statusEl);card.appendChild(fileCode);card.appendChild(actions);',
+    'if(root)root.appendChild(card);',
+    'var params=new URLSearchParams(window.location.search);',
+    'var id=(params.get("id")||"").trim();',
+    'try{window.history.replaceState(null,"",window.location.pathname);}catch(_){}',
+    'if(!/^[a-z0-9][a-z0-9_-]*$/.test(id)){heading.textContent="Invalid download link";statusEl.textContent="Missing or invalid deliverable ID.";return;}',
+    'var cachedBlob=null;var resolvedName="deliverable.html";var autoCloseTimer=null;',
+    'function parseName(hdr){',
+    '  if(!hdr)return "";',
+    '  var m=hdr.match(/filename="([^"]+)"/i)||hdr.match(/filename=([^;\\s]+)/i);',
+    '  if(!m||!m[1])return "";',
+    '  return m[1].replace(/[^a-zA-Z0-9._-]+/g,"-").replace(/^-+|-+$/g,"");',
+    '}',
+    'function triggerBlobDownload(blob,name){',
+    '  var url=URL.createObjectURL(blob);',
+    '  var a=document.createElement("a");',
+    '  a.href=url;',
+    '  a.download=name||"deliverable.html";',
+    '  a.style.display="none";',
+    '  document.body.appendChild(a);',
+    '  a.click();',
+    '  if(a.remove)a.remove();else if(a.parentNode)a.parentNode.removeChild(a);',
+    '  setTimeout(function(){URL.revokeObjectURL(url);},1500);',
+    '}',
+    'againBtn.addEventListener("click",function(){',
+    '  if(autoCloseTimer){clearTimeout(autoCloseTimer);autoCloseTimer=null;}',
+    '  if(cachedBlob)triggerBlobDownload(cachedBlob,resolvedName);',
+    '});',
+    'fetch("/api/download?id="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store"})',
+    '.then(function(res){',
+    '  if(!res.ok)throw new Error("HTTP "+res.status);',
+    '  var cd=res.headers&&res.headers.get?res.headers.get("Content-Disposition"):"";',
+    '  resolvedName=parseName(cd)||"deliverable.html";',
+    '  return res.blob();',
+    '})',
+    '.then(function(blob){',
+    '  cachedBlob=blob;',
+    '  fileCode.textContent=resolvedName;',
+    '  fileCode.hidden=false;',
+    '  againBtn.hidden=false;',
+    '  triggerBlobDownload(blob,resolvedName);',
+    '  heading.textContent="Download started";',
+    '  statusEl.textContent="Check your browser Downloads folder (Cmd+J / Ctrl+J). This tab closes automatically.";',
+    '  autoCloseTimer=setTimeout(function(){try{window.close();}catch(_){}},1500);',
+    '})',
+    '.catch(function(err){',
+    '  heading.textContent="Download failed";',
+    '  statusEl.textContent="Could not download deliverable ("+(err&&err.message?err.message:"network error")+").";',
+    '});',
+    '})();',
+    '</script>',
+    '</body>',
+    '</html>',
+  ].join('\n');
+}
+
+app.api('/download', (data) => {
+  const id = String((data && data.id) || '').trim();
+  if (!id || !SAFE_ID_RE.test(id)) {
+    return new Response('Invalid deliverable ID', {
+      status: 400,
+      contentType: 'text/plain; charset=utf-8',
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    });
+  }
+  const result = renderDeliverableById(id);
+  if (!result) {
+    return new Response('Deliverable not found', {
+      status: 404,
+      contentType: 'text/plain; charset=utf-8',
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    });
+  }
+  return new Response(buildDownloadHelperHtml(), {
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    headers: DOWNLOAD_HELPER_HEADERS,
+  });
+}, 'GET');
+
 app.api('/api/download', (data) => {
   const id = String((data && data.id) || '').trim();
   const result = renderDeliverableById(id);
@@ -599,6 +728,9 @@ app.api('/api/download', (data) => {
     contentType: 'text/html; charset=utf-8',
     headers: {
       'Content-Disposition': `attachment; filename="${safeName}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "sandbox; default-src 'none'",
     },
   });
 }, 'GET');
