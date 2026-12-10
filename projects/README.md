@@ -30,6 +30,14 @@ Welcome to the **Google Cloud Public Sector AI Hub** reference architecture cata
 
 ---
 
+## 🏆 Partner Work Evaluator (`./partner-work-evaluator`)
+
+- 🎯 **[Dual-Layer, 6-Pillar Partner Assessment Skill & Interactive Scoring Dashboard (`partner-work-evaluator`)](./partner-work-evaluator)**:
+  - Portable zero-dependency **`SKILL.md`** and interactive **6-Metric HTML Scoring Dashboard** combining **Lens 1** (blind side-by-side dual-model qualitative technical review across **Geospatial**, **Application Modernization**, **Security / Identity / Agent Management**, **Infrastructure**, **Data Analytics**, and **AI**) with **Lens 2** (customizable business impact & customer value signals enforced by a `50%` anti-hype verification cap on `[SELF-REPORTED]` claims).
+  - Ships with a **one-prompt Google Antigravity command**, 4 rendered dashboard screenshots, and 2 complete sample partner packets + offline interactive dashboards (**AI + Geospatial** `75/100` and **Data Analytics + Security** `89/100`).
+
+---
+
 ## 🛠️ Google Antigravity Hands-On Workshop Starter (`./AGY Website Workshop`)
 
 - 🚀 **[Enterprise & Public Sector Hands-On Workshop Starter (`AGENTS.md` + `agy` CLI + Vertex AI ADC)](./AGY%20Website%20Workshop)**:
