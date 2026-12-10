@@ -58,11 +58,12 @@
 
     <div class="save-confirm-banner" id="saveConfirmBanner" role="status" aria-live="polite" hidden>
       <div class="save-confirm-main">
-        <span class="save-confirm-badge">✓ Saved to Downloads</span>
+        <span class="save-confirm-badge" id="saveConfirmBadge">✓ Saved to Downloads</span>
         <code class="save-confirm-path" id="saveConfirmPath"></code>
         <span class="save-confirm-tip" id="saveConfirmTip">Open Finder / File Explorer → Downloads and double-click to view or print in Chrome, Safari, or Edge.</span>
       </div>
       <div class="save-confirm-actions">
+        <button type="button" class="btn-secondary save-confirm-btn" id="saveToHostBtn" hidden>Save to Host ~/Downloads</button>
         <button type="button" class="btn-secondary save-confirm-btn" id="copySavedPathBtn">Copy Path</button>
         <button type="button" class="btn-secondary save-confirm-btn" id="dismissSaveBannerBtn" aria-label="Dismiss notice">×</button>
       </div>
@@ -80,9 +81,9 @@
     </div>
     <iframe id="previewFrame" class="preview-frame" title="Rendered Visual Deliverable Preview" sandbox="allow-scripts allow-forms allow-downloads allow-modals allow-popups" hidden></iframe>
   </main>
-    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="wv-antigravity-suite" data-version="2.5.0" style="padding:6px 14px;font-size:11px;color:var(--tv-muted-fg,var(--pv-muted,var(--muted-foreground,#64748b)));border-top:1px solid var(--tv-border,var(--pv-border,var(--border,rgba(148,163,184,0.22))));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
+    <footer class="pf-provenance-footer" data-origin="pf-gps-ai-hub" data-suite="wv-antigravity-suite" data-version="2.5.1" style="padding:6px 14px;font-size:11px;color:var(--tv-muted-fg,var(--pv-muted,var(--muted-foreground,#64748b)));border-top:1px solid var(--tv-border,var(--pv-border,var(--border,rgba(148,163,184,0.22))));display:flex;justify-content:space-between;align-items:center;opacity:0.78;flex-shrink:0;">
       <span>Created by Peter Fisher &middot; github.com/peterfishergcp/gps-ai-hub</span>
-      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-WV-SUITE &middot; v2.5.0</span>
+      <span style="font-size:11px;font-weight:500;letter-spacing:0.02em;">PF-WV-SUITE &middot; v2.5.1</span>
     </footer>
 
   <div class="toast" id="statusToast" hidden></div>

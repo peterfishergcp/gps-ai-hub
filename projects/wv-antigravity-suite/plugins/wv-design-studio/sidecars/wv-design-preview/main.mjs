@@ -587,11 +587,243 @@ app.api('/api/raw', (data) => {
   });
 }, 'GET');
 
+function buildDownloadHelperHeaders(nonce) {
+  return {
+    'Content-Security-Policy':
+      `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-store',
+  };
+}
+
+function buildDownloadHelperHtml(nonce, serverError) {
+  const initialErrorJson = JSON.stringify(serverError ? String(serverError) : '');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Deliverable — WV Preview</title>
+  <style nonce="${nonce}">
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      font-family: "Google Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #131314; color: #e3e3e3; }
+      .dl-card { background: #1e1f22 !important; border-color: #34363a !important; }
+      .dl-btn { background: #242629 !important; color: #e3e3e3 !important; border-color: #3c4043 !important; }
+      .dl-btn.pri { background: #a8c7fa !important; color: #062e6f !important; border-color: #a8c7fa !important; }
+      .dl-muted { color: #9aa0a6 !important; }
+    }
+    .dl-card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-top: 4px solid #053254;
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+    }
+    .dl-title { margin: 0 0 8px; font-size: 17px; font-weight: 600; }
+    .dl-status { margin: 0 0 16px; font-size: 13.5px; line-height: 1.5; }
+    .dl-muted { margin: 0 0 16px; font-size: 12px; color: #64748b; }
+    .dl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dl-btn {
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .dl-btn.pri { background: #053254; border-color: #053254; color: #ffffff; }
+    .dl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <main id="dlRoot"></main>
+  <script nonce="${nonce}">
+    (function () {
+      'use strict';
+      var SAFE_ID = /^[a-z0-9][a-z0-9_-]*$/;
+      var serverError = ${initialErrorJson};
+      var params = new URLSearchParams(window.location.search || '');
+      var activeId = (params.get('id') || '').trim();
+      try {
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', window.location.pathname || '/download');
+        }
+      } catch (_) {}
+
+      var root = document.getElementById('dlRoot');
+      var card = document.createElement('section');
+      card.className = 'dl-card';
+      var heading = document.createElement('h1');
+      heading.className = 'dl-title';
+      heading.textContent = 'WV Preview — Browser Download';
+      var statusEl = document.createElement('p');
+      statusEl.className = 'dl-status';
+      statusEl.id = 'dlStatus';
+      statusEl.textContent = serverError || 'Preparing your HTML deliverable download...';
+      var tipEl = document.createElement('p');
+      tipEl.className = 'dl-muted';
+      tipEl.textContent = 'Check your browser Downloads (Cmd+J on Mac / Ctrl+J on Windows) if the save bar stays hidden.';
+      var actions = document.createElement('div');
+      actions.className = 'dl-actions';
+      var againBtn = document.createElement('button');
+      againBtn.type = 'button';
+      againBtn.id = 'dlAgainBtn';
+      againBtn.className = 'dl-btn pri';
+      againBtn.textContent = 'Download Again';
+      againBtn.disabled = true;
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.id = 'dlCloseBtn';
+      closeBtn.className = 'dl-btn';
+      closeBtn.textContent = 'Close Tab';
+      closeBtn.addEventListener('click', function () {
+        try { window.close(); } catch (_) {}
+      });
+      actions.appendChild(againBtn);
+      actions.appendChild(closeBtn);
+      card.appendChild(heading);
+      card.appendChild(statusEl);
+      card.appendChild(tipEl);
+      card.appendChild(actions);
+      if (root) root.appendChild(card);
+
+      if (serverError) return;
+      if (!activeId || !SAFE_ID.test(activeId)) {
+        statusEl.textContent = 'Invalid or missing deliverable ID.';
+        return;
+      }
+
+      var cachedBlob = null;
+      var cachedFileName = activeId + '.html';
+
+      function parseFilename(disposition) {
+        var raw = String(disposition || '');
+        var match = raw.match(/filename\\*?=(?:UTF-8''|")?([^";\\r\\n]+)"?/i);
+        var candidate = match && match[1] ? match[1].trim() : '';
+        if (candidate) {
+          try { candidate = decodeURIComponent(candidate); } catch (_) {}
+          candidate = candidate.replace(/^.*[\\\\/]/, '').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+        }
+        if (!candidate || candidate === '.html') candidate = activeId + '.html';
+        if (!/\\.html$/i.test(candidate)) candidate += '.html';
+        return candidate.slice(0, 120);
+      }
+
+      function triggerBlobDownload(blob, fileName) {
+        var blobUrl = URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = fileName;
+        link.rel = 'noopener';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () {
+          try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+        }, 10000);
+      }
+
+      async function runDownload(autoClose) {
+        try {
+          if (cachedBlob) {
+            triggerBlobDownload(cachedBlob, cachedFileName);
+            statusEl.textContent = 'Download restarted: ' + cachedFileName;
+            return;
+          }
+          var dlUrl = new URL('/api/download?id=' + encodeURIComponent(activeId), window.location.origin).href;
+          var res = await fetch(dlUrl, { method: 'GET', credentials: 'same-origin' });
+          if (!res.ok) {
+            statusEl.textContent = 'Could not download deliverable (HTTP ' + res.status + ').';
+            return;
+          }
+          var cd = res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-disposition') : '';
+          cachedFileName = parseFilename(cd);
+          if (typeof res.blob === 'function') {
+            cachedBlob = await res.blob();
+          } else {
+            var htmlText = await res.text();
+            cachedBlob = new Blob([htmlText], { type: 'text/html; charset=utf-8' });
+          }
+          againBtn.disabled = false;
+          triggerBlobDownload(cachedBlob, cachedFileName);
+          statusEl.textContent = 'Download started (' + cachedFileName + '). Closing this helper tab...';
+          if (autoClose) {
+            setTimeout(function () {
+              try { window.close(); } catch (_) {}
+            }, 1500);
+          }
+        } catch (_) {
+          statusEl.textContent = 'Download failed. Click Download Again or use Save to Host ~/Downloads.';
+          againBtn.disabled = false;
+        }
+      }
+
+      againBtn.addEventListener('click', function () {
+        runDownload(false);
+      });
+      runDownload(true);
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+app.api('/download', (data) => {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  const id = String((data && data.id) || '').trim();
+  if (!id || !SAFE_ID_RE.test(id)) {
+    return new Response(buildDownloadHelperHtml(nonce, 'Invalid or missing deliverable ID.'), {
+      status: 400,
+      contentType: 'text/html; charset=utf-8',
+      headers: buildDownloadHelperHeaders(nonce),
+    });
+  }
+  const result = renderDeliverableById(id);
+  if (!result) {
+    return new Response(buildDownloadHelperHtml(nonce, 'Deliverable not found.'), {
+      status: 404,
+      contentType: 'text/html; charset=utf-8',
+      headers: buildDownloadHelperHeaders(nonce),
+    });
+  }
+  return new Response(buildDownloadHelperHtml(nonce, ''), {
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    headers: buildDownloadHelperHeaders(nonce),
+  });
+}, 'GET');
+
 app.api('/api/download', (data) => {
   const id = String((data && data.id) || '').trim();
   const result = renderDeliverableById(id);
   if (!result) {
-    return new Response('Deliverable not found', { status: 404, contentType: 'text/plain; charset=utf-8' });
+    return new Response('Deliverable not found', {
+      status: 404,
+      contentType: 'text/plain; charset=utf-8',
+      headers: {
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      },
+    });
   }
   const safeName = sanitizeExportFilename(result.deliverable.fileName, result.deliverable.title);
   return new Response(result.html, {
@@ -599,6 +831,9 @@ app.api('/api/download', (data) => {
     contentType: 'text/html; charset=utf-8',
     headers: {
       'Content-Disposition': `attachment; filename="${safeName}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "sandbox; default-src 'none'",
     },
   });
 }, 'GET');

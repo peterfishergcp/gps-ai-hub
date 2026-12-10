@@ -606,7 +606,7 @@ async function checkHermeticLifecycleGates() {
             return {
               ok: true,
               json: async () => ({
-                suiteVersion: '2.5.0',
+                suiteVersion: '2.5.1',
                 vaultRoot: migratedRoot,
                 profile: vs.profile || { role: 'Public Sector Analyst' },
                 gtd: vs.gtd || { items: [] },
@@ -731,7 +731,7 @@ async function checkHermeticLifecycleGates() {
         URLSearchParams,
         fetch: async (u) => {
           if (String(u).includes('/api/state')) {
-            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.0', categories: personalSeedCat }) };
+            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.1', categories: personalSeedCat }) };
           }
           return { ok: true, json: async () => ({ ok: true }) };
         }
@@ -766,6 +766,323 @@ async function checkHermeticLifecycleGates() {
         if (!skillsListText.includes(reqLabel)) {
           throw new Error('WV Skills Detailed List missing required action label: ' + reqLabel);
         }
+      }
+
+      // Third VM + Backend Route Audit: WV Preview (/download + /api/download + app.js remote browser vs desktop fallback)
+      const previewRoot = path.join(plugins, 'wv-design-studio', 'sidecars', 'wv-design-preview');
+      const brainBase = path.join(process.env.HOME, '.gemini', 'antigravity', 'brain');
+      const previewConvDir = path.join(brainBase, 'conv-preview-test');
+      fs.mkdirSync(previewConvDir, { recursive: true });
+      const sampleHtmlPath = path.join(previewConvDir, 'wv_budget_preview.html');
+      fs.writeFileSync(
+        sampleHtmlPath,
+        '<!doctype html><html><head><title>WV Budget Overview 2026</title></head><body><h1>WV Budget</h1><button id="downloadHtmlBtn">Download HTML</button></body></html>',
+        'utf-8'
+      );
+
+      try {
+        const { register } = await import('node:module');
+        const sdkModuleSrc = [
+          'globalThis.__wvPreviewRoutes = { gets: new Map(), posts: new Map(), ran: false };',
+          'export class Response { constructor(body, init) { init = init || {}; this.body = body; this.status = init.status || 200; this.contentType = init.contentType || ""; this.headers = init.headers || {}; } }',
+          'export class SidecarApp { page(p, fn) { globalThis.__wvPreviewRoutes.page = fn; } api(p, fn, m) { const k = String(m || "GET").toUpperCase(); if (k === "POST") globalThis.__wvPreviewRoutes.posts.set(p, fn); else globalThis.__wvPreviewRoutes.gets.set(p, fn); } run() { globalThis.__wvPreviewRoutes.ran = true; } }'
+        ].join(' ');
+        const sdkStub = [
+          'export async function resolve(specifier, context, nextResolve) {',
+          '  if (specifier === "sidecar_sdk") return { shortCircuit: true, url: "sidecar-sdk://stub" };',
+          '  return nextResolve(specifier, context);',
+          '}',
+          'export async function load(url, context, nextLoad) {',
+          '  if (url === "sidecar-sdk://stub") return { format: "module", shortCircuit: true, source: ' + JSON.stringify(sdkModuleSrc) + ' };',
+          '  return nextLoad(url, context);',
+          '}'
+        ].join('\\n');
+        register('data:text/javascript,' + encodeURIComponent(sdkStub));
+
+        process.env.ANTIGRAVITY_BRAIN_DIR = brainBase;
+        process.env.ANTIGRAVITY_BRAIN_ISOLATED = '1';
+        await import(pathToFileURL(path.join(previewRoot, 'main.mjs')).href);
+
+        const routes = globalThis.__wvPreviewRoutes;
+        if (!routes || !routes.ran || !routes.gets.has('/download') || !routes.gets.has('/api/download')) {
+          throw new Error('wv-design-preview/main.mjs did not register /download and /api/download routes');
+        }
+
+        const listRes = await routes.gets.get('/api/deliverables')();
+        if (!listRes || !listRes.ok || !Array.isArray(listRes.deliverables) || !listRes.deliverables.length) {
+          throw new Error('wv-design-preview /api/deliverables did not discover seeded brain artifact');
+        }
+        const dlId = listRes.deliverables[0].id;
+        const apiDlHandler = routes.gets.get('/api/download');
+        const helperHandler = routes.gets.get('/download');
+
+        // 1) Harden GET /api/download headers (valid & 404)
+        const apiOk = await apiDlHandler({ id: dlId });
+        if (
+          apiOk.status !== 200 ||
+          !String(apiOk.headers['Content-Disposition'] || '').startsWith('attachment; filename="') ||
+          apiOk.headers['X-Content-Type-Options'] !== 'nosniff' ||
+          apiOk.headers['Cache-Control'] !== 'no-store' ||
+          apiOk.headers['Content-Security-Policy'] !== "sandbox; default-src 'none'"
+        ) {
+          throw new Error('GET /api/download security headers mismatch: ' + JSON.stringify(apiOk.headers));
+        }
+        const apiMissing = await apiDlHandler({ id: '../bad' });
+        if (apiMissing.status !== 404 || apiMissing.headers['X-Content-Type-Options'] !== 'nosniff') {
+          throw new Error('GET /api/download invalid id handling failed');
+        }
+
+        // 2) GET /download invalid id -> 400 + strict CSP + zero unsafe sinks
+        const unsafeSinkRe = /\\b(innerHTML|outerHTML|insertAdjacentHTML|document\\.write|new\\s+Function)\\b|\\beval\\s*\\(/;
+        for (const badId of ['', '../etc/passwd', 'BAD_UPPER!']) {
+          const badRes = await helperHandler({ id: badId });
+          const csp = String(badRes.headers['Content-Security-Policy'] || '');
+          if (
+            badRes.status !== 400 ||
+            badRes.contentType !== 'text/html; charset=utf-8' ||
+            !csp.includes("default-src 'none'") ||
+            !csp.includes("script-src 'nonce-") ||
+            !csp.includes("connect-src 'self'") ||
+            csp.includes('unsafe-inline') ||
+            csp.includes('sandbox') ||
+            badRes.headers['X-Content-Type-Options'] !== 'nosniff' ||
+            badRes.headers['Cache-Control'] !== 'no-store' ||
+            unsafeSinkRe.test(String(badRes.body || ''))
+          ) {
+            throw new Error('GET /download invalid id response failed hardening check for: ' + badId);
+          }
+        }
+        const notFoundRes = await helperHandler({ id: 'art-notfound00' });
+        if (notFoundRes.status !== 404 || !String(notFoundRes.headers['Content-Security-Policy'] || '').includes("script-src 'nonce-")) {
+          throw new Error('GET /download missing deliverable did not return 404 with strict CSP');
+        }
+
+        // 3) GET /download valid id -> execute inline nonced script in VM
+        const helperOk = await helperHandler({ id: dlId });
+        const helperCsp = String(helperOk.headers['Content-Security-Policy'] || '');
+        const helperHtml = String(helperOk.body || '');
+        if (
+          helperOk.status !== 200 ||
+          helperOk.contentType !== 'text/html; charset=utf-8' ||
+          !helperCsp.includes("default-src 'none'") ||
+          !helperCsp.includes("script-src 'nonce-") ||
+          helperCsp.includes('unsafe-inline') ||
+          helperCsp.includes('sandbox') ||
+          unsafeSinkRe.test(helperHtml)
+        ) {
+          throw new Error('GET /download valid response failed strict CSP / sink checks');
+        }
+        const scriptMatch = helperHtml.match(/<script\\s+nonce="[^"]+">([\\s\\S]*?)<\\/script>/);
+        if (!scriptMatch) throw new Error('GET /download missing nonced inline script');
+
+        const dlRoot = new FakeNode('main'); dlRoot.id = 'dlRoot';
+        const dlBody = new FakeNode('body'); dlBody.appendChild(dlRoot);
+        const dlClickedLinks = [];
+        const dlReplacedUrls = [];
+        const dlTimers = [];
+        let dlClosed = false;
+        class FakeAnchorNode extends FakeNode {
+          click() { dlClickedLinks.push({ href: this.href, download: this.download, rel: this.rel }); }
+          remove() { this.removed = true; }
+        }
+        const dlDoc = {
+          body: dlBody,
+          createElement: (t) => (String(t).toLowerCase() === 'a' ? new FakeAnchorNode('a') : new FakeNode(t)),
+          getElementById: (id) => findById(dlBody, id),
+        };
+        const dlWin = {
+          location: { origin: 'https://sidecar.local', pathname: '/download', search: '?id=' + dlId },
+          history: { replaceState: (_s, _t, u) => dlReplacedUrls.push(u) },
+          close: () => { dlClosed = true; },
+        };
+        const dlCtx = vm.createContext({
+          window: dlWin, document: dlDoc, URL, URLSearchParams, Blob,
+          encodeURIComponent, decodeURIComponent,
+          setTimeout: (fn, ms) => { dlTimers.push({ fn, ms }); return dlTimers.length; },
+          clearTimeout: () => {},
+          fetch: async (u) => {
+            if (!String(u).startsWith('https://sidecar.local/api/download?id=')) {
+              throw new Error('Unexpected fetch URL from /download helper: ' + u);
+            }
+            return {
+              ok: true,
+              status: 200,
+              headers: { get: (h) => (String(h).toLowerCase() === 'content-disposition' ? apiOk.headers['Content-Disposition'] : '') },
+              blob: async () => new Blob([apiOk.body], { type: 'text/html; charset=utf-8' }),
+            };
+          },
+          console,
+        });
+        // Polyfill createObjectURL/revokeObjectURL in helper VM context
+        dlCtx.URL = class extends URL {};
+        dlCtx.URL.createObjectURL = () => 'blob:https://sidecar.local/mock-1';
+        dlCtx.URL.revokeObjectURL = () => {};
+        vm.runInContext(scriptMatch[1], dlCtx, { filename: 'download_helper_inline.js' });
+        await new Promise((r) => setTimeout(r, 25));
+
+        const dlAgainBtn = findById(dlBody, 'dlAgainBtn');
+        const dlCloseBtn = findById(dlBody, 'dlCloseBtn');
+        const autoCloseTimer = dlTimers.find((t) => t.ms === 1500);
+        if (
+          !dlReplacedUrls.includes('/download') ||
+          !dlClickedLinks.length ||
+          dlClickedLinks[0].download !== 'wv_budget_preview.html' ||
+          !dlAgainBtn ||
+          !dlCloseBtn ||
+          !autoCloseTimer
+        ) {
+          throw new Error('GET /download inline execution failed: replaced=' + JSON.stringify(dlReplacedUrls) + ' links=' + JSON.stringify(dlClickedLinks));
+        }
+        autoCloseTimer.fn();
+        if (!dlClosed) throw new Error('GET /download auto-close timer did not call window.close()');
+
+        // 4) Run wv-design-preview/app.js in Node VM for BOTH Remote Browser (popup open) & Desktop (popup blocked)
+        async function runPreviewAppScenario(allowPopup) {
+          const pHead = new FakeNode('head');
+          const pBody = new FakeNode('body');
+          const ids = [
+            'previewSubtitle', 'openConvBtn', 'refreshListBtn', 'openBrowserBtn', 'saveDownloadsBtn',
+            'artifactFinderBar', 'artifactPickerBtn', 'artifactDropdown', 'artifactSearchInput',
+            'clearSearchBtn', 'artifactSortSelect', 'saveConfirmBanner', 'saveConfirmBadge',
+            'saveConfirmPath', 'saveConfirmTip', 'saveToHostBtn', 'copySavedPathBtn',
+            'dismissSaveBannerBtn', 'kindFilterBar', 'deliverableTabs', 'previewStage',
+            'emptyState', 'starterGrid', 'previewFrame', 'statusToast'
+          ];
+          const elMap = {};
+          ids.forEach((id) => {
+            const n = new FakeNode(id.endsWith('Btn') ? 'button' : 'div');
+            n.id = id;
+            if (id === 'previewFrame') n.contentWindow = { previewMarker: true };
+            if (id === 'saveConfirmBanner' || id === 'saveToHostBtn') n.hidden = true;
+            elMap[id] = n;
+            pBody.appendChild(n);
+          });
+          const headerActions = new FakeNode('div'); headerActions.className = 'header-actions';
+          const pickerWrap = new FakeNode('div'); pickerWrap.className = 'artifact-picker-wrap';
+          pBody.appendChild(headerActions);
+          pBody.appendChild(pickerWrap);
+
+          const msgListeners = [];
+          const openedTabs = [];
+          const hostSaveCalls = [];
+          const pDoc = {
+            readyState: 'complete',
+            head: pHead,
+            body: pBody,
+            createElement: (t) => new FakeNode(t),
+            getElementById: (id) => elMap[id] || findById(pBody, id),
+            querySelector: (sel) => (sel.startsWith('.') ? findByClass(pBody, sel.slice(1))[0] || null : null),
+            querySelectorAll: (sel) => (sel.startsWith('.') ? findByClass(pBody, sel.slice(1)) : []),
+            addEventListener: () => {},
+          };
+          const pWin = {
+            location: { origin: 'https://sidecar.local', search: '' },
+            document: pDoc,
+            URL,
+            addEventListener: (ev, fn) => { if (ev === 'message') msgListeners.push(fn); },
+            open: (url, target) => {
+              if (!allowPopup) return null;
+              const tab = { url, target, opener: 'self' };
+              openedTabs.push(tab);
+              return tab;
+            },
+            fetch: async (url, opts) => {
+              const u = String(url || '');
+              if (u.includes('/api/deliverables')) {
+                return { ok: true, json: async () => listRes };
+              }
+              if (u.includes('/api/render')) {
+                return { ok: true, json: async () => ({ ok: true, deliverable: listRes.deliverables[0], html: '<html><body>Rendered</body></html>' }) };
+              }
+              if (u.includes('/api/save-download')) {
+                hostSaveCalls.push({ url: u, opts });
+                return { ok: true, json: async () => ({ ok: true, savedPath: '/Users/demo/Downloads/wv_budget_preview.html', fileName: 'wv_budget_preview.html' }) };
+              }
+              return { ok: true, json: async () => ({ ok: true }) };
+            },
+          };
+          pWin.window = pWin; pWin.self = pWin;
+          const pCtx = vm.createContext({
+            window: pWin, self: pWin, document: pDoc, URL, encodeURIComponent,
+            Date, Math, Object, Array, String, Number, Boolean, JSON, Promise, setTimeout, clearTimeout, console
+          });
+          vm.runInContext(fs.readFileSync(path.join(previewRoot, 'app.js'), 'utf-8'), pCtx, { filename: 'wv-design-preview/app.js' });
+          await new Promise((r) => setTimeout(r, 40));
+
+          // Click "Save to Downloads"
+          await elMap.saveDownloadsBtn.listeners.click[0]({ target: elMap.saveDownloadsBtn, preventDefault() {} });
+          await new Promise((r) => setTimeout(r, 20));
+          const afterSaveClick = {
+            openedCount: openedTabs.length,
+            openedUrl: openedTabs[0] ? openedTabs[0].url : '',
+            openedOpener: openedTabs[0] ? openedTabs[0].opener : undefined,
+            hostSaveCount: hostSaveCalls.length,
+            badge: elMap.saveConfirmBadge.textContent,
+            tip: elMap.saveConfirmTip.textContent,
+            hostBtnHidden: elMap.saveToHostBtn.hidden,
+            copyBtnHidden: elMap.copySavedPathBtn.hidden,
+          };
+
+          // Trigger PREVIEW_BRIDGE_SCRIPT postMessage 'open-or-save'
+          msgListeners.forEach((fn) => fn({
+            source: elMap.previewFrame.contentWindow,
+            data: { type: 'wv-preview-action', action: 'open-or-save' }
+          }));
+          await new Promise((r) => setTimeout(r, 20));
+          const afterBridgeMsg = {
+            openedCount: openedTabs.length,
+            hostSaveCount: hostSaveCalls.length,
+          };
+
+          // If in browser mode, test secondary "Save to Host ~/Downloads" button
+          let afterHostBtn = null;
+          if (allowPopup) {
+            await elMap.saveToHostBtn.listeners.click[0]({ target: elMap.saveToHostBtn, preventDefault() {} });
+            await new Promise((r) => setTimeout(r, 20));
+            afterHostBtn = {
+              hostSaveCount: hostSaveCalls.length,
+              badge: elMap.saveConfirmBadge.textContent,
+              hostBtnHidden: elMap.saveToHostBtn.hidden,
+              copyBtnHidden: elMap.copySavedPathBtn.hidden,
+            };
+          }
+          return { afterSaveClick, afterBridgeMsg, afterHostBtn };
+        }
+
+        const browserRes = await runPreviewAppScenario(true);
+        if (
+          browserRes.afterSaveClick.openedCount !== 1 ||
+          !browserRes.afterSaveClick.openedUrl.startsWith('https://sidecar.local/download?id=' + dlId) ||
+          browserRes.afterSaveClick.openedOpener !== null ||
+          browserRes.afterSaveClick.hostSaveCount !== 0 ||
+          !browserRes.afterSaveClick.badge.includes('Download started in your browser') ||
+          !browserRes.afterSaveClick.tip.includes('Cmd+J') ||
+          browserRes.afterSaveClick.hostBtnHidden !== false ||
+          browserRes.afterSaveClick.copyBtnHidden !== true ||
+          browserRes.afterBridgeMsg.openedCount !== 2 ||
+          browserRes.afterBridgeMsg.hostSaveCount !== 0 ||
+          !browserRes.afterHostBtn ||
+          browserRes.afterHostBtn.hostSaveCount !== 1 ||
+          !browserRes.afterHostBtn.badge.includes('Saved to Downloads') ||
+          browserRes.afterHostBtn.hostBtnHidden !== true ||
+          browserRes.afterHostBtn.copyBtnHidden !== false
+        ) {
+          throw new Error('WV Preview browser popup scenario failed: ' + JSON.stringify(browserRes));
+        }
+
+        const desktopRes = await runPreviewAppScenario(false);
+        if (
+          desktopRes.afterSaveClick.openedCount !== 0 ||
+          desktopRes.afterSaveClick.hostSaveCount !== 1 ||
+          !desktopRes.afterSaveClick.badge.includes('Saved to Downloads') ||
+          desktopRes.afterSaveClick.hostBtnHidden !== true ||
+          desktopRes.afterSaveClick.copyBtnHidden !== false ||
+          desktopRes.afterBridgeMsg.hostSaveCount !== 2
+        ) {
+          throw new Error('WV Preview desktop popup-blocked fallback failed: ' + JSON.stringify(desktopRes));
+        }
+      } finally {
+        fs.rmSync(brainBase, { recursive: true, force: true });
       }
       console.log('RUNTIME_OK');
     `;

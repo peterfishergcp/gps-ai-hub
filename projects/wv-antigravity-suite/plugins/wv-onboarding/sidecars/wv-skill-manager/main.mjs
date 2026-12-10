@@ -649,7 +649,7 @@ async function buildFullState() {
     suiteMode: 'generic',
   });
 
-  let suiteVersion = '2.5.0';
+  let suiteVersion = '2.5.1';
   try {
     const pjPath = path.resolve(__dirname, '..', '..', 'plugin.json');
     if (fs.existsSync(pjPath)) {
