@@ -1,8 +1,8 @@
 {
   "suite": "wv-admin-suite",
-  "suiteVersion": "1.6.0",
-  "releaseTag": "wv-admin-v1.6.0",
-  "updatedAt": "2026-12-10T20:58:29Z",
+  "suiteVersion": "1.6.1",
+  "releaseTag": "wv-admin-v1.6.1",
+  "updatedAt": "2026-12-10T22:27:30Z",
   "provenance": {
     "creator": "Peter Fisher",
     "watermarkId": "PF-WV-ADMIN",
@@ -14,7 +14,7 @@
       "skill": "admin-adoption-dashboard",
       "files": {
         "SKILL.md": "e13db9af02cad30b97674e63f854de8bcfddc259539a99e69191cd9690f248ee",
-        "scripts/render_adoption_dashboard.mjs": "5f3b5ff736f344cd28001d5a0b8f434923139055094935ed2d148ce6b014d3e5"
+        "scripts/render_adoption_dashboard.mjs": "32c04bee866f0ac13a1e6ca8bff3aca15c9c5714f8d24e2be8f828fef760cb78"
       }
     },
     "admin-iam-drift-audit": {
@@ -50,9 +50,9 @@
       "skill": "admin-user-spend-caps",
       "files": {
         "SKILL.md": "279a4e1fad8bb45011d9f6b2be94874460a7a7ccc14c521afb0d4664f79419b8",
-        "assets/spend-cap/README.md": "76d307b8d694c22ad0b2dca8bf52988d451fce0a353d23a79ab9c34686e47027",
+        "assets/spend-cap/README.md": "bf7f3c647afe9b4e4db7d5ebaad37bda2c946bdd5d16e1a7e3bad2d54ccedfc0",
         "assets/spend-cap/deploy/deny-policy.json": "65cd2ed0830cf0520b201b7bed9c9ebeb275ede896708eb499da63782950ecd0",
-        "assets/spend-cap/service/.gcloudignore": "4241557a6f154324c7162a5c00e866ea9e6f33d26f1c711f437b49a8b24a6db6",
+        "assets/spend-cap/service/gcloudignore.txt": "4241557a6f154324c7162a5c00e866ea9e6f33d26f1c711f437b49a8b24a6db6",
         "assets/spend-cap/service/package.json": "24bf726da9ebb25885d94444b5888b6ca8a5cb1db5817dd1ad9e2a897c9b4386",
         "assets/spend-cap/service/server.mjs": "528adb8a495faa270fec8fbddc39a60ad2a057309c67eae1629b028a30d8334c",
         "assets/spend-cap/service/test/server.test.mjs": "9f3397c041f9edc907e4b1b8dc7951e037368e9bf8016fc5bba9a3970c614661"
@@ -69,8 +69,8 @@
       "plugin": "wv-admin-center",
       "skill": "wv-admin-update",
       "files": {
-        "SKILL.md": "d14f4c468de99364e6506168c899c5c5c015ae960ca20bf18dacb90bf6273b2e",
-        "scripts/incremental-sync.mjs": "b9f835a7624b6544af4ec5ccc9a902dab32288ed576bc14838ff9b7a43497ea2"
+        "SKILL.md": "f889ef48384f41704edb4e774c5503457af58ce912f31f593935f7fcc9a346e1",
+        "scripts/incremental-sync.mjs": "0b54e9f60ae7bd727b2257e4ff24d0d3cad58af69ce0c295d779f0087b58e37b"
       }
     }
   },
@@ -79,19 +79,23 @@
       "plugin": "wv-admin-center",
       "sidecar": "wv-admin-center",
       "files": {
-        "announcements.json": "44b86fdcd6d5f94a8603b58cbc04847caa60b0ff7fec2be8016918363b095c8f",
-        "app.js": "60584a439d9f64db6e8f3d553b30649e7c9210f80eaf2c5eb2859fb23b9c7f4c",
+        "announcements.json": "e156597ee6bbbe65dcce5eac5f431835efe34bd5bd6dc5d3427b1aee2e7f0d45",
+        "app.js": "35b41b28ea2c233a3c2d0bc959b6a27020477bf2f9100e73fd625eda21491ae8",
         "assets/clawy_mascot.png": "5e7c18d4a1fa045d580d2366e713dcf099f3c15963c33fb3ab98490d2f448b63",
         "gcp_live_dashboards.mjs": "dd5a81cd8fdef37ed3a2af4e0b78a3ae356a4098a49137e003abfa0d9a28dff3",
-        "index.html": "3561b1a7ed9ee313a5bf0052d4202efe9da0140592728b540e4a39d3a398fcca",
-        "main.mjs": "2ff5df0849843574d32d8890bb16cec47446c51b4cc31ae0190eeb2a0930a245",
-        "package.json": "efb661ac5f46114eea6586853cd2c6112a509b8b384e99ccc1ae9fcc62163efc",
-        "sidecar.json": "1379f9ff22b6e78dd2e4215dcbc846b1c224a110434e337b50be490914f46921",
+        "index.html": "605f26780c9941be0a89c6ac346508f4ac0734af38dac2aa8f7685b3180ca00a",
+        "main.mjs": "ded7aaa13863b156ae5154f48b224f4657736b2ab330eb25025e81c62cf74e10",
+        "package.json": "867df656b8d89e392684cecc443e46f8527a3b2f449ae8a38026d37508494548",
+        "sidecar.json": "aa9822713afcb96fcced0b74507e4d8a133306dae5267944a52ab442d212add3",
         "sidecar_html_inliner.mjs": "2b639deb9628b4a6f65b818a9f7ad68d1fb667bee8eb4b2f60d15d657be85ccf",
-        "styles.css": "3365a9bcd8da71b279177e6e8e6b742c63713da1c368873809961fa99d9df53d",
+        "styles.css": "63b99ea53e2c2d5347a1540ef1eb5bd3a2cf57dd529f3a8a9f8d4d9ea22422fb",
         "vertex_live_bridge.mjs": "9c318e4f55495ae7ca90550d5f45b37ae2490588b8b3f292aea6b794a1e696ad",
         "wv_showcase_ui.js": "73101b31ee2a8f32c8202f857c1629c96bfbc16415e5c21ebaab5a4ab6711230"
       }
     }
+  },
+  "pluginRootManifest": {
+    "README.md": "4053c75fb2de740dfcd7448ad88806b82d91d931316b6df85964e1b9d30b7618",
+    "plugin.json": "61269e9bcd2e94af637eb2fd677abe1feb1f2bfa9da095633d7b7633d6294945"
   }
 }

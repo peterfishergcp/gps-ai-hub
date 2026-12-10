@@ -9,15 +9,18 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
+import { fileURLToPath } from 'node:url';
 
 const ALLOWED_HOST = 'raw.githubusercontent.com';
 const ALLOWED_REPO = 'peterfishergcp/gps-ai-hub';
 const SUITE_DIR = 'wv-admin-suite';
 const ALLOWED_PLUGIN = 'wv-admin-center';
-const DEFAULT_REF = 'wv-admin-v1.6.0';
+const DEFAULT_REF = 'wv-admin-v1.6.1';
 const REF_ENV_VAR = 'WV_ADMIN_REF';
 const SAFE_REF_RE = /^[a-zA-Z0-9._/-]{1,80}$/;
 const SAFE_SEG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+const ROOT_SYNC_ORDER = ['README.md', 'plugin.json'];
+const ROOT_ALLOW_LIST = new Set(ROOT_SYNC_ORDER);
 const MAX_REDIRECTS = 3;
 const TIMEOUT_MS = 15000;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -83,7 +86,7 @@ function httpsGetBuffer(urlStr, redirectsLeft = MAX_REDIRECTS) {
     if (u.protocol !== 'https:' || u.hostname !== ALLOWED_HOST) {
       return reject(new Error(`Refusing disallowed URL host or protocol: ${urlStr}`));
     }
-    const req = https.get(u, { agent: HTTPS_AGENT, timeout: TIMEOUT_MS, headers: { 'User-Agent': `${ALLOWED_PLUGIN}-updater/1.6.0` } }, (res) => {
+    const req = https.get(u, { agent: HTTPS_AGENT, timeout: TIMEOUT_MS, headers: { 'User-Agent': `${ALLOWED_PLUGIN}-updater/1.6.1` } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         if (redirectsLeft <= 0) return reject(new Error(`Exceeded redirect limit fetching ${urlStr}`));
         const nextUrl = new URL(res.headers.location, u).toString();
@@ -121,7 +124,7 @@ function assertConfinedTarget(allowedRoot, targetPath) {
   return resolvedTarget;
 }
 
-async function syncFile(rawBase, allowedRoot, relUrlPath, destPath, expectedSha, dryRun) {
+export async function syncFile(rawBase, allowedRoot, relUrlPath, destPath, expectedSha, dryRun, fetchFn = httpsGetBuffer) {
   if (!isSafeRelPath(relUrlPath)) {
     throw new Error(`Unsafe relative path in manifest: ${relUrlPath}`);
   }
@@ -134,7 +137,7 @@ async function syncFile(rawBase, allowedRoot, relUrlPath, destPath, expectedSha,
     return 'unchanged';
   }
   if (dryRun) return exists ? 'would-update' : 'would-add';
-  const buf = await httpsGetBuffer(`${rawBase}/${relUrlPath}`);
+  const buf = await fetchFn(`${rawBase}/${relUrlPath}`);
   if (sha256(buf) !== expectedSha.toLowerCase()) {
     throw new Error(`SHA-256 mismatch for ${relUrlPath}`);
   }
@@ -143,13 +146,7 @@ async function syncFile(rawBase, allowedRoot, relUrlPath, destPath, expectedSha,
   return exists ? 'updated' : 'added';
 }
 
-async function main() {
-  const { dryRun, skillFilter, ref } = parseArgs(process.argv);
-  const rawBase = `https://${ALLOWED_HOST}/${ALLOWED_REPO}/${ref}/projects/${SUITE_DIR}`;
-  const allowedRoot = path.join(os.homedir(), '.gemini', 'config', 'plugins', ALLOWED_PLUGIN);
-
-  const manifestBuf = await httpsGetBuffer(`${rawBase}/version-manifest.json`);
-  const manifest = JSON.parse(manifestBuf.toString('utf-8').replace(/^\uFEFF/, ''));
+export async function syncPluginFromManifest(manifest, { rawBase, allowedRoot, dryRun = false, skillFilter = null, ref = DEFAULT_REF, fetchFn = httpsGetBuffer }) {
   const summary = { suiteVersion: manifest.suiteVersion, ref, added: [], updated: [], unchanged: 0 };
 
   const skillManifest = manifest.skillManifest || {};
@@ -163,7 +160,7 @@ async function main() {
       if (!isSafeRelPath(relFile)) throw new Error(`Unsafe skill file path: ${relFile}`);
       const urlPath = `plugins/${ALLOWED_PLUGIN}/skills/${entry.skill}/${relFile}`;
       const dest = path.join(allowedRoot, 'skills', entry.skill, relFile);
-      const status = await syncFile(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun);
+      const status = await syncFile(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun, fetchFn);
       if (status === 'unchanged') summary.unchanged += 1;
       else if (status.includes('add')) summary.added.push(`${entry.skill}/${relFile}`);
       else summary.updated.push(`${entry.skill}/${relFile}`);
@@ -180,13 +177,48 @@ async function main() {
         if (!isSafeRelPath(relFile)) throw new Error(`Unsafe sidecar file path: ${relFile}`);
         const urlPath = `plugins/${ALLOWED_PLUGIN}/sidecars/${scName}/${relFile}`;
         const dest = path.join(allowedRoot, 'sidecars', scName, relFile);
-        const status = await syncFile(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun);
+        const status = await syncFile(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun, fetchFn);
         if (status === 'unchanged') summary.unchanged += 1;
         else if (status.includes('add')) summary.added.push(`sidecar/${relFile}`);
         else summary.updated.push(`sidecar/${relFile}`);
       }
     }
+
+    const rawRootManifest = manifest.pluginRootManifest;
+    if (rawRootManifest !== undefined) {
+      if (!rawRootManifest || typeof rawRootManifest !== 'object' || Array.isArray(rawRootManifest)) {
+        throw new Error('Invalid pluginRootManifest in manifest');
+      }
+      for (const relFile of Object.keys(rawRootManifest)) {
+        if (!ROOT_ALLOW_LIST.has(relFile)) {
+          throw new Error(`Refusing non-allow-listed pluginRootManifest entry: ${relFile}`);
+        }
+      }
+      // Sync root files AFTER all skills and sidecars succeed, always writing plugin.json LAST.
+      for (const relFile of ROOT_SYNC_ORDER) {
+        if (!Object.prototype.hasOwnProperty.call(rawRootManifest, relFile)) continue;
+        const expectedSha = rawRootManifest[relFile];
+        const urlPath = `plugins/${ALLOWED_PLUGIN}/${relFile}`;
+        const dest = path.join(allowedRoot, relFile);
+        const status = await syncFile(rawBase, allowedRoot, urlPath, dest, expectedSha, dryRun, fetchFn);
+        if (status === 'unchanged') summary.unchanged += 1;
+        else if (status.includes('add')) summary.added.push(relFile);
+        else summary.updated.push(relFile);
+      }
+    }
   }
+
+  return summary;
+}
+
+async function main() {
+  const { dryRun, skillFilter, ref } = parseArgs(process.argv);
+  const rawBase = `https://${ALLOWED_HOST}/${ALLOWED_REPO}/${ref}/projects/${SUITE_DIR}`;
+  const allowedRoot = path.join(os.homedir(), '.gemini', 'config', 'plugins', ALLOWED_PLUGIN);
+
+  const manifestBuf = await httpsGetBuffer(`${rawBase}/version-manifest.json`);
+  const manifest = JSON.parse(manifestBuf.toString('utf-8').replace(/^\uFEFF/, ''));
+  const summary = await syncPluginFromManifest(manifest, { rawBase, allowedRoot, dryRun, skillFilter, ref });
 
   console.log(`=== WV Admin Center ${dryRun ? 'Dry-Run' : 'Sync'} (v${summary.suiteVersion} | ref: ${ref} | PF-WV-ADMIN) ===`);
   console.log(`Added: ${summary.added.length} | Updated: ${summary.updated.length} | Unchanged: ${summary.unchanged}`);
@@ -194,11 +226,14 @@ async function main() {
   if (summary.updated.length) console.log('  ~ ' + summary.updated.join(', '));
 }
 
-main().catch((err) => {
-  const msg = String((err && err.message) || err);
-  console.error(msg);
-  if (/UNABLE_TO_GET_ISSUER_CERT|SELF_SIGNED_CERT|CERT_HAS_EXPIRED|local issuer certificate/i.test(msg)) {
-    console.error('TLS proxy CA hint (never disable TLS verification): export your OS/proxy root CA PEM to ~/.gemini/config/.corp-ca.pem (macOS: security find-certificate -a -p /Library/Keychains/System.keychain > ~/.gemini/config/.corp-ca.pem) or set NODE_EXTRA_CA_CERTS, then re-run.');
-  }
-  process.exit(1);
-});
+const IS_MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+if (IS_MAIN) {
+  main().catch((err) => {
+    const msg = String((err && err.message) || err);
+    console.error(msg);
+    if (/UNABLE_TO_GET_ISSUER_CERT|SELF_SIGNED_CERT|CERT_HAS_EXPIRED|local issuer certificate/i.test(msg)) {
+      console.error('TLS proxy CA hint (never disable TLS verification): export your OS/proxy root CA PEM to ~/.gemini/config/.corp-ca.pem (macOS: security find-certificate -a -p /Library/Keychains/System.keychain > ~/.gemini/config/.corp-ca.pem) or set NODE_EXTRA_CA_CERTS, then re-run.');
+    }
+    process.exit(1);
+  });
+}

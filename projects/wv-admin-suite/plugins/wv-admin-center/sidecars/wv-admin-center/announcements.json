@@ -1,9 +1,19 @@
 {
   "suite": "wv-admin-suite",
-  "version": "1.6.0",
-  "releaseTag": "wv-admin-v1.6.0",
-  "updatedAt": "2026-12-10T20:15:00Z",
+  "version": "1.6.1",
+  "releaseTag": "wv-admin-v1.6.1",
+  "updatedAt": "2026-12-10T22:25:00Z",
   "announcements": [
+    {
+      "id": "ann-v1-6-1",
+      "date": "2026-12-10",
+      "kind": "Release",
+      "badge": "NEW",
+      "title": "WV Admin Center v1.6.1 - Updater Fix",
+      "body": "Upgrading with /wv-admin-update works again and syncs plugin.json and README.md. From versions older than 1.6.1, run the updater twice (first with --ref wv-admin-v1.6.1, then again) or run the installer once, then reload the window.",
+      "targetTab": "admin",
+      "playbookId": ""
+    },
     {
       "id": "ann-v1-6-0",
       "date": "2026-12-10",

@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.6.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics & Server-Side User Caps)
+// WV Admin Center Frontend v1.6.1 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics & Server-Side User Caps)
 (function () {
   'use strict';
 
@@ -1266,7 +1266,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.6.0') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.6.1') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
