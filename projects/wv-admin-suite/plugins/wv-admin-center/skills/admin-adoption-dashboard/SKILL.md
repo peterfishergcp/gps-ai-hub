@@ -17,9 +17,9 @@ description: Collects read-only project metrics (Provisioned -> Active -> MAU ac
      --data <OPTIONAL_METRICS_JSON_PATH>
    ```
 
-## Step 2: New-Customer / WV Zero-PII Token Logging & Spend Caps Setup (Dry-Run First)
+## Step 2: New-Customer / WV Metadata-Only Token Logging & Spend Caps Setup (Dry-Run First)
 When onboarding a new agency or customer project so **WV Admin Center -> Tokenomics** populates live per-user token, WTU, cache-hit, and Spend Cap telemetry cleanly:
-1. **Enable Zero-PII Metadata Logging (Console):** Open **Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging -> Enabled** (keep *Prompts & responses logging* **OFF** unless formally approved for eDiscovery).
+1. **Enable Metadata-Only Logging (Console):** Open **Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging -> Enabled** (Metadata-only logging: no prompts, code or responses; includes each user's email; keep *Prompts & responses logging* **OFF** unless formally approved for eDiscovery).
 2. **Route `businessaicode.googleapis.com/inference_response` to BigQuery:** Choose either:
    - **Option A (`_Default` bucket Observability Analytics upgrade + link):** `gcloud logging buckets update _Default --location=global --enable-analytics --project=<YOUR_PROJECT_ID>` + `gcloud logging links create default_logs_link --bucket=_Default --location=global --project=<YOUR_PROJECT_ID>` (or query `_AllLogs` directly).
    - **Option B (`>30d` dedicated FinOps dataset + partitioned sink):** `bq --project_id=<YOUR_PROJECT_ID> mk --dataset ai_token_analytics` + `gcloud logging sinks create ai-token-usage-bq-sink bigquery.googleapis.com/projects/<YOUR_PROJECT_ID>/datasets/ai_token_analytics --log-filter='logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response"' --use-partitioned-tables --project=<YOUR_PROJECT_ID>`.

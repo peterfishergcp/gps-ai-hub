@@ -1,0 +1,12 @@
+{
+  "authControls": {
+    "disableConsumerLogin": true,
+    "gcpProjectId": "your-sandbox-project-id",
+    "gcpLocation": "global",
+    "licenseType": "enterprise"
+  },
+  "pluginControls": {
+    "pluginsDisabled": false,
+    "marketplaceDisabled": true
+  }
+}

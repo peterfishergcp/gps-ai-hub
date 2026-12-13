@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * WV Admin Center Sidecar Backend (`main.mjs`) — v1.6.1
+ * WV Admin Center Sidecar Backend (`main.mjs`) — v1.7.0
  * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-WV-ADMIN
  */
@@ -35,7 +35,7 @@ const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
 const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
 const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
 
-const PINNED_RELEASE_TAG = 'wv-admin-v1.6.1';
+const PINNED_RELEASE_TAG = 'wv-admin-v1.7.0';
 const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
 const REMOTE_ANNOUNCEMENTS_URL =
   `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/wv-admin-suite/admin-announcements.json`;
@@ -43,7 +43,7 @@ const REMOTE_ANNOUNCEMENTS_URL =
 // Strict GCP Project ID format (6-30 chars: lowercase letter start, lowercase/digits/hyphens, alphanumeric end)
 const GCP_PROJECT_ID_RE = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const REGION_RE = /^[a-z]+-[a-z]+[0-9]+$/;
-const ALLOWED_TABS = new Set(['admin', 'playbooks', 'dashboards', 'security', 'tokenomics', 'permissions']);
+const ALLOWED_TABS = new Set(['admin', 'playbooks', 'dashboards', 'security', 'tokenomics', 'permissions', 'mdm']);
 const ALLOWED_BADGES = new Set(['NEW', 'ACTION', 'GUARDRAIL', 'INFO', 'RELEASE']);
 
 function isValidProjectId(pid) {
@@ -70,13 +70,13 @@ const DEFAULT_PREFS = {
 };
 
 const WHATS_NEW_BANNER = {
-  id: 'wv-admin-2026-12-10-v1-6-0',
-  badge: 'Per-User Spend Caps · v1.6.0',
-  date: '2026-12-10',
-  title: 'WV Admin Center v1.6.0 - Server-Side Per-User Spend Caps (Reseller Option)',
-  body: 'Deploy /admin-user-spend-caps (server-side cap, applied within minutes; stores user email & totals, never prompts or code) and view read-only Firestore User Caps in Tokenomics.',
-  ctaLabel: 'Open Live Tokenomics \u2192',
-  targetTab: 'tokenomics',
+  id: 'wv-admin-2026-12-13-v1-7-0',
+  badge: 'MDM Policy Builder · v1.7.0',
+  date: '2026-12-13',
+  title: 'WV Admin Center v1.7.0 - Antigravity GA MDM Policy Builder (admin_settings.json)',
+  body: 'Design fail-closed admin_settings.json policies (block personal Gmail, pin WIF & GCP project, Marketplace Lock preset, Metadata-only logging protection) in the new MDM Policy tab or via /admin-mdm-policy.',
+  ctaLabel: 'Open MDM Policy \u2192',
+  targetTab: 'mdm',
   playbookId: ''
 };
 
@@ -162,7 +162,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh WV Admin Center playbooks and UI in <1 second from pinned release tag wv-admin-v1.6.1 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
+    summary: 'Refresh WV Admin Center playbooks and UI in <1 second from pinned release tag wv-admin-v1.7.0 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/wv-admin-update Check for updates to WV Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -191,6 +191,15 @@ const PLAYBOOKS = [
     roles: 'Project Owner + Deny Admin + Group Creator',
     summary: 'Server-side cap, applied within minutes, for reseller-billed projects: logging sink -> Pub/Sub -> Cloud Run -> Firestore -> IAM deny policy (stores user email & usage totals; never prompts, code or responses).',
     prompt: '/admin-user-spend-caps Run read-only discovery (check inference_response logs, warn if jsonPayload.output is present, list existing deny policies, verify roles/iam.denyAdmin) and walk me through dry-run deployment from assets/spend-cap/README.md starting in ENFORCEMENT_MODE=monitor.'
+  },
+  {
+    id: 'admin-mdm-policy',
+    title: 'Antigravity GA MDM Policy (admin_settings.json)',
+    category: 'Configurations & Governance',
+    risk: 'Read-Only / Explicit OS Confirm',
+    roles: 'Endpoint MDM Admin (Jamf / Intune / Linux)',
+    summary: 'Build, schema-validate, and roll out fail-closed Antigravity Desktop admin_settings.json (consumer Gmail block, WIF & GCP pinning, Marketplace Lock, Metadata-only logging check) with post-demo rollback commands.',
+    prompt: '/admin-mdm-policy Check read-only whether any OS admin_settings.json exists, then help me validate a safe Antigravity MDM pilot plan with rollback commands for project <YOUR_PROJECT_ID>.'
   }
 ];
 
@@ -740,13 +749,17 @@ if (typeof app.startConversation === 'function') {
     });
 }
 
-app.page('/', () => buildInlinedSidecarHtml(__dirname, ['wv_showcase_ui.js', 'app.js']));
+app.page('/', () => buildInlinedSidecarHtml(__dirname, ['wv_showcase_ui.js', 'mdm_settings_ui.js', 'app.js']));
 
 app.api('/styles.css', () => new Response(fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf-8'), {
   contentType: 'text/css; charset=utf-8',
 }), 'GET');
 
 app.api('/wv_showcase_ui.js', () => new Response(fs.readFileSync(path.join(__dirname, 'wv_showcase_ui.js'), 'utf-8'), {
+  contentType: 'application/javascript; charset=utf-8',
+}), 'GET');
+
+app.api('/mdm_settings_ui.js', () => new Response(fs.readFileSync(path.join(__dirname, 'mdm_settings_ui.js'), 'utf-8'), {
   contentType: 'application/javascript; charset=utf-8',
 }), 'GET');
 
@@ -776,7 +789,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'WV Admin Center',
-      version: '1.6.1',
+      version: '1.7.0',
       releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-WV-ADMIN',
       creator: 'Peter Fisher',
