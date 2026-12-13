@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.6.1 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics & Server-Side User Caps)
+// WV Admin Center Frontend v1.7.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
 (function () {
   'use strict';
 
@@ -59,15 +59,15 @@
 
   const WV_ADMIN_MWF_DROPS = [
     {
-      id: 'wv-admin-2026-12-10-v1-6-0',
+      id: 'wv-admin-2026-12-13-v1-7-0',
       daySlot: 'MON',
       pill: "What's New",
-      badge: 'Monday Admin Drop \u00B7 /admin-user-spend-caps',
-      title: 'Server-Side Per-User Spend Caps & Firestore User Caps Telemetry',
+      badge: 'Monday Admin Drop \u00B7 /admin-mdm-policy',
+      title: 'Antigravity GA MDM Policy Builder (admin_settings.json)',
       summary:
-        'Reseller-billed projects can deploy /admin-user-spend-caps (server-side cap, applied within minutes; stores user email and usage totals, never prompts, code or responses) and inspect User Caps in Tokenomics.',
-      ctaLabel: 'Open Live Tokenomics \u2192',
-      targetTab: 'tokenomics',
+        'Design & export fail-closed admin_settings.json policies (block personal Gmail, pin WIF & GCP project, Marketplace Lock preset, Metadata-only logging protection) in the new MDM Policy tab.',
+      ctaLabel: 'Open MDM Policy \u2192',
+      targetTab: 'mdm',
       playbookId: '',
     },
     {
@@ -1266,7 +1266,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.6.1') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.0') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -1408,7 +1408,7 @@
 
   function getPlaybookAccent(pb) {
     const id = String((pb && pb.id) || '').toLowerCase();
-    if (id.includes('iam') || id.includes('wif') || id.includes('spend-cap')) return 'red';
+    if (id.includes('iam') || id.includes('wif') || id.includes('spend-cap') || id.includes('mdm')) return 'red';
     if (id.includes('adoption') || id.includes('model')) return 'blue';
     if (id.includes('update') || id.includes('sharepoint')) return 'green';
     return 'amber';
@@ -2489,7 +2489,7 @@
 
     root.appendChild(el('div', { className: 'notice-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;' }, [
       el('div', { style: 'flex:1 1 360px;' }, [
-        el('strong', { text: 'Tokenomics, Spend Caps & Zero-PII Telemetry (' + pidLabel + '): ' }),
+        el('strong', { text: 'Tokenomics, Spend Caps & Metadata-Only Telemetry (' + pidLabel + '): ' }),
         el('span', { text: '1P Gemini Frontier runs inside paid pooled quotas (2 meters: Thinking & Reasoning + VM Sandbox); cached tokens are a subset of input tokens (totalTokenCount is authoritative). Third-party models (Anthropic Claude) are billed PayGo outside pooled quota.' })
       ]),
       el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
@@ -2736,7 +2736,7 @@
         el('div', { className: 'card-head' }, [
           el('div', null, [
             el('h3', { className: 'card-title', text: 'Per-User Token, WTU & Est. Cost Leaderboard (' + baicUsers.length + ')' }),
-            el('p', { className: 'card-sub', text: 'Source: ' + (baic.sourceTable || baic.sourceMode || 'live') + ' \u00B7 Zero-PII Metadata rule: cached tokens are a subset of input tokens.' })
+            el('p', { className: 'card-sub', text: 'Source: ' + (baic.sourceTable || baic.sourceMode || 'live') + ' \u00B7 Metadata-only logging (no prompts, code or responses; includes each user\'s email); cached tokens are a subset of input tokens.' })
           ]),
           el('span', { className: 'badge badge-green', text: fmtNum(baicSummary.totalCalls || 0) + ' BAIC calls \u00B7 ' + fmtCompactTokens(baicSummary.totalTokens || 0) + ' tok' })
         ]),
@@ -2783,7 +2783,7 @@
         el('div', { className: 'card-head' }, [
           el('div', null, [
             el('h3', { className: 'card-title', text: 'Per-User Tokenomics Setup Readiness' }),
-            el('p', { className: 'card-sub', text: (baic.error || 'No businessaicode.googleapis.com/inference_response logs or BigQuery export found yet.') + ' Enable zero-PII Metadata logging (Prompts & responses OFF) and route to _AllLogs or ai_token_analytics.' })
+            el('p', { className: 'card-sub', text: (baic.error || 'No businessaicode.googleapis.com/inference_response logs or BigQuery export found yet.') + ' Enable Metadata-only logging (no prompts, code or responses; includes each user\'s email) with Prompts & responses OFF and route to _AllLogs or ai_token_analytics.' })
           ]),
           el('button', {
             type: 'button',
@@ -3048,6 +3048,43 @@
     root.appendChild(l3Card);
   }
 
+  window.WVAdminUI = {
+    el,
+    showToast,
+    copyText: async (text, okMsg) => {
+      if (await copyTextSafe(text)) showToast(okMsg || 'Copied to clipboard');
+      else showToast('Clipboard blocked — copy manually from preview.');
+    },
+    dispatchPrompt: (prompt, title) => runInAgent(prompt, title),
+  };
+
+  function renderMdmPolicyTab(root) {
+    const cfg = (STATE && STATE.config) || {};
+    if (window.WVMdmSettings && typeof window.WVMdmSettings.render === 'function') {
+      const nodes = window.WVMdmSettings.render({
+        ui: window.WVAdminUI,
+        state: STATE,
+        activeProject: cfg.projectId || '',
+        rerender: () => render(),
+      });
+      for (const n of nodes) {
+        if (n) root.appendChild(n);
+      }
+      return;
+    }
+    root.appendChild(el('div', { className: 'card' }, [
+      el('h3', { className: 'card-title', text: 'MDM Policy Builder Loading' }),
+      el('p', { className: 'card-sub', text: 'Restart WV Admin Center sidecar if mdm_settings_ui.js has not reloaded yet, or run /admin-mdm-policy in chat.' }),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary btn-sm',
+        'data-cta': 'mdm-chat-fallback',
+        text: 'Run /admin-mdm-policy \u2192',
+        onClick: () => runInAgent('/admin-mdm-policy Check read-only whether any OS admin_settings.json exists and walk me through a safe pilot plan.', 'Antigravity MDM Policy'),
+      }),
+    ]));
+  }
+
   function switchTab(nextTab) {
     ACTIVE_TAB = nextTab;
     document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -3060,7 +3097,7 @@
     const root = document.getElementById('view-root');
     if (!root || !STATE) return;
     const activeEl = document.activeElement;
-    const focusId = activeEl && (activeEl.id === 'playbooks-search-input' || activeEl.id === 'user-filter-input') ? activeEl.id : '';
+    const focusId = activeEl && (activeEl.id === 'playbooks-search-input' || activeEl.id === 'user-filter-input' || (activeEl.id && activeEl.id.startsWith('mdm-'))) ? activeEl.id : '';
     const selStart = focusId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
     root.textContent = '';
     if (ACTIVE_TAB === 'admin') renderAdminHome(root);
@@ -3069,6 +3106,7 @@
     else if (ACTIVE_TAB === 'security') renderSecurityTab(root);
     else if (ACTIVE_TAB === 'tokenomics') renderTokenomicsTab(root);
     else if (ACTIVE_TAB === 'permissions') renderPermissionsTab(root);
+    else if (ACTIVE_TAB === 'mdm') renderMdmPolicyTab(root);
     if (focusId) {
       const nextEl = document.getElementById(focusId);
       if (nextEl && typeof nextEl.focus === 'function') {
