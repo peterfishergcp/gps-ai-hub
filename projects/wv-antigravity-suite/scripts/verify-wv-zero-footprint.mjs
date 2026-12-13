@@ -1518,7 +1518,8 @@ async function checkHermeticLifecycleGates() {
       console.log('RUNTIME_OK');
     `;
 
-    const rtRes = spawnSync(process.execPath, ['--input-type=module', '-e', runtimeScript], {
+    const rtRes = spawnSync(process.execPath, ['--input-type=module'], {
+      input: runtimeScript,
       env: {
         HOME: fakeHome,
         USERPROFILE: fakeHome,
@@ -1532,7 +1533,8 @@ async function checkHermeticLifecycleGates() {
 
     const g9Issues = [];
     if (rtRes.status !== 0 || !String(rtRes.stdout || '').includes('RUNTIME_OK')) {
-      g9Issues.push(`Runtime error (exit ${rtRes.status}): ${(rtRes.stderr || rtRes.stdout || '').trim().slice(0, 220)}`);
+      const errDetail = (rtRes.error && rtRes.error.message ? `${rtRes.error.message} ` : '') + (rtRes.stderr || rtRes.stdout || '');
+      g9Issues.push(`Runtime error (exit ${rtRes.status}): ${errDetail.trim().slice(0, 220)}`);
     }
     const tmpAfterRuntime = fs.readdirSync(canaryTmp);
     const homeAfterRuntime = fs
