@@ -330,6 +330,7 @@ export const CURATED_SKILL_SEEDS = {
     title: '16:9 Executive Presentation Decks',
     subtitle: 'Responsive HTML/CSS slide decks with speaker notes & Save-to-PDF',
     badge: 'Visual Deck',
+    highlightBadge: 'NEW \u00B7 Monday Drop',
     seedPrompt:
       '/slides Create a crisp 6-slide executive briefing deck with speaker notes covering Q4 program milestones, risk mitigations, budget burn rate, and next-30-day decisions.',
   },
@@ -351,7 +352,6 @@ export const CURATED_SKILL_SEEDS = {
     title: 'Spreadsheet Formula Audit & Budget Modeler',
     subtitle: 'Catches broken formulas, builds 4-tab agency budgets, cleans .xlsx/CSV & exports CFO HTML summary',
     badge: 'Sheets + Excel',
-    highlightBadge: 'NEW \u00B7 Monday Drop',
     seedPrompt:
       '/agy-sheets-pro Audit my spreadsheet for broken formulas (#REF!, #DIV/0!, hardcoded overrides, subtotal double-counting), build a clean 4-tab Summary/Line Items/Variance/Assumptions copy, and render a CFO budget summary.',
   },

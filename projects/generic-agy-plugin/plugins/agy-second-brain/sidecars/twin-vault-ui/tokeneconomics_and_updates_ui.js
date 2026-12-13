@@ -10,55 +10,202 @@
 
   var activeUpdateTopic = 'all';
   var selectedSubTopics = new Set(['all']);
-  var selectedWhatsNewDay = 'MON';
+  var selectedWhatsNewDay = '';
 
   // Bundled static M-W-F What's New drops (strictly display-only metadata + local prompt strings)
   var CURRENT_WHATS_NEW = {
-    id: 'agy-2026-12-07-sheets-pro',
+    id: 'agy-2026-12-14-slides',
     pill: "What's New",
-    dropBadge: 'Monday Skill Drop · /agy-sheets-pro',
-    title: 'Audit Spreadsheets & Build 4-Tab Budgets',
+    dropBadge: 'Monday Skill Drop \u00B7 /slides',
+    title: 'Build 16:9 Executive Decks & Speaker Notes',
     summary:
-      'Check .xlsx, CSV, and Google Sheets files for broken formulas, hardcoded overrides, and double-counting, then output a 4-tab budget and variance workbook. Pair with /grill-me for guided setup.',
-    ctaLabel: 'Try /agy-sheets-pro \u2192',
+      'Turn memos or notes into branded 16:9 slide decks with speaker notes, keyboard navigation, and 1-click Print-to-PDF or HTML export. Works offline in the Side Pane.',
+    ctaLabel: 'Try /slides \u2192',
     ctaPrompt:
-      '/agy-sheets-pro Audit my spreadsheet for broken formulas (#REF!, #DIV/0!, hardcoded overrides, subtotal double-counting), build a clean 4-tab Summary/Line Items/Variance/Assumptions copy, and render a CFO budget summary.',
+      '/slides Turn my agency notes into a clean 16:9 executive slide deck with speaker notes and a 1-click Print-to-PDF preview.',
   };
 
   var MWF_WHATS_NEW_DROPS = [
     {
       daySlot: 'MON',
-      id: CURRENT_WHATS_NEW.id,
-      badge: CURRENT_WHATS_NEW.dropBadge,
-      title: CURRENT_WHATS_NEW.title,
-      summary: CURRENT_WHATS_NEW.summary,
-      ctaLabel: CURRENT_WHATS_NEW.ctaLabel,
-      ctaTitle: '/agy-sheets-pro',
-      ctaPrompt: CURRENT_WHATS_NEW.ctaPrompt,
+      publishDate: '2026-12-14',
+      id: 'agy-2026-12-14-slides',
+      badge: 'Monday Skill Drop \u00B7 /slides',
+      title: 'Build 16:9 Executive Decks & Speaker Notes',
+      summary:
+        'Turn memos or notes into branded 16:9 slide decks with speaker notes, keyboard navigation, and 1-click Print-to-PDF or HTML export. Works offline in the Side Pane.',
+      ctaLabel: 'Try /slides \u2192',
+      ctaTitle: '/slides',
+      ctaPrompt:
+        '/slides Turn my agency notes into a clean 16:9 executive slide deck with speaker notes and a 1-click Print-to-PDF preview.',
     },
     {
       daySlot: 'WED',
-      id: 'agy-2026-12-09-wed-grill-me',
-      badge: 'Wednesday Tip · /grill-me',
-      title: 'Get Better First Drafts With /grill-me',
+      publishDate: '2026-12-16',
+      id: 'agy-2026-12-16-wed-learn',
+      badge: 'Wednesday Tip \u00B7 /learn',
+      title: 'Save Corrections Permanently With /learn',
       summary:
-        'Built right into Antigravity Desktop with no install required. Start complex requests with /grill-me (or /plan /grill-me) to answer one quick question at a time before output is generated.',
-      ctaLabel: 'Try /grill-me \u2192',
-      ctaTitle: '/grill-me',
-      ctaPrompt: '/grill-me Help me plan my next task one focused question at a time before drafting output.',
+        'Built into Antigravity Desktop with no install required. After correcting formatting or a workflow step, run /learn to propose a reusable rule or skill so you never repeat yourself.',
+      ctaLabel: 'Try /learn \u2192',
+      ctaTitle: '/learn',
+      ctaPrompt: '/learn Review our recent session corrections and propose a reusable rule or skill update.',
     },
     {
       daySlot: 'FRI',
-      id: 'agy-2026-12-11-fri-gcloud-cli',
-      badge: 'Friday Enablement · /connect-google-cloud',
-      title: 'Install & Verify the Google Cloud CLI',
+      publishDate: '2026-12-18',
+      id: 'agy-2026-12-18-fri-budget-audit',
+      badge: 'Friday Recipe \u00B7 Budget & Audit',
+      title: 'Chain Sheets, Audit & Memo in One Pass',
       summary:
-        'Ready to move from local Stage 1 previews to an IAP-protected Cloud Run sandbox? Run our /connect-google-cloud preflight to check gcloud login & ADC.',
-      ctaLabel: 'Try /connect-google-cloud \u2192',
-      ctaTitle: '/connect-google-cloud',
-      ctaPrompt: '/connect-google-cloud Quick Google Cloud sign-in (auth and ADC only). Run the single local check and give me the gcloud auth login --update-adc step right away.',
+        'Combine /agy-sheets-pro, /expense-auditor, and /doc-design to audit a budget workbook, flag compliance exceptions, and generate a 1-page CFO decision memo.',
+      ctaLabel: 'Try /agy-sheets-pro \u2192',
+      ctaTitle: '/agy-sheets-pro',
+      ctaPrompt:
+        '/agy-sheets-pro Audit my budget workbook for formula errors, then hand off exceptions to /expense-auditor and draft a 1-page CFO summary with /doc-design.',
+    },
+    {
+      daySlot: 'MON',
+      publishDate: '2026-12-21',
+      id: 'agy-2026-12-21-doc-design',
+      badge: 'Monday Skill Drop \u00B7 /doc-design',
+      title: 'Build Print-Ready 1-Page Memos & Flyers',
+      summary:
+        'Draft BLUF executive decision memos, stakeholder flyers, and public notices styled in your agency palette - rendered visually in the Side Pane with 1-click PDF export.',
+      ctaLabel: 'Try /doc-design \u2192',
+      ctaTitle: '/doc-design',
+      ctaPrompt:
+        '/doc-design Draft a 1-page executive BLUF decision memo with key recommendations, dates, and a print-ready Side Pane preview.',
+    },
+    {
+      daySlot: 'WED',
+      publishDate: '2026-12-23',
+      id: 'agy-2026-12-23-wed-btw',
+      badge: 'Wednesday Tip \u00B7 /btw',
+      title: 'Ask Side Questions Without Losing Focus',
+      summary:
+        'Built into Antigravity Desktop with no install required. Prefix a quick tangent with /btw to get a read-only answer without interrupting your main task or cluttering context.',
+      ctaLabel: 'Try /btw \u2192',
+      ctaTitle: '/btw',
+      ctaPrompt:
+        '/btw What is the quickest way to check my open P0 action items without interrupting my active thread?',
+    },
+    {
+      daySlot: 'FRI',
+      publishDate: '2026-12-25',
+      id: 'agy-2026-12-25-fri-weekly-impact',
+      badge: 'Friday Recipe \u00B7 Year-End Impact',
+      title: 'Capture Your Year-End Impact Ledger',
+      summary:
+        'Roll up completed action items and initiative milestones from your workspace memory into a 3-altitude summary for 1:1s, QBRs, and annual reviews.',
+      ctaLabel: 'Try /weekly-impact \u2192',
+      ctaTitle: '/weekly-impact',
+      ctaPrompt:
+        '/weekly-impact Generate my 3-altitude year-end accomplishment summary from my workspace memory and update my impact ledger.',
+    },
+    {
+      daySlot: 'MON',
+      publishDate: '2026-12-28',
+      id: 'agy-2026-12-28-daily-brief',
+      badge: 'Monday Skill Drop \u00B7 /daily-brief',
+      title: 'Start 2027 With a 60-Second Morning Brief',
+      summary:
+        'Combine P0/P1 action items, active initiative milestones, and overdue stakeholder check-ins into one crisp morning kickoff brief before your first meeting.',
+      ctaLabel: 'Try /daily-brief \u2192',
+      ctaTitle: '/daily-brief',
+      ctaPrompt:
+        '/daily-brief Build my morning kickoff brief from my action items, active initiatives, and overdue stakeholder check-ins.',
+    },
+    {
+      daySlot: 'WED',
+      publishDate: '2026-12-30',
+      id: 'agy-2026-12-30-wed-compact',
+      badge: 'Wednesday Tip \u00B7 /compact',
+      title: 'Trim Long Threads & Save Quota With /compact',
+      summary:
+        'Built into Antigravity Desktop. Summarize long conversations into a clean checkpoint to free up context window space and cut per-turn token burn.',
+      ctaLabel: 'Try /compact \u2192',
+      ctaTitle: '/compact',
+      ctaPrompt: '/compact',
+    },
+    {
+      daySlot: 'FRI',
+      publishDate: '2027-01-01',
+      id: 'agy-2027-01-01-fri-orchestrator',
+      badge: 'Friday Enablement \u00B7 Orchestrator',
+      title: 'Plan Once, Execute Fast With Orchestrator',
+      summary:
+        'Learn when to pair a frontier Gemini 4 Planner with fast Gemini 4 Hydrogen execution for quicker turnaround and lower quota burn on complex tasks.',
+      ctaLabel: 'Try /orchestrator-guide \u2192',
+      ctaTitle: '/orchestrator-guide',
+      ctaPrompt:
+        '/orchestrator-guide Show me when to pick Orchestrator mode vs standalone models and give me a reusable prompt pattern.',
     },
   ];
+
+  function toLocalIsoDate(d) {
+    var dt = d instanceof Date && !isNaN(d.getTime()) ? d : new Date();
+    var y = dt.getFullYear();
+    var m = String(dt.getMonth() + 1).padStart(2, '0');
+    var day = String(dt.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function getWeekMondayIso(isoDate) {
+    var parts = String(isoDate || '').split('-');
+    if (parts.length !== 3) return '';
+    var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(dt.getTime())) return '';
+    var dow = dt.getDay(); // 0=Sun..6=Sat
+    var offset = dow === 0 ? -6 : 1 - dow;
+    dt.setDate(dt.getDate() + offset);
+    return toLocalIsoDate(dt);
+  }
+
+  function resolveAutoDrop(drops, nowDate) {
+    var list = Array.isArray(drops) && drops.length ? drops.slice() : MWF_WHATS_NEW_DROPS.slice();
+    list.sort(function (a, b) {
+      return String(a.publishDate || '').localeCompare(String(b.publishDate || ''));
+    });
+    var todayIso = toLocalIsoDate(nowDate || new Date());
+    var picked = null;
+    for (var i = 0; i < list.length; i += 1) {
+      if (String(list[i].publishDate || '') <= todayIso) {
+        picked = list[i];
+      }
+    }
+    return picked || list[0];
+  }
+
+  function getWeekDrops(drops, resolvedDrop) {
+    var list = Array.isArray(drops) && drops.length ? drops : MWF_WHATS_NEW_DROPS;
+    var activeWeek = resolvedDrop && resolvedDrop.publishDate ? getWeekMondayIso(resolvedDrop.publishDate) : '';
+    if (!activeWeek) return list;
+    var filtered = list.filter(function (d) {
+      return !d.publishDate || getWeekMondayIso(d.publishDate) === activeWeek;
+    });
+    return filtered.length ? filtered : list;
+  }
+
+  function getActiveWhatsNewState(nowDate) {
+    var resolved = resolveAutoDrop(MWF_WHATS_NEW_DROPS, nowDate);
+    var weekDrops = getWeekDrops(MWF_WHATS_NEW_DROPS, resolved);
+    var active =
+      (selectedWhatsNewDay &&
+        weekDrops.find(function (d) {
+          return d.daySlot === selectedWhatsNewDay;
+        })) ||
+      resolved;
+    return {
+      resolved: resolved,
+      weekDrops: weekDrops,
+      active: active,
+    };
+  }
+
+  function resetWhatsNewSelection() {
+    selectedWhatsNewDay = '';
+  }
 
   async function setDismissedWhatsNew(ctx, nextId) {
     if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
@@ -322,13 +469,14 @@
 
     if (sub.dismissedMastery) {
       var restoreButtons = [];
-      if (sub.dismissedWhatsNewId === CURRENT_WHATS_NEW.id) {
+      var masteryDropState = getActiveWhatsNewState(ctx && ctx.nowDate);
+      if (sub.dismissedWhatsNewId === masteryDropState.resolved.id) {
         restoreButtons.push(
           el('button', {
             type: 'button',
             className: 'btn btn-ghost btn-sm',
             id: 'btn-show-whats-new-top',
-            title: "Restore What's New banner for " + CURRENT_WHATS_NEW.dropBadge,
+            title: "Restore What's New banner for " + masteryDropState.resolved.badge,
             text: "Show What's New",
             onClick: function () {
               return setDismissedWhatsNew(ctx, '');
@@ -416,16 +564,15 @@
     var el = ctx.el;
     var updatesState = (ctx.appState && ctx.appState.updates) || {};
     var sub = updatesState.subscription || {};
-    if (sub.dismissedWhatsNewId === CURRENT_WHATS_NEW.id) {
+    var autoState = getActiveWhatsNewState(ctx && ctx.nowDate);
+    var resolved = autoState.resolved;
+    if (sub.dismissedWhatsNewId === resolved.id) {
       return null;
     }
 
-    var active =
-      MWF_WHATS_NEW_DROPS.find(function (d) {
-        return d.daySlot === selectedWhatsNewDay;
-      }) || MWF_WHATS_NEW_DROPS[0];
+    var active = autoState.active;
 
-    var dayPills = MWF_WHATS_NEW_DROPS.map(function (d) {
+    var dayPills = autoState.weekDrops.map(function (d) {
       return el('button', {
         type: 'button',
         className: 'agy-day-pill' + (active.daySlot === d.daySlot ? ' active' : ''),
@@ -476,7 +623,8 @@
             title: "Hide this What's New notice until the next drop",
             text: 'Dismiss \u00D7',
             onClick: function () {
-              return setDismissedWhatsNew(ctx, CURRENT_WHATS_NEW.id);
+              selectedWhatsNewDay = '';
+              return setDismissedWhatsNew(ctx, resolved.id);
             },
           }),
         ]),
@@ -750,7 +898,8 @@
     });
 
     var headerActions = [syncBtn];
-    if (sub.dismissedWhatsNewId === CURRENT_WHATS_NEW.id) {
+    var sectionDropState = getActiveWhatsNewState(ctx && ctx.nowDate);
+    if (sub.dismissedWhatsNewId === sectionDropState.resolved.id) {
       headerActions.unshift(
         el('button', {
           type: 'button',
@@ -1165,6 +1314,9 @@
 
   window.AGYTokenAndUpdatesUI = {
     wrapPromptForOrchestrator: wrapPromptForOrchestrator,
+    resolveAutoDrop: resolveAutoDrop,
+    getWeekDrops: getWeekDrops,
+    resetWhatsNewSelection: resetWhatsNewSelection,
     buildMasteryOnboardingBar: buildMasteryOnboardingBar,
     buildWhatsNewBanner: buildWhatsNewBanner,
     buildOverviewSpendMiniStrip: buildOverviewSpendMiniStrip,
