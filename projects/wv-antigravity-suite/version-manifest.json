@@ -1,5 +1,5 @@
 {
-  "suiteVersion": "2.5.2",
+  "suiteVersion": "2.5.3",
   "updatedAt": "2026-12-10T16:50:00Z",
   "skillCount": 43,
   "skillManifest": {
@@ -163,9 +163,9 @@
     "refresh-skills-automation": {
       "plugin": "wv-onboarding",
       "skill": "refresh-skills-automation",
-      "treeSha256": "0d5a8ce118b46ec2",
+      "treeSha256": "80c157b7a716a567",
       "files": {
-        "SKILL.md": "d496446f1f253fcbebaf6873a90c132f265f875cae0cd84f0cadc31fc8f109ae"
+        "SKILL.md": "adc29bcaab7439f7f389b20f67fe680591b081e8cfcc02ab265c81b659244775"
       }
     },
     "token-usage": {
@@ -190,12 +190,12 @@
     "wv-update": {
       "plugin": "wv-onboarding",
       "skill": "wv-update",
-      "treeSha256": "128d808698adbb7d",
+      "treeSha256": "140713a8a16a8f3a",
       "files": {
-        "SKILL.md": "670cc64dc28f3bb234899654530d4611b1c71ec9e21e1128b6d0991d0a84bded",
-        "scripts/incremental-sync.mjs": "b5f2a5d2d806ddb2f675b66e5f1ca1809d68d0fe6c3ec7de80230d8eae42f330",
-        "scripts/install-wv-suite.ps1": "5fc5e52c051ed069185f97fe4b765157fae37b82799ba4a0c00a16eebcf0390a",
-        "scripts/install-wv-suite.sh": "98ea2c925b4c166a6fba14ff86ae8e84cc38eb2c5d3af62fd7df79e824d071fe"
+        "SKILL.md": "4e659d51849e36e71e3a9b6d4ffe2dfa6a9a17de55e150215dcc8169e400bdc9",
+        "scripts/incremental-sync.mjs": "77bcd410cc85111bde983ee3981bb90e012a5db96eb3fd6eb9acea14b4df1200",
+        "scripts/install-wv-suite.ps1": "4fa49d10c20dc735c270cc0c8f382b7af45884e99df23d834c964b34021a288a",
+        "scripts/install-wv-suite.sh": "16a311d4bb94568803c81b3627a0c05811d3878fc4d33753c6c809c888c44c5f"
       }
     },
     "deep-research": {
@@ -393,8 +393,8 @@
       "plugin": "wv-design-studio",
       "sidecar": "wv-design-preview",
       "files": {
-        "app.js": "b6dadb42e70ce3bd0749ea5a29b0453e36aac3197b246975d97a9b7222e9463b",
-        "index.html": "514538cc27279fc3176ff16004130b7eec58b4eb4796b534b3f6c180ae32c9aa",
+        "app.js": "f63b7447dccc81040adc5d3f94b5caf76c3f097e5240abcf3f65194b461644ba",
+        "index.html": "fe9b531aa1e62eaac2754a30a9c301bf170bab8394e6c0ee6cbab3b8efb450d8",
         "main.mjs": "f5f4d0aa4d4429834374f654584b184ed97d912ee5d61929098116c0733e477a",
         "package.json": "7bd4610e21e64407fdaaacef2cd451d5103ea3bd5ab3ca4d7bf60fe89da1f94f",
         "sidecar.json": "bf600d3d819920bedcf8f7ab983faf69d1300d9d2c6e47c3845bffb1a2f0a148",
@@ -408,11 +408,11 @@
       "plugin": "wv-onboarding",
       "sidecar": "wv-skill-manager",
       "files": {
-        "app.js": "e0d3ab67e182e249e1bf2075837842afc68d0e5cd1dd6a72c4698bd3cbc01604",
-        "index.html": "51292a5d9702d8d81783754eb5336ba1648d82913834c32ec6e984e46b58e463",
-        "main.mjs": "689fc2c4eb2d2420bce2f913f85dc01d4c1386f7af929c18c492c755ba783107",
+        "app.js": "380116735742693481465a28e86b95d97f3d65d10e2071bbcccc2d75ad5e521e",
+        "index.html": "2f5c76335f7074977b263153ee231a9c31960653b6ab69ea20bfeffb9252d435",
+        "main.mjs": "a53dffc34b1c79b4b056548fc587b2696da7edef99edead1f1bc6c2adf4e3c71",
         "package.json": "7890f7e7c2545dc44b6f3b0e69dec269044bf44370370b18ba4bb6dadeaad9a4",
-        "seed_prompts_catalog.mjs": "b043631268f2f6cc241b70f2e3e7d6aed9b4ecd9aae4e341392b3bbd2aabb0b6",
+        "seed_prompts_catalog.mjs": "031cb781a1dd7d44465ba32c81d149c367d8241a8c887c1b7d48f67fa490286a",
         "sidecar.json": "e94ac7b48fc28a64723f802cae24f09efefbb40a92b7d8af14bd2c3d3f0cbfd7",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "9bc2af65d4c3e7e242480257db8d1fa290e35a0893736552f3bfb7589d37187f",
@@ -436,16 +436,16 @@
       "files": {
         "antigravity_updates.mjs": "124c4a1f33b3015df47a80a3e5055eac287691837e6f493dd374eebcdcf4e3a4",
         "app.js": "0a1b03b69a7fa9d80da4d32d3242c56153a13eb0a4c03388d351cb9748014293",
-        "index.html": "c81f43338e75520078a87389ce9e90e7068558353bd95a10afe28410effafc47",
-        "main.mjs": "a646ca621795cbdb584a179cb821a8c6060902203c6f6e56a3958a4647611249",
+        "index.html": "4c09de3c9fd98675e417b60b92507671cb540f31e288be4935f5248051ad16c9",
+        "main.mjs": "41d63a618a7b25e3c6854b38006b81ce849f64b7c0d9e8b469dcf04f5dfea371",
         "package.json": "be802de33bcbc21ce828907a63919653666ceb405e162bba4c281ca299c7b49a",
-        "seed_prompts_catalog.mjs": "26399871e0f7fd6f0d5c3f7f77af06ad8b68078ea41859aa7e80e31cbadf41b4",
+        "seed_prompts_catalog.mjs": "6ee1e38b06532e672077f0748bf83661273818d26ee8bad789d684ee0250020a",
         "sidecar.json": "563089364ee82518b71127058cdec98e622195465d5e00331f124cf0c786348c",
         "sidecar_html_inliner.mjs": "cf9f34f2ecf86403731e65285330731f7c1942064842fac539b93ef2d3f20329",
         "styles.css": "b27c7398231c29a80c85f7543ccb9718fb14fe8ade47694452a1561c4c402ea9",
         "token_meter.mjs": "2501074e7715e7b2c9d52fa481eb7435a6eb594e5121facd5814eca681ef478b",
         "token_pill_ui.js": "d39b6f5167710fd7e0482efb9535583601efd9064011a5beb4f470b6f0bd9b5b",
-        "tokeneconomics_and_updates_ui.js": "2259b04fef00b9eda37a1d9e84a76ada52bdc73ef9df0c5141f08bde90ee1298",
+        "tokeneconomics_and_updates_ui.js": "555a7fe1560af31bb8287675ffdf14db3a105ca62877e035ead48a1868b42b95",
         "vertex_live_bridge.mjs": "c84ef609d410cd5cb14b36aa09f3250f013583395bfcd02f09f45d4591da16c8",
         "wv_showcase_ui.js": "f605fa04a0e0ee27db2eb386dbab61f666ae964fd85f44e9c04cd822fe29f2cb",
         "assets/clawy_mascot.png": "5e7c18d4a1fa045d580d2366e713dcf099f3c15963c33fb3ab98490d2f448b63",
