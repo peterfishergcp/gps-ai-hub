@@ -475,9 +475,13 @@ async function checkHermeticLifecycleGates() {
 
       const cat = catalogMod.buildSkillsCatalog(plugins, { personalSkillsRoot: path.join(cfg, 'skills') });
       const designCat = cat.find((c) => c.categoryId === 'agy-design-studio');
+      const slidesSkill = designCat && Array.isArray(designCat.skills) ? designCat.skills.find((s) => s.id === 'slides') : null;
       const sheetsSkill = designCat && Array.isArray(designCat.skills) ? designCat.skills.find((s) => s.id === 'agy-sheets-pro') : null;
-      if (!sheetsSkill || !sheetsSkill.enabled || !String(sheetsSkill.highlightBadge || '').includes('NEW')) {
-        throw new Error('agy-sheets-pro missing enabled state or NEW highlightBadge in catalog');
+      if (!slidesSkill || !slidesSkill.enabled || !String(slidesSkill.highlightBadge || '').includes('NEW')) {
+        throw new Error('slides missing enabled state or NEW highlightBadge in catalog');
+      }
+      if (!sheetsSkill || !sheetsSkill.enabled || String(sheetsSkill.highlightBadge || '').includes('NEW')) {
+        throw new Error('agy-sheets-pro should no longer carry NEW highlightBadge after Monday Drop move to slides');
       }
       const clawyPng = path.join(plugins, 'agy-onboarding', 'sidecars', 'agy-skill-manager', 'assets', 'clawy_mascot.png');
       const hasLegacyCat = cat.some((c) => c.categoryId === 'agy-connectors' || c.categoryId === 'agy-coordinator');
@@ -672,6 +676,127 @@ async function checkHermeticLifecycleGates() {
       if (!dayPills.includes('MON') || !dayPills.includes('WED') || !dayPills.includes('FRI')) {
         throw new Error('My Hub M-W-F banner missing MON/WED/FRI pills: ' + dayPills.join(','));
       }
+      // Verify local-date M-W-F auto-advance, week cohort filtering, manual day-pill override, & cross-day dismissal
+      const tuMod = vmCtx.window.AGYTokenAndUpdatesUI;
+      if (!tuMod || typeof tuMod.resolveAutoDrop !== 'function' || typeof tuMod.getWeekDrops !== 'function') {
+        throw new Error('AGYTokenAndUpdatesUI missing resolveAutoDrop/getWeekDrops helpers');
+      }
+      const dateCases = [
+        [new Date(2026, 11, 13, 12, 0, 0), 'MON', 'agy-2026-12-14-slides'], // pre-Monday -> Week 1 MON
+        [new Date(2026, 11, 14, 0, 5, 0), 'MON', 'agy-2026-12-14-slides'], // Week 1 Monday
+        [new Date(2026, 11, 15, 23, 55, 0), 'MON', 'agy-2026-12-14-slides'], // Week 1 Tuesday
+        [new Date(2026, 11, 16, 0, 1, 0), 'WED', 'agy-2026-12-16-wed-learn'], // Week 1 Wednesday
+        [new Date(2026, 11, 17, 18, 0, 0), 'WED', 'agy-2026-12-16-wed-learn'], // Week 1 Thursday
+        [new Date(2026, 11, 18, 8, 0, 0), 'FRI', 'agy-2026-12-18-fri-budget-audit'], // Week 1 Friday
+        [new Date(2026, 11, 19, 14, 0, 0), 'FRI', 'agy-2026-12-18-fri-budget-audit'], // Week 1 Saturday
+        [new Date(2026, 11, 20, 23, 50, 0), 'FRI', 'agy-2026-12-18-fri-budget-audit'], // Week 1 Sunday
+        [new Date(2026, 11, 21, 9, 0, 0), 'MON', 'agy-2026-12-21-doc-design'], // Week 2 Monday
+        [new Date(2026, 11, 23, 9, 0, 0), 'WED', 'agy-2026-12-23-wed-btw'], // Week 2 Wednesday
+        [new Date(2026, 11, 25, 9, 0, 0), 'FRI', 'agy-2026-12-25-fri-weekly-impact'], // Week 2 Friday
+        [new Date(2026, 11, 28, 9, 0, 0), 'MON', 'agy-2026-12-28-daily-brief'], // Week 3 Monday
+        [new Date(2026, 11, 30, 9, 0, 0), 'WED', 'agy-2026-12-30-wed-compact'], // Week 3 Wednesday
+        [new Date(2027, 0, 1, 9, 0, 0), 'FRI', 'agy-2027-01-01-fri-orchestrator'], // Week 3 Friday (Jan 1, 2027)
+        [new Date(2027, 0, 5, 9, 0, 0), 'FRI', 'agy-2027-01-01-fri-orchestrator'], // Post-Week 3 holds latest Week 3 FRI
+      ];
+      for (const [dt, expSlot, expId] of dateCases) {
+        const picked = tuMod.resolveAutoDrop(null, dt);
+        if (!picked || picked.daySlot !== expSlot || picked.id !== expId) {
+          throw new Error('resolveAutoDrop(' + dt.toString() + ') expected ' + expSlot + '/' + expId + ', got ' + (picked && picked.daySlot) + '/' + (picked && picked.id));
+        }
+      }
+      if (dayPills.length !== 3) {
+        throw new Error('Expected exactly 3 day pills for active week, got ' + dayPills.length);
+      }
+      // Verify multi-week filtering returns only the 3 pills of the active week cohort for Week 1, 2, 3
+      for (const [dt, expTitle] of [
+        [new Date(2026, 11, 14, 9, 0, 0), 'Build 16:9 Executive Decks'],
+        [new Date(2026, 11, 21, 9, 0, 0), 'Build Print-Ready 1-Page Memos'],
+        [new Date(2026, 11, 23, 9, 0, 0), 'Ask Side Questions Without Losing Focus'],
+        [new Date(2026, 11, 25, 9, 0, 0), 'Capture Your Year-End Impact Ledger'],
+        [new Date(2026, 11, 28, 9, 0, 0), 'Start 2027 With a 60-Second Morning Brief'],
+        [new Date(2026, 11, 30, 9, 0, 0), 'Trim Long Threads & Save Quota With /compact'],
+        [new Date(2027, 0, 1, 9, 0, 0), 'Plan Once, Execute Fast With Orchestrator'],
+      ]) {
+        const wDrops = tuMod.getWeekDrops(null, tuMod.resolveAutoDrop(null, dt));
+        if (wDrops.length !== 3 || wDrops.map((d) => d.daySlot).join(',') !== 'MON,WED,FRI') {
+          throw new Error('Active week cohort for ' + dt.toDateString() + ' did not isolate exactly 3 MON/WED/FRI pills');
+        }
+        const testBanner = tuMod.buildWhatsNewBanner({
+          el: (tag, props, kids) => {
+            const node = fakeDoc.createElement(tag);
+            if (props) {
+              for (const [k, v] of Object.entries(props)) {
+                if (k === 'className') node.className = v;
+                else if (k === 'text') node.textContent = String(v);
+                else if (k === 'id') node.id = String(v);
+                else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+                else node.setAttribute(k, String(v));
+              }
+            }
+            if (Array.isArray(kids)) kids.forEach((c) => c && node.appendChild(c));
+            return node;
+          },
+          nowDate: dt,
+          appState: { updates: { subscription: { dismissedWhatsNewId: '' } } },
+          rerender: () => {},
+          apiPost: async () => ({ ok: true }),
+          reloadState: async () => {},
+          dispatchPrompt: () => {},
+        });
+        if (!testBanner || findByClass(testBanner, 'agy-day-pill').length !== 3 || !collectText(testBanner).includes(expTitle)) {
+          throw new Error('Week rollover banner failed for ' + dt.toDateString());
+        }
+      }
+      // Manual day-pill click override check
+      const bannerNode = findById(viewRoot, 'whats-new-banner');
+      const pillButtons = findByClass(bannerNode, 'agy-day-pill');
+      const friPill = pillButtons.find((p) => p.textContent === 'FRI');
+      if (!friPill) throw new Error('Missing FRI pill button');
+      friPill.listeners.click[0]({ target: friPill, preventDefault() {} });
+      const manualBannerText = collectText(findById(viewRoot, 'whats-new-banner'));
+      if (!manualBannerText.includes('Chain Sheets, Audit & Memo in One Pass')) {
+        throw new Error('Manual FRI day-pill override failed: ' + manualBannerText.slice(0, 200));
+      }
+      tuMod.resetWhatsNewSelection();
+      // Dismiss Monday (Dec 14) -> Monday hides, Wednesday (Dec 16) automatically appears fresh
+      const mkDomEl = (tag, props, kids) => {
+        const node = fakeDoc.createElement(tag);
+        if (props) {
+          for (const [k, v] of Object.entries(props)) {
+            if (k === 'className') node.className = v;
+            else if (k === 'text') node.textContent = String(v);
+            else if (k === 'id') node.id = String(v);
+            else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+            else node.setAttribute(k, String(v));
+          }
+        }
+        if (Array.isArray(kids)) kids.forEach((c) => c && node.appendChild(c));
+        return node;
+      };
+      const monCtx = {
+        el: mkDomEl,
+        nowDate: new Date(2026, 11, 14, 10, 0, 0),
+        appState: { updates: { subscription: { dismissedWhatsNewId: '' } } },
+        rerender: () => {},
+        apiPost: async () => ({ ok: true }),
+        reloadState: async () => {},
+        dispatchPrompt: () => {},
+      };
+      const monBanner = tuMod.buildWhatsNewBanner(monCtx);
+      if (!monBanner || !collectText(monBanner).includes('Build 16:9 Executive Decks')) {
+        throw new Error('Expected Monday Slides banner on Dec 14');
+      }
+      await findById(monBanner, 'btn-dismiss-whats-new').listeners.click[0]({ preventDefault() {} });
+      if (monCtx.appState.updates.subscription.dismissedWhatsNewId !== 'agy-2026-12-14-slides') {
+        throw new Error('Expected dismissing Monday to record Monday drop id');
+      }
+      if (tuMod.buildWhatsNewBanner(monCtx) !== null) {
+        throw new Error('Expected dismissed Monday banner to return null on Dec 14');
+      }
+      const wedBanner = tuMod.buildWhatsNewBanner({ ...monCtx, nowDate: new Date(2026, 11, 16, 10, 0, 0) });
+      if (!wedBanner || !collectText(wedBanner).includes('Save Corrections Permanently With /learn')) {
+        throw new Error('Expected Wednesday /learn banner to automatically re-appear on Dec 16 after Monday dismissal');
+      }
       const wfSection = findById(viewRoot, 'hub-quick-workflows');
       if (!wfSection || findByClass(wfSection, 'agy-num-badge').length === 0 || findByClass(wfSection, 'agy-mini-thumb').length === 0) {
         throw new Error('My Hub quick workflows missing numbered SVG cards');
@@ -753,7 +878,7 @@ async function checkHermeticLifecycleGates() {
               text: async () => '{}',
               json: async () => ({
                 ok: true,
-                suiteVersion: '2.2.2',
+                suiteVersion: '2.2.3',
                 clawyMascotDataUri: 'data:image/png;base64,AA==',
                 categories: [{
                   scope: 'suite',
@@ -764,13 +889,27 @@ async function checkHermeticLifecycleGates() {
                   pluginEnabled: true,
                   skills: [
                     {
+                      id: 'slides',
+                      plugin: 'agy-design-studio',
+                      command: '/slides',
+                      title: '16:9 Executive Presentation Decks',
+                      subtitle: 'Responsive HTML/CSS slide decks with speaker notes & Save-to-PDF',
+                      badge: 'Visual Deck',
+                      highlightBadge: 'NEW \u00B7 Monday Drop',
+                      enabled: true,
+                      seedPrompt: '/slides Create a crisp 6-slide executive briefing deck',
+                      skillMdPath: '/tmp/fake/slides/SKILL.md',
+                      writable: false,
+                      canFork: true
+                    },
+                    {
                       id: 'agy-sheets-pro',
                       plugin: 'agy-design-studio',
                       command: '/agy-sheets-pro',
                       title: 'Spreadsheet Auditor & Builder',
                       subtitle: 'Audit formulas and build 4-tab workbooks.',
                       badge: 'Spreadsheet Pro',
-                      highlightBadge: 'NEW \u00B7 Monday Drop',
+                      highlightBadge: '',
                       enabled: true,
                       seedPrompt: '/agy-sheets-pro Audit spreadsheet',
                       skillMdPath: '/tmp/fake/SKILL.md',
