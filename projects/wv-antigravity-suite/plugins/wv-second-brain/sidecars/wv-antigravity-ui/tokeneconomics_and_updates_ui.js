@@ -10,54 +10,176 @@
 
   var activeUpdateTopic = 'all';
   var selectedSubTopics = new Set(['all']);
-  var selectedDropDay = 'MON';
+  var selectedDropDay = '';
 
   var WV_MWF_DROPS = [
     {
-      id: 'wv-2026-12-07-sheets-pro',
+      id: 'wv-2026-12-14-slides',
       daySlot: 'MON',
+      publishDate: '2026-12-14',
       pill: "What's New",
-      badge: 'Monday Skill Drop \u00B7 /wv-sheets-pro',
-      title: 'Audit Spreadsheets & Build 4-Tab Budgets',
+      badge: 'Monday Skill Drop \u00B7 /slides',
+      title: 'Build 16:9 Executive Decks & Speaker Notes',
       summary:
-        'Check .xlsx, CSV, and Google Sheets files for broken formulas, hardcoded overrides, and double-counting, then output a 4-tab WV budget and variance workbook. Pair with /grill-me for guided setup.',
+        'Turn agency memos or notes into West Virginia-branded 16:9 slide decks with speaker notes, keyboard navigation, and 1-click Print-to-PDF or HTML export. Works offline in the Side Pane.',
+      ctaLabel: 'Try /slides \u2192',
+      ctaTitle: '/slides',
+      ctaPrompt:
+        '/slides Turn my agency notes into a clean 16:9 West Virginia executive slide deck with speaker notes and a 1-click Print-to-PDF preview.',
+    },
+    {
+      id: 'wv-2026-12-16-wed-learn',
+      daySlot: 'WED',
+      publishDate: '2026-12-16',
+      pill: "What's New",
+      badge: 'Wednesday Tip \u00B7 /learn',
+      title: 'Save Corrections Permanently With /learn',
+      summary:
+        'Built into Antigravity Desktop with no install required. After correcting agency formatting or a workflow step, run /learn to propose a reusable rule or skill so you never repeat yourself.',
+      ctaLabel: 'Try /learn \u2192',
+      ctaTitle: '/learn',
+      ctaPrompt: '/learn Review our recent session corrections and propose a reusable rule or skill update.',
+    },
+    {
+      id: 'wv-2026-12-18-fri-budget-audit',
+      daySlot: 'FRI',
+      publishDate: '2026-12-18',
+      pill: "What's New",
+      badge: 'Friday Recipe \u00B7 Budget & Audit',
+      title: 'Chain Sheets, Audit & Memo in One Pass',
+      summary:
+        'Combine /wv-sheets-pro, /expense-auditor, and /doc-design to audit a state budget export, flag 2 CFR Part 200 exceptions, and generate a 1-page CFO decision memo.',
       ctaLabel: 'Try /wv-sheets-pro \u2192',
       ctaTitle: '/wv-sheets-pro',
       ctaPrompt:
-        '/wv-sheets-pro Audit my agency budget export for broken formulas, hardcoded overrides, and subtotal double-counting, then build a clean 4-tab West Virginia budget & variance workbook with a plain-English CFO summary.',
+        '/wv-sheets-pro Audit my agency budget workbook for formula errors, then hand off exceptions to /expense-auditor and draft a 1-page CFO summary with /doc-design.',
     },
     {
-      id: 'wv-2026-12-09-wed-grill-me',
-      daySlot: 'WED',
+      id: 'wv-2026-12-21-doc-design',
+      daySlot: 'MON',
+      publishDate: '2026-12-21',
       pill: "What's New",
-      badge: 'Wednesday Tip \u00B7 /grill-me',
-      title: 'Get Better First Drafts With /grill-me',
+      badge: 'Monday Skill Drop \u00B7 /doc-design',
+      title: 'Build Print-Ready 1-Page Memos & Flyers',
       summary:
-        'Built right into Antigravity Desktop with no install required. Start complex requests with /grill-me (or /plan /grill-me) to answer one quick question at a time before output is generated.',
-      ctaLabel: 'Try /grill-me \u2192',
-      ctaTitle: '/grill-me',
-      ctaPrompt: '/grill-me Help me plan my next West Virginia agency task one focused question at a time.',
-    },
-    {
-      id: 'wv-2026-12-11-fri-connect-cloud',
-      daySlot: 'FRI',
-      pill: "What's New",
-      badge: 'Friday Enablement \u00B7 gcloud CLI',
-      title: 'Configure & Verify the Google Cloud CLI',
-      summary:
-        'Ready to connect your agency sandbox project for Cloud Run, BigQuery, or Vertex AI Gemini Live? Walk through our read-only /connect-google-cloud verification checklist.',
-      ctaLabel: 'Try /connect-google-cloud \u2192',
-      ctaTitle: '/connect-google-cloud',
+        'Draft BLUF executive decision memos, stakeholder flyers, and public notices styled in West Virginia Navy, Gold & Rust - rendered visually in the Side Pane with 1-click PDF export.',
+      ctaLabel: 'Try /doc-design \u2192',
+      ctaTitle: '/doc-design',
       ctaPrompt:
-        '/connect-google-cloud Quick Google Cloud sign-in (auth and ADC only). Run the single local check and give me the gcloud auth login --update-adc step right away.',
+        '/doc-design Draft a 1-page West Virginia executive BLUF decision memo with key recommendations, dates, and a print-ready Side Pane preview.',
+    },
+    {
+      id: 'wv-2026-12-23-wed-btw',
+      daySlot: 'WED',
+      publishDate: '2026-12-23',
+      pill: "What's New",
+      badge: 'Wednesday Tip \u00B7 /btw',
+      title: 'Ask Side Questions Without Losing Focus',
+      summary:
+        'Built into Antigravity Desktop with no install required. Prefix a quick tangent with /btw to get a read-only answer without interrupting your main task or cluttering context.',
+      ctaLabel: 'Try /btw \u2192',
+      ctaTitle: '/btw',
+      ctaPrompt: '/btw What is the quickest way to check my open P0 action items without interrupting my active thread?',
+    },
+    {
+      id: 'wv-2026-12-25-fri-weekly-impact',
+      daySlot: 'FRI',
+      publishDate: '2026-12-25',
+      pill: "What's New",
+      badge: 'Friday Recipe \u00B7 Year-End Impact',
+      title: 'Capture Your Year-End Impact Ledger',
+      summary:
+        'Roll up completed action items and initiative milestones from your WV workspace memory into a 3-altitude summary for 1:1s, QBRs, and annual reviews.',
+      ctaLabel: 'Try /weekly-impact \u2192',
+      ctaTitle: '/weekly-impact',
+      ctaPrompt:
+        '/weekly-impact Generate my 3-altitude year-end accomplishment summary from my West Virginia workspace memory and update my impact ledger.',
+    },
+    {
+      id: 'wv-2026-12-28-daily-brief',
+      daySlot: 'MON',
+      publishDate: '2026-12-28',
+      pill: "What's New",
+      badge: 'Monday Skill Drop \u00B7 /daily-brief',
+      title: 'Start 2027 With a 60-Second Morning Brief',
+      summary:
+        'Combine P0/P1 action items, active initiative milestones, and overdue stakeholder check-ins into one crisp morning kickoff brief before your first meeting.',
+      ctaLabel: 'Try /daily-brief \u2192',
+      ctaTitle: '/daily-brief',
+      ctaPrompt:
+        '/daily-brief Build my morning kickoff brief from my WV action items, active initiatives, and overdue stakeholder check-ins.',
+    },
+    {
+      id: 'wv-2026-12-30-wed-compact',
+      daySlot: 'WED',
+      publishDate: '2026-12-30',
+      pill: "What's New",
+      badge: 'Wednesday Tip \u00B7 /compact',
+      title: 'Trim Long Threads & Save Quota With /compact',
+      summary:
+        'Built into Antigravity Desktop. Summarize long conversations into a clean checkpoint to free up context window space and cut per-turn token burn.',
+      ctaLabel: 'Try /compact \u2192',
+      ctaTitle: '/compact',
+      ctaPrompt: '/compact',
+    },
+    {
+      id: 'wv-2027-01-01-fri-orchestrator',
+      daySlot: 'FRI',
+      publishDate: '2027-01-01',
+      pill: "What's New",
+      badge: 'Friday Enablement \u00B7 Orchestrator',
+      title: 'Plan Once, Execute Fast With Orchestrator',
+      summary:
+        'Learn when to pair a frontier Gemini 4 Planner with fast Gemini 4 Hydrogen execution for quicker turnaround and lower quota burn on complex tasks.',
+      ctaLabel: 'Try /orchestrator-guide \u2192',
+      ctaTitle: '/orchestrator-guide',
+      ctaPrompt:
+        '/orchestrator-guide Show me when to pick Orchestrator mode vs standalone models and give me a reusable prompt pattern.',
     },
   ];
-  var BUNDLED_WEEKLY_DROP = WV_MWF_DROPS[0];
+
+  function toLocalIsoDate(d) {
+    var dt = d instanceof Date ? d : new Date(d || Date.now());
+    if (Number.isNaN(dt.getTime())) dt = new Date();
+    var y = dt.getFullYear();
+    var m = String(dt.getMonth() + 1).padStart(2, '0');
+    var day = String(dt.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function getWeekCohortKey(publishDateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(publishDateStr || ''));
+    if (!m) return 'default';
+    var local = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var diffToMon = (local.getDay() + 6) % 7;
+    local.setDate(local.getDate() - diffToMon);
+    return toLocalIsoDate(local);
+  }
+
+  function resolveAutoDrop(drops, nowDate) {
+    var list = Array.isArray(drops) && drops.length ? drops.slice() : WV_MWF_DROPS.slice();
+    var dt = nowDate === undefined ? new Date() : (nowDate instanceof Date ? nowDate : new Date(nowDate));
+    var todayLocalIso = toLocalIsoDate(dt);
+    list.sort(function (a, b) {
+      return String(a.publishDate || '').localeCompare(String(b.publishDate || ''));
+    });
+    var chosen = null;
+    for (var i = 0; i < list.length; i++) {
+      var pd = String(list[i].publishDate || '');
+      if (pd && pd <= todayLocalIso) chosen = list[i];
+    }
+    return chosen || list[0];
+  }
+
+  function getAutoDrop(ctx) {
+    return resolveAutoDrop(WV_MWF_DROPS, (ctx && ctx.nowDate) || new Date());
+  }
 
   function isWhatsNewDismissed(ctx) {
     var updates = (ctx.appState && ctx.appState.updates) || {};
     var sub = updates.subscription || {};
-    return sub.dismissedWhatsNewId === BUNDLED_WEEKLY_DROP.id;
+    var autoDrop = getAutoDrop(ctx);
+    return Boolean(autoDrop && sub.dismissedWhatsNewId === autoDrop.id);
   }
 
   function makeRestoreWhatsNewBtn(ctx, idSuffix) {
@@ -82,12 +204,20 @@
   function buildWhatsNewBanner(ctx) {
     if (isWhatsNewDismissed(ctx)) return null;
     var el = ctx.el;
+    var autoDrop = getAutoDrop(ctx);
+    var activeCohort = getWeekCohortKey(autoDrop.publishDate);
+    var cohortDrops = WV_MWF_DROPS.filter(function (d) {
+      return getWeekCohortKey(d.publishDate) === activeCohort;
+    });
+    if (!cohortDrops.length) cohortDrops = WV_MWF_DROPS;
     var active =
-      WV_MWF_DROPS.find(function (d) {
-        return d.daySlot === selectedDropDay;
-      }) || BUNDLED_WEEKLY_DROP;
+      (selectedDropDay
+        ? cohortDrops.find(function (d) {
+            return d.daySlot === selectedDropDay;
+          })
+        : null) || autoDrop;
 
-    var dayPills = WV_MWF_DROPS.map(function (drop) {
+    var dayPills = cohortDrops.map(function (drop) {
       return el('button', {
         type: 'button',
         className: 'day-pill' + (active.daySlot === drop.daySlot ? ' active' : ''),
@@ -137,11 +267,12 @@
           title: "Dismiss this What's New notice until the next drop",
           text: 'Dismiss \u00D7',
           onClick: async function () {
+            var dismissId = autoDrop.id;
             if (ctx.appState && ctx.appState.updates && ctx.appState.updates.subscription) {
-              ctx.appState.updates.subscription.dismissedWhatsNewId = BUNDLED_WEEKLY_DROP.id;
+              ctx.appState.updates.subscription.dismissedWhatsNewId = dismissId;
             }
             ctx.rerender();
-            await ctx.apiPost('/api/updates/prefs', { dismissedWhatsNewId: BUNDLED_WEEKLY_DROP.id });
+            await ctx.apiPost('/api/updates/prefs', { dismissedWhatsNewId: dismissId });
             await ctx.reloadState();
           },
         }),
@@ -1144,6 +1275,7 @@
   window.AGYTokenAndUpdatesUI = {
     wrapPromptForOrchestrator: wrapPromptForOrchestrator,
     buildMasteryOnboardingBar: buildMasteryOnboardingBar,
+    resolveAutoDrop: resolveAutoDrop,
     buildWhatsNewBanner: buildWhatsNewBanner,
     buildOverviewSpendMiniStrip: buildOverviewSpendMiniStrip,
     buildUpdatesAndSubscribeSection: buildUpdatesAndSubscribeSection,

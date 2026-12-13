@@ -468,8 +468,9 @@ async function checkHermeticLifecycleGates() {
         fs.existsSync(path.join(cfg, 'plugin_data', 'wv-connectors')) ||
         fs.existsSync(path.join(cfg, 'plugin_data', 'wv-coordinator'));
 
+      const slidesSkill = cat.flatMap((c) => c.skills || []).find((s) => s.id === 'slides');
       const sheetsProSkill = cat.flatMap((c) => c.skills || []).find((s) => s.id === 'wv-sheets-pro');
-      if (!vs || !Array.isArray(up.items) || up.items.length < 5 || !Array.isArray(cat) || hasLegacyCat || !fs.existsSync(clawyPng) || legacyStillExists || pruned.length < 2 || !sheetsProSkill || !sheetsProSkill.isNew || !String(sheetsProSkill.newBadge || '').includes('Monday Drop')) {
+      if (!vs || !Array.isArray(up.items) || up.items.length < 5 || !Array.isArray(cat) || hasLegacyCat || !fs.existsSync(clawyPng) || legacyStillExists || pruned.length < 2 || !slidesSkill || !slidesSkill.isNew || !String(slidesSkill.newBadge || '').includes('Monday Drop') || (sheetsProSkill && sheetsProSkill.isNew)) {
         throw new Error('Runtime state validation failed');
       }
 
@@ -606,7 +607,7 @@ async function checkHermeticLifecycleGates() {
             return {
               ok: true,
               json: async () => ({
-                suiteVersion: '2.5.2',
+                suiteVersion: '2.5.3',
                 vaultRoot: migratedRoot,
                 profile: vs.profile || { role: 'Public Sector Analyst' },
                 gtd: vs.gtd || { items: [] },
@@ -644,23 +645,28 @@ async function checkHermeticLifecycleGates() {
       if (!findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'agy-updates-section') || !ctaBtn || !hubClawyBtn || !hubLiveBtn || findByClass(viewRoot, 'wv-mini-thumb').length < 6) {
         throw new Error('WV My Hub Overview VM render missing whats-new-banner, Ask/Live buttons, or mini SVG thumbnails');
       }
-      // Exercise M-W-F switcher pills (WED -> back to MON)
+      // Exercise M-W-F switcher pills (WED -> FRI -> back to MON)
       const wedBtn = findById(viewRoot, 'btn-drop-day-wed');
       const monBtn = findById(viewRoot, 'btn-drop-day-mon');
-      if (!wedBtn || !monBtn) throw new Error('Missing MON/WED switcher pills on What is New banner');
+      const friBtn = findById(viewRoot, 'btn-drop-day-fri');
+      if (!wedBtn || !monBtn || !friBtn) throw new Error('Missing MON/WED/FRI switcher pills on What is New banner');
       wedBtn.listeners.click[0]({ target: wedBtn, preventDefault() {} });
-      if (!findById(viewRoot, 'btn-whats-new-cta').textContent.includes('/grill-me')) {
-        throw new Error('WED drop switcher did not update CTA to /grill-me');
+      if (!findById(viewRoot, 'btn-whats-new-cta').textContent.includes('/learn')) {
+        throw new Error('WED drop switcher did not update CTA to /learn');
+      }
+      friBtn.listeners.click[0]({ target: friBtn, preventDefault() {} });
+      if (!findById(viewRoot, 'btn-whats-new-cta').textContent.includes('/wv-sheets-pro')) {
+        throw new Error('FRI drop switcher did not update CTA to /wv-sheets-pro');
       }
       monBtn.listeners.click[0]({ target: monBtn, preventDefault() {} });
       const restoredCta = findById(viewRoot, 'btn-whats-new-cta');
-      if (!restoredCta.textContent.includes('/wv-sheets-pro')) {
+      if (!restoredCta.textContent.includes('/slides')) {
         throw new Error('Unexpected whats-new CTA label after returning to MON: ' + restoredCta.textContent);
       }
       await restoredCta.listeners.click[0]({ target: restoredCta, preventDefault() {} });
       await new Promise((r) => setTimeout(r, 15));
-      if (!dispatchedCalls.length || !String(dispatchedCalls[0].promptText || '').startsWith('/wv-sheets-pro') || !toggledConvs.includes('conv-smoke-1')) {
-        throw new Error('whats-new CTA failed to dispatch /wv-sheets-pro prompt via startConversation + toggleConversation');
+      if (!dispatchedCalls.length || !String(dispatchedCalls[0].promptText || '').startsWith('/slides') || !toggledConvs.includes('conv-smoke-1')) {
+        throw new Error('whats-new CTA failed to dispatch /slides prompt via startConversation + toggleConversation');
       }
       // Toggle inline Clawy drawer in Hub
       hubClawyBtn.listeners.click[0]({ target: hubClawyBtn, preventDefault() {} });
@@ -685,6 +691,102 @@ async function checkHermeticLifecycleGates() {
       const dismissedText = collectText(viewRoot);
       if (dismissedText.includes('Unable to load') || findById(viewRoot, 'whats-new-banner') || !findById(viewRoot, 'btn-show-whats-new-updates')) {
         throw new Error('WV My Hub dismissed state VM render failed');
+      }
+
+      // M-W-F local-date auto-advance unit + DOM tests (Dec 14 / Dec 16 / Dec 18, 2026)
+      const tuApi = fakeWindow.AGYTokenAndUpdatesUI;
+      if (!tuApi || typeof tuApi.resolveAutoDrop !== 'function' || typeof tuApi.buildWhatsNewBanner !== 'function') {
+        throw new Error('Missing AGYTokenAndUpdatesUI.resolveAutoDrop / buildWhatsNewBanner exports');
+      }
+      const multiWeekDrops = [
+        { id: 'wv-2026-12-14-slides', daySlot: 'MON', publishDate: '2026-12-14', pill: "What's New", badge: 'Monday Skill Drop · /slides', title: 'Dec14', summary: 'M', ctaLabel: 'Try /slides →', ctaTitle: '/slides', ctaPrompt: '/slides' },
+        { id: 'wv-2026-12-16-wed-learn', daySlot: 'WED', publishDate: '2026-12-16', pill: "What's New", badge: 'Wednesday Tip · /learn', title: 'Dec16', summary: 'W', ctaLabel: 'Try /learn →', ctaTitle: '/learn', ctaPrompt: '/learn' },
+        { id: 'wv-2026-12-18-fri-budget-audit', daySlot: 'FRI', publishDate: '2026-12-18', pill: "What's New", badge: 'Friday Recipe · Budget & Audit', title: 'Dec18', summary: 'F', ctaLabel: 'Try /wv-sheets-pro →', ctaTitle: '/wv-sheets-pro', ctaPrompt: '/wv-sheets-pro' },
+        { id: 'wv-2026-12-21-mon-next', daySlot: 'MON', publishDate: '2026-12-21', pill: "What's New", badge: 'Next Monday', title: 'Dec21', summary: 'N', ctaLabel: 'Try next →', ctaTitle: 'Next', ctaPrompt: '/help' }
+      ];
+      const expectedTodayDrop = tuApi.resolveAutoDrop(multiWeekDrops.slice(0, 3), new Date());
+      if (updatesMod.getUpdatesState().subscription.dismissedWhatsNewId !== expectedTodayDrop.id) {
+        throw new Error('Dismiss did not persist autoDrop.id: got ' + updatesMod.getUpdatesState().subscription.dismissedWhatsNewId);
+      }
+      const autoDateCases = [
+        { date: new Date(2026, 11, 13, 23, 59), expectedId: 'wv-2026-12-14-slides', expectedDay: 'MON' }, // pre-Monday -> MON
+        { date: new Date(2026, 11, 14, 8, 0), expectedId: 'wv-2026-12-14-slides', expectedDay: 'MON' },   // Monday -> MON
+        { date: new Date(2026, 11, 15, 22, 30), expectedId: 'wv-2026-12-14-slides', expectedDay: 'MON' }, // Tuesday -> MON
+        { date: new Date(2026, 11, 16, 0, 5), expectedId: 'wv-2026-12-16-wed-learn', expectedDay: 'WED' }, // Wednesday -> WED
+        { date: new Date(2026, 11, 17, 17, 0), expectedId: 'wv-2026-12-16-wed-learn', expectedDay: 'WED' }, // Thursday -> WED
+        { date: new Date(2026, 11, 18, 9, 0), expectedId: 'wv-2026-12-18-fri-budget-audit', expectedDay: 'FRI' }, // Friday -> FRI
+        { date: new Date(2026, 11, 19, 14, 0), expectedId: 'wv-2026-12-18-fri-budget-audit', expectedDay: 'FRI' }, // Saturday -> FRI
+        { date: new Date(2026, 11, 20, 23, 45), expectedId: 'wv-2026-12-18-fri-budget-audit', expectedDay: 'FRI' } // Sunday -> FRI
+      ];
+      for (const tc of autoDateCases) {
+        const picked = tuApi.resolveAutoDrop(multiWeekDrops, tc.date);
+        if (!picked || picked.id !== tc.expectedId || picked.daySlot !== tc.expectedDay) {
+          throw new Error('resolveAutoDrop failed for ' + tc.date.toString() + ': got ' + (picked && picked.id));
+        }
+      }
+      // Fresh VM load of tokeneconomics_and_updates_ui.js (selectedDropDay = '') for DOM auto-advance + dismiss checks
+      const freshWin = { window: null, self: null, sidecar: {}, addEventListener: () => {} };
+      freshWin.window = freshWin; freshWin.self = freshWin;
+      const freshCtx = vm.createContext({ window: freshWin, self: freshWin, document: fakeDoc, Array, Object, JSON, Promise, Date, Math, RegExp, Error, Number, String, Boolean, encodeURIComponent, console });
+      vm.runInContext(fs.readFileSync(path.join(uiRoot, 'tokeneconomics_and_updates_ui.js'), 'utf-8'), freshCtx, { filename: 'tokeneconomics_and_updates_ui.js' });
+      const freshApi = freshWin.AGYTokenAndUpdatesUI;
+      const makeBannerCtx = (nowDate, dismissedId) => ({
+        nowDate,
+        appState: { updates: { subscription: { dismissedWhatsNewId: dismissedId || '' } } },
+        rerender: () => {},
+        apiPost: async () => ({ ok: true }),
+        reloadState: async () => {},
+        dispatchPrompt: () => {},
+        markMasteryStep: () => {},
+        el: (tag, attrs, children) => {
+          const n = fakeDoc.createElement(tag);
+          if (attrs) {
+            for (const [k, v] of Object.entries(attrs)) {
+              if (k === 'className') n.className = v;
+              else if (k === 'text') n.textContent = String(v);
+              else if (k === 'onClick') n.addEventListener('click', v);
+              else n.setAttribute(k, v);
+            }
+          }
+          if (Array.isArray(children)) {
+            for (const c of children) { if (c) n.appendChild(c); }
+          }
+          return n;
+        }
+      });
+      // Monday Dec 14 renders MON (/slides)
+      const monDom = freshApi.buildWhatsNewBanner(makeBannerCtx(new Date(2026, 11, 14, 10, 0), ''));
+      if (!monDom || !findById(monDom, 'btn-whats-new-cta').textContent.includes('/slides') || findByClass(monDom, 'day-pill').length !== 3) {
+        throw new Error('Monday Dec 14 DOM auto-select or 3-pill cohort filtering failed');
+      }
+      // Wednesday Dec 16 auto-advances to WED (/learn) even without clicks, and dismissing Monday re-shows Wednesday
+      const wedDomDismissedMon = freshApi.buildWhatsNewBanner(makeBannerCtx(new Date(2026, 11, 16, 10, 0), 'wv-2026-12-14-slides'));
+      if (!wedDomDismissedMon || !findById(wedDomDismissedMon, 'btn-whats-new-cta').textContent.includes('/learn')) {
+        throw new Error('Wednesday Dec 16 failed to auto-advance & un-dismiss after Monday dismissal');
+      }
+      // Dismissing Wednesday hides banner on Dec 16
+      if (freshApi.buildWhatsNewBanner(makeBannerCtx(new Date(2026, 11, 16, 15, 0), 'wv-2026-12-16-wed-learn')) !== null) {
+        throw new Error('Dismissed Wednesday Dec 16 banner should stay hidden on Dec 16');
+      }
+      // Friday Dec 18 auto-advances to FRI (/wv-sheets-pro)
+      const friDom = freshApi.buildWhatsNewBanner(makeBannerCtx(new Date(2026, 11, 18, 11, 0), 'wv-2026-12-16-wed-learn'));
+      if (!friDom || !findById(friDom, 'btn-whats-new-cta').textContent.includes('/wv-sheets-pro')) {
+        throw new Error('Friday Dec 18 failed to auto-advance to /wv-sheets-pro');
+      }
+      // 3-week holiday rollover checks (Week 2: Dec 21/23/25, Week 3: Dec 28/30/Jan 1) — each active week shows 3 pills
+      const holidayCases = [
+        { dt: new Date(2026, 11, 21, 9, 0), cta: '/doc-design', day: 'MON' },
+        { dt: new Date(2026, 11, 23, 9, 0), cta: '/btw', day: 'WED' },
+        { dt: new Date(2026, 11, 25, 9, 0), cta: '/weekly-impact', day: 'FRI' },
+        { dt: new Date(2026, 11, 28, 9, 0), cta: '/daily-brief', day: 'MON' },
+        { dt: new Date(2026, 11, 30, 9, 0), cta: '/compact', day: 'WED' },
+        { dt: new Date(2027, 0, 1, 9, 0), cta: '/orchestrator-guide', day: 'FRI' },
+      ];
+      for (const hc of holidayCases) {
+        const dom = freshApi.buildWhatsNewBanner(makeBannerCtx(hc.dt, ''));
+        if (!dom || !findById(dom, 'btn-whats-new-cta').textContent.includes(hc.cta) || findByClass(dom, 'day-pill').length !== 3 || !findById(dom, 'btn-drop-day-' + hc.day.toLowerCase()).className.includes('active')) {
+          throw new Error('Holiday multi-week rollover failed for ' + hc.dt.toDateString() + ': expected ' + hc.cta + ' (' + hc.day + ')');
+        }
       }
 
       // Second VM DOM smoke-test: WV Skills sidecar (Grid + Detailed List toggle + Share/Edit/Prompt actions preserved)
@@ -731,7 +833,7 @@ async function checkHermeticLifecycleGates() {
         URLSearchParams,
         fetch: async (u) => {
           if (String(u).includes('/api/state')) {
-            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.2', categories: personalSeedCat }) };
+            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.3', categories: personalSeedCat }) };
           }
           return { ok: true, json: async () => ({ ok: true }) };
         }
