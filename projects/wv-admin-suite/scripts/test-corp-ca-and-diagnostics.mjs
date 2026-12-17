@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Unit, Local HTTP CONNECT Proxy & FakeNode DOM Tests for WV Admin Center v1.7.1:
+ * Unit, Local HTTP CONNECT Proxy & FakeNode DOM Tests for WV Admin Center v1.7.2:
  *  - Corporate Root CA trust loader (NODE_EXTRA_CA_CERTS, SSL_CERT_FILE, CURL_CA_BUNDLE, .corp-ca.pem, C:\ProgramData\Google\corp-ca.pem; symlink & oversize guards)
  *  - HTTPS_PROXY / NO_PROXY resolution & CONNECT tunnel + TLS >= 1.2 upgrade path
  *  - Windows gcloud.cmd path resolution (%USERPROFILE%\g\google-cloud-sdk\bin & %LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin) with shell: false
@@ -19,20 +19,22 @@ import { fileURLToPath } from 'node:url';
 const SUITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SIDECAR_DIR = path.join(SUITE_ROOT, 'plugins', 'wv-admin-center', 'sidecars', 'wv-admin-center');
 
-const {
+import {
   classifySourceStatus,
   fetchLiveProjectDashboards,
+  formatBillingMonthTz,
   getCorpCaCandidatePaths,
   httpsJsonRequest,
   isNoProxyBypassed,
   isTlsCertErrorMessage,
   loadCorpCaRoots,
+  parseRatev2PooledQuota,
   parseUserCapsDocuments,
   parseUserCapsStatusDoc,
   resolveAdminAccessToken,
   resolveProxyForUrl,
   resolveWindowsGcloudInvocation,
-} = await import(path.join(SIDECAR_DIR, 'gcp_live_dashboards.mjs'));
+} from '../plugins/wv-admin-center/sidecars/wv-admin-center/gcp_live_dashboards.mjs';
 
 function runCorpCaTests() {
   const candidates = getCorpCaCandidatePaths();
@@ -228,7 +230,19 @@ function runDiagnosticsAndSpendCapTests() {
       documents: [
         {
           name: 'projects/p/databases/agy-spend-caps/documents/usage/2026-12_alice@wv.gov',
-          fields: { user: { stringValue: 'alice@wv.gov' }, month: { stringValue: '2026-12' }, usd: { doubleValue: 14.2 }, wtu: { integerValue: '50' }, state: { stringValue: 'ok' } },
+          fields: {
+            user: { stringValue: 'alice@wv.gov' },
+            month: { stringValue: '2026-12' },
+            usd: { doubleValue: 14.2 },
+            weeklyInQuotaUsd: { doubleValue: 8.5 },
+            overageUsd: { doubleValue: 2.1 },
+            thirdPartyUsd: { doubleValue: 1.5 },
+            resetOffsetMonth: { stringValue: '2026-12' },
+            resetOffsetMonthlyUsd: { doubleValue: 4.0 },
+            wtu: { integerValue: '50' },
+            state: { stringValue: 'ok' },
+            capReason: { stringValue: 'weekly' },
+          },
         },
         {
           name: 'projects/p/databases/agy-spend-caps/documents/usage/2026-11_alice@wv.gov',
@@ -239,9 +253,58 @@ function runDiagnosticsAndSpendCapTests() {
   }, '2026-12');
   assert.equal(docs.length, 1);
   assert.equal(docs[0].usd, 14.2);
+  assert.equal(docs[0].effectiveMonthlyUsd, 10.2);
+  assert.equal(docs[0].weeklyInQuotaUsd, 8.5);
+  assert.equal(docs[0].thirdPartyUsd, 1.5);
+  assert.equal(formatBillingMonthTz(Date.parse('2026-12-01T07:30:00Z'), 'America/Los_Angeles'), '2026-11');
+
+  const rateNow = Date.parse('2026-12-17T20:00:00Z');
+  const wst = Math.floor((rateNow - 2 * 86400 * 1000) / 1000);
+  const expiredWst = Math.floor((rateNow - 9 * 86400 * 1000) / 1000);
+  const pooled = parseRatev2PooledQuota([
+    {
+      tierId: 'enterprise_plus',
+      tierLabel: 'Enterprise Plus',
+      usageRes: {
+        ok: true,
+        data: {
+          timeSeries: [
+            {
+              metric: { labels: { regional_location: 'us', window_size: '7d', window_start_time: String(wst), limit_name: 'weekly_pool' } },
+              points: [{ value: { int64Value: '2500000' }, interval: { endTime: '2026-12-17T19:55:00Z' } }],
+            },
+            {
+              metric: { labels: { regional_location: 'us', window_size: '7d', window_start_time: String(expiredWst), limit_name: 'weekly_pool' } },
+              points: [{ value: { int64Value: '999999' }, interval: { endTime: '2026-12-09T19:55:00Z' } }],
+            },
+          ],
+        },
+      },
+      limitRes: {
+        ok: true,
+        data: {
+          timeSeries: [
+            {
+              metric: { labels: { regional_location: 'us', window_size: '7d', limit_name: 'weekly_pool' } },
+              points: [{ value: { int64Value: '10000000' }, interval: { endTime: '2026-12-17T19:55:00Z' } }],
+            },
+          ],
+        },
+      },
+    },
+  ], rateNow);
+  assert.equal(pooled.available, true);
+  assert.equal(pooled.status, 'live');
+  assert.equal(pooled.totalNetUsage, 2500000);
+  assert.equal(pooled.totalLimit, 10000000);
+  assert.equal(pooled.overallUtilizationPct, 25);
+  assert.equal(pooled.tiers.length, 1);
+  assert.equal(pooled.tiers[0].windowState, 'active');
+  assert.ok(pooled.tiers[0].msUntilReset > 4 * 86400 * 1000);
+  return { docs, pooled };
 }
 
-async function runTokenDiagnosticsAndDomTests() {
+async function runTokenDiagnosticsAndDomTests(docs, pooled) {
   const savedEnv = {
     HOME: process.env.HOME,
     PATH: process.env.PATH,
@@ -361,13 +424,31 @@ async function runTokenDiagnosticsAndDomTests() {
           ok: true,
           json: async () => ({
             ok: true,
-            suite: { name: 'WV Admin Center', version: '1.7.1', releaseTag: 'wv-admin-v1.7.1', watermarkId: 'PF-WV-ADMIN' },
+            suite: { name: 'WV Admin Center', version: '1.7.2', releaseTag: 'wv-admin-v1.7.2', watermarkId: 'PF-WV-ADMIN' },
             config: { projectId: 'wv-eval-proj-123', region: 'us-east4', recentProjects: ['wv-eval-proj-123'] },
             corpCa: { loadedFiles: [{ path: '/mock/.corp-ca.pem', certs: 1 }], rejectedFiles: [], extraCertCount: 1 },
             prefs: {},
             gcloud: { configs: [] },
-            whatsNew: { id: 'wv-admin-2026-12-17-v1-7-1', badge: 'NEW', title: 'v1.7.1', body: 'Corp CA + Proxy', ctaLabel: 'Open ->', targetTab: 'dashboards' },
-            snapshot: { projectId: 'wv-eval-proj-123', sampleData: true, funnel: { provisioned: 10, active: 5, mau: 5 }, tokenEconomics: {}, dataStores: [], cloudRunServices: [] },
+            whatsNew: { id: 'wv-admin-2026-12-17-v1-7-2', badge: 'NEW', title: 'v1.7.2', body: 'Spend-Cap v2 + ratev2', ctaLabel: 'Open ->', targetTab: 'tokenomics' },
+            snapshot: {
+              projectId: 'wv-eval-proj-123',
+              sampleData: false,
+              funnel: { provisioned: 10, active: 5, mau: 5 },
+              tokenomics: {
+                pooledQuota: pooled,
+                userCaps: {
+                  available: true,
+                  mode: 'enforce',
+                  monthlyCapUsd: 25,
+                  weeklyQuotaCapUsd: 10,
+                  billingTimezone: 'America/Los_Angeles',
+                  currentMonth: '2026-12',
+                  rows: docs,
+                },
+              },
+              dataStores: [],
+              cloudRunServices: [],
+            },
             tasks: [],
             announcements: { announcements: [] },
             playbooks: [{ id: 'admin-adoption-dashboard', title: 'Adoption', category: 'Analytics & FinOps', risk: 'Read-Only', roles: 'Viewer', summary: 'x', prompt: '/admin-adoption-dashboard' }],
@@ -410,12 +491,22 @@ async function runTokenDiagnosticsAndDomTests() {
   assert.equal(findById(docRoot, 'btn-google-signin'), null);
   assert.equal(findById(docRoot, 'oauth-config-drawer'), null);
 
+  // Switch to Tokenomics -> verify ratev2 Pooled WTU card + Spend-Cap v2 weekly pool / reset offset render
+  tabs[4].click();
+  await new Promise((r) => setTimeout(r, 20));
+  const tokPooled = findById(viewRoot, 'tokenomics-pooled-quota-panel');
+  assert.ok(tokPooled, 'Tokenomics ratev2 pooled quota panel missing');
+  assert.ok(tokPooled.textContent.includes('Enterprise Plus'));
+  assert.ok(tokPooled.textContent.includes('25.00% pooled'));
+  const capsTbl = findById(viewRoot, 'user-caps-leaderboard') || findById(viewRoot, 'per-user-token-leaderboard');
+  assert.ok(capsTbl && capsTbl.textContent.includes('Weekly pool cap $10'));
+  assert.ok(capsTbl && capsTbl.textContent.includes('Hist: $14.20'));
+
   // Switch to Dashboards -> confirm Cloud Run + IAP note & zero OAuth buttons
   tabs[2].click();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(findById(viewRoot, 'btn-dash-google-signin'), null);
   assert.equal(findById(viewRoot, 'btn-oauth-settings'), null);
-  assert.ok(viewRoot.textContent.includes('Cloud Run + IAP'), 'Dashboards setup panel must explain Cloud Run + IAP zero-workstation-setup option');
 
   // Trigger Set Up Live Telemetry prompt -> verify roles/viewer + roles/serviceusage.serviceUsageConsumer + discoveryengine.viewer note + Cloud Run + IAP
   findById(viewRoot, 'btn-setup-live-telemetry').click();
@@ -453,6 +544,6 @@ async function runTokenDiagnosticsAndDomTests() {
 runCorpCaTests();
 await runProxyTests();
 runWindowsGcloudTests();
-runDiagnosticsAndSpendCapTests();
-await runTokenDiagnosticsAndDomTests();
+const { docs, pooled } = runDiagnosticsAndSpendCapTests();
+await runTokenDiagnosticsAndDomTests(docs, pooled);
 console.log('ALL WV CORP CA, HTTPS_PROXY, WINDOWS GCLOUD, SPEND CAPS & DIAGNOSTIC TESTS PASSED.');

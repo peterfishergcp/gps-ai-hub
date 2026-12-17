@@ -1,0 +1,15 @@
+{
+  "displayName": "Antigravity per-user spend cap (WIF)",
+  "rules": [
+    {
+      "denyRule": {
+        "deniedPrincipals": [
+          "principal://iam.googleapis.com/locations/global/workforcePools/YOUR_WIF_POOL_ID/subject/__agy-spend-cap-sentinel__"
+        ],
+        "deniedPermissions": [
+          "businessaicode.googleapis.com/locations.generateContent"
+        ]
+      }
+    }
+  ]
+}
