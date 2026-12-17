@@ -1,4 +1,4 @@
-// AGY Admin Center Frontend v1.6.1 (Live Per-User BAIC Tokenomics, _AllSpans Multi-Model Tokens, Billing Spend Caps & Zero-PII Setup Guide)
+// AGY Admin Center Frontend v1.6.2 (Corp CA Trust, HTTPS_PROXY, Windows gcloud.cmd Hardening, Actionable Diagnostics & Metadata-Only Logging Guide)
 (function () {
   'use strict';
 
@@ -318,8 +318,9 @@
         })
       });
       const out = await res.json();
+      if (out && out.corpCa) STATE.corpCa = out.corpCa;
       if (!res.ok || !out.ok || !out.snapshot) {
-        LIVE_ERROR = (out && out.error) || 'Could not refresh live GCP REST dashboards.';
+        LIVE_ERROR = (out && out.error) || ('Could not refresh live GCP REST dashboards (HTTP ' + res.status + ').');
         LIVE_LOADING = false;
         render();
         showToast(LIVE_ERROR);
@@ -333,8 +334,9 @@
       renderProjectHeader();
       render();
       showToast('Refreshed & saved live GCP snapshot for ' + cfg.projectId);
-    } catch {
-      LIVE_ERROR = 'Failed to reach /api/dashboards/live — check gcloud login or ADC session.';
+    } catch (err) {
+      const detail = (err && err.message) ? (' (' + err.message + ')') : '';
+      LIVE_ERROR = 'Failed to reach /api/dashboards/live' + detail + ' — check TLS Root CA (~/.gemini/config/.corp-ca.pem), HTTPS_PROXY, or gcloud / ADC session.';
       LIVE_LOADING = false;
       render();
       showToast(LIVE_ERROR);
@@ -427,7 +429,7 @@
           type: 'button',
           id: 'btn-restore-whats-new',
           className: 'btn btn-ghost btn-sm',
-          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.6.1') + ')',
+          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.6.2') + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
@@ -1018,7 +1020,9 @@
 
   function openTokenomicsLoggingSetup() {
     const prompt =
-      '/admin-adoption-dashboard Walk me step-by-step (strictly dry-run first, pausing before ANY mutation) through setting up Zero-PII Per-User Token Logging & Project Spend Caps for project <YOUR_PROJECT_ID>:\n' +
+      '/admin-adoption-dashboard Walk me step-by-step (strictly dry-run first, pausing before ANY mutation) through setting up Metadata-only logging (no prompts, code or responses; includes each user\'s email) & Project Spend Caps for project <YOUR_PROJECT_ID>:\n' +
+      'IAM prerequisites (read-only viewer): Grant roles/viewer + roles/serviceusage.serviceUsageConsumer (required for x-goog-user-project quota billing; not included in roles/viewer), plus roles/bigquery.jobUser and roles/logging.viewer. Note: roles/discoveryengine.viewer / agentspaceViewer omit discoveryengine.licenseConfigs.list and discoveryengine.userStores.listUserLicenses (grant roles/discoveryengine.admin or a custom read-only role with those two permissions for full seat telemetry).\n' +
+      'Locked-down Windows option: If IT does not want gcloud installed locally on Windows laptops, deploy the read-only Admin Dashboards web app on Cloud Run + IAP (single corporate browser URL, SSO via IAP, zero local gcloud/Python/OAuth setup).\n' +
       'Step 1 (Console Metadata Logging): In Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings, set Metadata logging -> Enabled (keep Prompts & responses logging OFF unless formally eDiscovery approved).\n' +
       'Step 2 (Route businessaicode.googleapis.com/inference_response to BigQuery): Choose Option A (_Default Log Analytics: `gcloud logging buckets update _Default --location=global --enable-analytics --project=<YOUR_PROJECT_ID>` + `gcloud logging links create default_logs_link --bucket=_Default --location=global --project=<YOUR_PROJECT_ID>`) OR Option B (>30d FinOps sink: `bq mk --dataset <YOUR_PROJECT_ID>:ai_token_analytics` + `gcloud logging sinks create ai-token-usage-bq-sink bigquery.googleapis.com/projects/<YOUR_PROJECT_ID>/datasets/ai_token_analytics --log-filter=\'logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response"\' --use-partitioned-tables --project=<YOUR_PROJECT_ID>` and grant roles/bigquery.dataEditor to the sink writerIdentity).\n' +
       'Step 3 (Link Cloud Trace _AllSpans): Print dry-run + rollback for `gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>`.\n' +
@@ -1037,10 +1041,10 @@
       return;
     }
     const focusMap = {
-      discoveryEngine: 'Priority focus: Discovery Engine (roles/discoveryengine.viewer + discoveryengine.googleapis.com). ',
-      cloudRunIam: 'Priority focus: Cloud Run & IAM (roles/run.viewer, roles/iam.securityReviewer + run/cloudresourcemanager APIs). ',
-      traceBigQuery: 'Priority focus: Cloud Trace -> BigQuery _AllSpans link (trace_link._AllSpans + roles/bigquery.jobUser + roles/logging.viewer). ',
-      billing: 'Priority focus: Cloud Billing & Spend Caps (roles/billing.viewer, roles/billing.costsManager read-only, cloudbilling.googleapis.com + billingbudgets.googleapis.com). ',
+      discoveryEngine: 'Priority focus: Discovery Engine (note: roles/discoveryengine.viewer / agentspaceViewer omit discoveryengine.licenseConfigs.list and discoveryengine.userStores.listUserLicenses — grant roles/discoveryengine.admin or custom read-only role + roles/serviceusage.serviceUsageConsumer). ',
+      cloudRunIam: 'Priority focus: Cloud Run & IAM (roles/viewer + roles/serviceusage.serviceUsageConsumer, roles/run.viewer, roles/iam.securityReviewer + run/cloudresourcemanager APIs). ',
+      traceBigQuery: 'Priority focus: Cloud Trace -> BigQuery _AllSpans link (trace_link._AllSpans + roles/bigquery.jobUser + roles/logging.viewer + roles/serviceusage.serviceUsageConsumer). ',
+      billing: 'Priority focus: Cloud Billing & Spend Caps (roles/billing.viewer, roles/serviceusage.serviceUsageConsumer, cloudbilling.googleapis.com + billingbudgets.googleapis.com). ',
     };
     const titleMap = {
       discoveryEngine: 'Setup: Discovery Engine Telemetry',
@@ -1052,8 +1056,8 @@
     const prompt =
       '/admin-adoption-dashboard ' +
       focusNote +
-      'Guide me step-by-step (strictly dry-run first, pausing before ANY mutation) through setting up Live Telemetry, Zero-PII Per-User Token Logging & Project Spend Caps for project <YOUR_PROJECT_ID>: ' +
-      '(1) verify active gcloud sign-in and required read-only viewer IAM roles (roles/discoveryengine.viewer, roles/run.viewer, roles/iam.securityReviewer, roles/bigquery.jobUser, roles/logging.viewer, roles/billing.viewer) + APIs (discoveryengine, run, cloudresourcemanager, bigquery, logging, cloudbilling, billingbudgets); ' +
+      'Guide me step-by-step (strictly dry-run first, pausing before ANY mutation) through setting up Live Telemetry, Metadata-only logging (no prompts, code or responses; includes each user\'s email) & Project Spend Caps for project <YOUR_PROJECT_ID>: ' +
+      '(1) verify active gcloud sign-in (or on Windows check gcloud.cmd / ADC; for locked-down Windows laptops where IT does not want gcloud installed locally, the zero-workstation-setup option is deploying the read-only Admin Dashboards web app on Cloud Run + IAP for single corporate browser URL SSO with zero local gcloud/Python/OAuth setup) and audit required read-only viewer IAM roles: roles/viewer + roles/serviceusage.serviceUsageConsumer (required for x-goog-user-project quota billing; not included in roles/viewer), plus roles/bigquery.jobUser, roles/logging.viewer, roles/run.viewer, roles/iam.securityReviewer, roles/billing.viewer — noting that roles/discoveryengine.viewer / agentspaceViewer omit discoveryengine.licenseConfigs.list and discoveryengine.userStores.listUserLicenses (grant roles/discoveryengine.admin or custom read-only role with those two permissions) — and required APIs (discoveryengine, run, cloudresourcemanager, bigquery, logging, cloudbilling, billingbudgets); ' +
       '(2) Console: Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging -> Enabled (keep Prompts & responses logging OFF unless eDiscovery approved), plus export inference_response via Option A (`gcloud logging buckets update _Default --location=global --enable-analytics` + `gcloud logging links create default_logs_link --bucket=_Default --location=global`) OR Option B (`bq mk --dataset <YOUR_PROJECT_ID>:ai_token_analytics` + `gcloud logging sinks create ai-token-usage-bq-sink ... --log-filter=\'logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response"\' --use-partitioned-tables`); ' +
       '(3) Cloud Trace Log Analytics link dry-run + rollback (`gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>`); ' +
       '(4) Configure Project Monthly Spend Cap (Vertex AI aiplatform.googleapis.com / Cloud Run run.googleapis.com) + Single-User Quota Multiplier (1x-10x) in Usage & spend — or if reseller/channel-billed where Cloud Billing per-user caps are unavailable, offer `/admin-user-spend-caps` (server-side cap, applied within minutes); ' +
@@ -1124,7 +1128,7 @@
           { key: 'userCaps', label: 'User Caps', ok: false, warn: true, title: 'Click Refresh Live (GCP REST) to check Firestore agy-spend-caps' }
         ];
 
-    return el('div', { id: 'telemetry-sources-strip', className: 'telemetry-sources-strip' }, items.map((item) => {
+    const strip = el('div', { id: 'telemetry-sources-strip', className: 'telemetry-sources-strip' }, items.map((item) => {
       const dotCls = item.ok ? 'badge-green' : (ls ? 'badge-amber' : 'badge-neutral');
       const stateWord = item.ok
         ? 'Live'
@@ -1143,6 +1147,72 @@
       }
       return wrap;
     }));
+    const corpCa = (STATE && STATE.corpCa) || (snap && snap.telemetryMeta && snap.telemetryMeta.corpCaTrusted
+      ? {
+          trusted: true,
+          corpLoadedPaths: snap.telemetryMeta.corpCaLoadedPaths || [],
+          extraCertCount: (snap.telemetryMeta.corpCaLoadedPaths || []).length,
+          proxyConfigured: Boolean(snap.telemetryMeta.proxyConfigured),
+        }
+      : null);
+    if (corpCa && corpCa.trusted) {
+      const caPaths = Array.isArray(corpCa.corpLoadedPaths) ? corpCa.corpLoadedPaths : [];
+      strip.appendChild(el('div', {
+        className: 'telemetry-source-pill',
+        title: 'Corporate Root CA PEM bundle(s) merged with Node TLS trust store: ' + caPaths.join(', '),
+      }, [
+        el('span', {
+          id: 'corp-ca-trusted-badge',
+          className: 'badge badge-green',
+          text: 'Corp Root CA Trusted (' + (corpCa.extraCertCount || caPaths.length || 1) + ')',
+        }),
+      ]));
+    }
+    if (corpCa && corpCa.proxyConfigured) {
+      strip.appendChild(el('div', {
+        className: 'telemetry-source-pill',
+        title: 'Tunneling GCP REST traffic over configured HTTPS_PROXY (' + (corpCa.proxyHost || 'proxy') + ')',
+      }, [
+        el('span', {
+          id: 'https-proxy-status-badge',
+          className: 'badge badge-blue',
+          text: 'HTTPS_PROXY Active',
+        }),
+      ]));
+    }
+    return strip;
+  }
+
+  function renderTelemetryDiagnosticsBoxes(snap) {
+    const boxes = [];
+    if (LIVE_ERROR) {
+      boxes.push(el('div', { id: 'live-telemetry-error-banner', className: 'notice-box warn', style: 'margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' }, [
+        el('span', { text: LIVE_ERROR }),
+        el('button', {
+          id: 'btn-error-setup-telemetry',
+          type: 'button',
+          className: 'btn btn-sky btn-sm',
+          text: 'Set Up Live Telemetry \u2192',
+          onClick: () => openGuidedTelemetrySetup()
+        })
+      ]));
+    }
+    const iamDiags = snap && snap.telemetryMeta && Array.isArray(snap.telemetryMeta.iamDiagnostics) ? snap.telemetryMeta.iamDiagnostics : [];
+    if (iamDiags.length > 0) {
+      boxes.push(el('div', { id: 'live-iam-diagnostics-banner', className: 'notice-box warn', style: 'margin-top:8px;' }, [
+        el('strong', { text: 'Live IAM / Telemetry Diagnostics: ' }),
+        el('span', { text: iamDiags.slice(0, 2).join(' | ') })
+      ]));
+    }
+    boxes.push(el('div', {
+      id: 'telemetry-setup-note',
+      className: 'notice-box info',
+      style: 'margin-top:8px;font-size:11.5px;'
+    }, [
+      el('strong', { text: 'Set Up Live Telemetry — IAM & Locked-Down Windows Note: ' }),
+      el('span', { text: 'Read-only REST requires roles/viewer + roles/serviceusage.serviceUsageConsumer (for x-goog-user-project quota billing; not in roles/viewer); roles/discoveryengine.viewer omits discoveryengine.licenseConfigs.list and discoveryengine.userStores.listUserLicenses. For locked-down Windows laptops where IT does not want gcloud installed locally, deploy the read-only Admin Dashboards web app on Cloud Run + IAP (single corporate browser URL, SSO via IAP, zero local gcloud/Python/OAuth setup).' })
+    ]));
+    return boxes;
   }
 
   function renderDashboards(root) {
@@ -1198,18 +1268,7 @@
         ])
       ]),
       renderTelemetrySourcePills(snap),
-      LIVE_ERROR
-        ? el('div', { id: 'live-telemetry-error-banner', className: 'notice-box', style: 'margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' }, [
-            el('span', { text: LIVE_ERROR }),
-            el('button', {
-              id: 'btn-error-setup-telemetry',
-              type: 'button',
-              className: 'btn btn-sky btn-sm',
-              text: 'Set Up Live Telemetry \u2192',
-              onClick: () => openGuidedTelemetrySetup()
-            })
-          ])
-        : null,
+      ...renderTelemetryDiagnosticsBoxes(snap),
       el('div', { className: 'subtabs', role: 'tablist', style: 'margin-top:10px;' }, [
         { id: 'adoption', label: 'Adoption & Rollout' },
         { id: 'devtools', label: 'Developer Tools & Metrics' },
@@ -1911,7 +1970,8 @@
           })
         ])
       ]),
-      renderTelemetrySourcePills(snap)
+      renderTelemetrySourcePills(snap),
+      ...(LIVE_ERROR ? [el('div', { id: 'tokenomics-live-error-banner', className: 'notice-box warn', style: 'margin-top:8px;' }, [el('span', { text: LIVE_ERROR })])] : [])
     ]));
 
     // Billing & Quota Notice
@@ -2121,7 +2181,7 @@
               el('span', { className: 'badge badge-amber', text: fmtNum(baic.totalWtu || 0) + ' WTU \u00B7 Est. Cache Savings ~' + fmtUsdExact(cacheSavingsUsd) })
             ])
           ]),
-          el('span', { className: 'badge badge-neutral', text: 'Zero-PII Metadata' })
+          el('span', { className: 'badge badge-neutral', text: 'Metadata-only logging (no prompts, code or responses; includes each user\'s email)' })
         ]),
         baic.probeNote
           ? el('div', { className: 'notice-box info', style: 'margin-bottom:8px;', text: baic.probeNote })

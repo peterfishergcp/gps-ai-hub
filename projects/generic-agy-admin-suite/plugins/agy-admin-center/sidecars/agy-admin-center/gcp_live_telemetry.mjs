@@ -3,28 +3,49 @@
  *
  * Queries Discovery Engine (licenseConfigs, userLicenses, engines, dataStores),
  * Cloud Run v2 services, Cloud Resource Manager IAM policy, Cloud Billing, and
- * auto-discovered BigQuery `_AllSpans` in parallel using workstation gcloud / ADC
- * credentials:
+ * auto-discovered BigQuery `_AllSpans` + BAIC tokenomics + Firestore User Caps:
  *   - Zero service-account JSON keys or API keys.
- *   - Strict TLS >= 1.2 (`minVersion: 'TLSv1.2', rejectUnauthorized: true`).
- *   - Subprocess calls confined strictly to `execFile('gcloud', args, { shell: false })`.
+ *   - Auto-loads Corporate Root CA PEM bundles (~/.gemini/config/.corp-ca.pem,
+ *     C:\ProgramData\Google\corp-ca.pem, NODE_EXTRA_CA_CERTS, SSL_CERT_FILE, CURL_CA_BUNDLE)
+ *     merged with Node root certs (rejecting symlinks & >2 MB files).
+ *   - Supports pure-Node HTTPS_PROXY / NO_PROXY HTTP CONNECT tunneling with TLS >= 1.2.
+ *   - Resolves Windows gcloud.cmd / gcloud.exe / bundled Python safely (shell: false).
  *   - BigQuery SQL is strictly parameterized (`@windowDays`) with `maximumBytesBilled = 1073741824` (1 GB).
  */
 
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import https from 'node:https';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import tls from 'node:tls';
 
 const PROJECT_ID_RE = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const BQ_IDENT_RE = /^[a-zA-Z0-9_]{1,128}$/;
+const SAFE_GCLOUD_ARG_RE = /^[a-zA-Z0-9._:-]+$/;
 const MAX_AUTH_BYTES = 256 * 1024;
 const MAX_GCP_BYTES = 4 * 1024 * 1024;
+const MAX_CA_FILE_BYTES = 2 * 1024 * 1024;
 const TOKEN_TTL_FALLBACK_MS = 45 * 60 * 1000;
 const BQ_MAX_BYTES_BILLED = '1073741824';
+const SENSITIVE_HEADER_RE = /^(?:authorization|proxy-authorization|cookie)$/i;
+const TLS_CERT_CODES = new Set([
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+]);
+const SYSTEM_CA_PATHS = new Set([
+  '/etc/ssl/cert.pem',
+  '/etc/ssl/certs/ca-certificates.crt',
+  '/etc/pki/tls/certs/ca-bundle.crt',
+]);
 
-let cachedAccessToken = null; // { token: string, expiresAt: number, source: string }
+let cachedAccessToken = null; // { ok: true, token: string, expiresAt: number, source: string }
 
 function stripBom(str) {
   return typeof str === 'string' ? str.replace(/^\uFEFF/, '') : '';
@@ -42,22 +63,451 @@ export function clearLiveTelemetryTokenCache() {
   cachedAccessToken = null;
 }
 
-function runGcloudSafe(args, timeoutMs = 12000) {
-  return new Promise((resolve) => {
-    if (!process.env.PATH || !process.env.PATH.trim()) {
-      resolve('');
-      return;
+export function sanitizeErrorSecretText(raw) {
+  return String(raw || '')
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/(?:client_secret|refresh_token|access_token|id_token)=[^&\s]+/gi, (m) => `${m.split('=')[0]}=[REDACTED]`)
+    .replace(/https?:\/\/[^/\s:@]+:[^/\s@]+@/gi, 'https://[REDACTED]@')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .trim();
+}
+
+function extractPemCerts(text) {
+  const matches = String(text || '').match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g);
+  return matches || [];
+}
+
+export function getCorpCaCandidatePaths({
+  configDir = path.join(os.homedir(), '.gemini', 'config'),
+  platform = process.platform,
+  env = process.env,
+  extraPaths = [],
+} = {}) {
+  const pathMod = platform === 'win32' ? path.win32 : path;
+  const userCorpCa = configDir ? pathMod.join(configDir, '.corp-ca.pem') : '';
+  const managedPaths = [];
+  if (platform === 'win32') {
+    const programData = (env && env.ProgramData && String(env.ProgramData).trim()) || 'C:\\ProgramData';
+    managedPaths.push(
+      pathMod.join(programData, 'Google', 'corp-ca.pem'),
+      pathMod.join(programData, 'Google', 'Antigravity', 'corp-ca.pem'),
+      pathMod.join(programData, 'Antigravity', 'corp-ca.pem')
+    );
+  } else if (platform === 'darwin') {
+    managedPaths.push(
+      '/Library/Application Support/Google/Antigravity/corp-ca.pem',
+      '/Library/Application Support/Antigravity/corp-ca.pem',
+      '/etc/antigravity/corp-ca.pem'
+    );
+  } else {
+    managedPaths.push(
+      '/etc/antigravity/corp-ca.pem',
+      '/Library/Application Support/Google/Antigravity/corp-ca.pem'
+    );
+  }
+  const systemPaths = platform === 'win32' ? [] : Array.from(SYSTEM_CA_PATHS);
+  const raw = [
+    env && env.NODE_EXTRA_CA_CERTS,
+    env && env.SSL_CERT_FILE,
+    env && env.CURL_CA_BUNDLE,
+    userCorpCa,
+    ...managedPaths,
+    ...systemPaths,
+    ...(Array.isArray(extraPaths) ? extraPaths : []),
+  ].filter((p) => typeof p === 'string' && p.trim().length > 0);
+  return Array.from(new Set(raw.map((p) => p.trim())));
+}
+
+export function loadCorpCaRoots({
+  configDir = path.join(os.homedir(), '.gemini', 'config'),
+  platform = process.platform,
+  env = process.env,
+  extraPaths = [],
+} = {}) {
+  const certs = [...(tls.rootCertificates || [])];
+  const candidatePaths = getCorpCaCandidatePaths({ configDir, platform, env, extraPaths });
+  const loadedPaths = [];
+  const corpLoadedPaths = [];
+  const loadedFiles = [];
+  const skippedSymlinks = [];
+  const rejectedFiles = [];
+  let extraCertCount = 0;
+
+  for (const p of candidatePaths) {
+    const st = lstatSafe(p);
+    if (!st) continue;
+    if (st.isSymbolicLink()) {
+      skippedSymlinks.push(p);
+      rejectedFiles.push({ path: p, reason: 'symlink-rejected' });
+      continue;
+    }
+    if (!st.isFile() || st.size === 0) {
+      rejectedFiles.push({ path: p, reason: 'empty-or-non-file' });
+      continue;
+    }
+    if (st.size > MAX_CA_FILE_BYTES) {
+      rejectedFiles.push({ path: p, reason: 'exceeds-2mb-limit' });
+      continue;
     }
     try {
-      execFile('gcloud', args, { shell: false, timeout: timeoutMs, maxBuffer: 128 * 1024 }, (err, stdout) => {
-        if (err || !stdout) {
-          resolve('');
+      const pem = fs.readFileSync(p, 'utf-8');
+      const extracted = extractPemCerts(pem);
+      if (extracted.length === 0) {
+        rejectedFiles.push({ path: p, reason: 'no-pem-certificates' });
+        continue;
+      }
+      certs.push(...extracted);
+      loadedPaths.push(p);
+      const isCorpSpecific = !SYSTEM_CA_PATHS.has(p);
+      if (isCorpSpecific) {
+        corpLoadedPaths.push(p);
+        extraCertCount += extracted.length;
+      }
+      loadedFiles.push({ path: p, certs: extracted.length, corp: isCorpSpecific });
+    } catch (err) {
+      rejectedFiles.push({ path: p, reason: sanitizeErrorSecretText((err && err.message) || 'read-failed') });
+    }
+  }
+
+  return {
+    certs,
+    ca: loadedPaths.length > 0 ? certs : undefined,
+    loadedPaths,
+    corpLoadedPaths,
+    loadedFiles,
+    skippedSymlinks,
+    rejectedFiles,
+    extraCertCount,
+    certCount: certs.length,
+    corpTrusted: corpLoadedPaths.length > 0,
+  };
+}
+
+export function isTlsCertErrorMessage(errOrMsg) {
+  const code = errOrMsg && typeof errOrMsg === 'object' ? String(errOrMsg.code || '').toUpperCase() : '';
+  const msg = errOrMsg && typeof errOrMsg === 'object'
+    ? String(errOrMsg.message || '')
+    : String(errOrMsg || '');
+  return (
+    TLS_CERT_CODES.has(code) ||
+    /UNABLE_TO_VERIFY_LEAF_SIGNATURE|SELF_SIGNED_CERT_IN_CHAIN|DEPTH_ZERO_SELF_SIGNED_CERT|UNABLE_TO_GET_ISSUER_CERT|CERT_HAS_EXPIRED|ERR_TLS_CERT_ALTNAME_INVALID/i.test(msg) ||
+    /self[- ]signed|unable to verify|certificate verify failed|issuer certificate|TLS certificate/i.test(msg)
+  );
+}
+
+export function hostMatchesNoProxy(targetHost, noProxyRaw) {
+  const host = String(targetHost || '').trim().toLowerCase();
+  if (!host || !noProxyRaw) return false;
+  const entries = String(noProxyRaw)
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  for (const entry of entries) {
+    if (entry === '*') return true;
+    const clean = entry.replace(/:\d+$/, '');
+    if (!clean) continue;
+    if (clean.startsWith('.')) {
+      if (host === clean.slice(1) || host.endsWith(clean)) return true;
+    } else if (host === clean || host.endsWith('.' + clean)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function resolveHttpsProxyUrl(targetHost, env = process.env) {
+  if (!env || typeof env !== 'object') return null;
+  const rawProxy = String(env.HTTPS_PROXY || env.https_proxy || '').trim();
+  if (!rawProxy) return null;
+  if (hostMatchesNoProxy(targetHost, env.NO_PROXY || env.no_proxy || '')) return null;
+  try {
+    const u = new URL(rawProxy);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    if (!u.hostname) return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+export function parseProxyConfig(env = process.env) {
+  const raw = env && typeof env === 'object' ? String(env.HTTPS_PROXY || env.https_proxy || '').trim() : '';
+  const noProxy = env && typeof env === 'object' ? String(env.NO_PROXY || env.no_proxy || '').trim() : '';
+  const u = resolveHttpsProxyUrl('discoveryengine.googleapis.com', env);
+  return {
+    configured: Boolean(raw),
+    valid: Boolean(u),
+    protocol: u ? u.protocol.replace(/:$/, '') : '',
+    host: u ? u.hostname : '',
+    port: u ? (u.port || (u.protocol === 'https:' ? '443' : '8080')) : '',
+    bypassedForGoogleApis: Boolean(raw && !u && hostMatchesNoProxy('discoveryengine.googleapis.com', noProxy)),
+    noProxy,
+  };
+}
+
+export function getCorpCaInfo(opts = {}) {
+  const res = loadCorpCaRoots(opts);
+  const proxy = parseProxyConfig((opts && opts.env) || process.env);
+  return {
+    trusted: res.corpTrusted,
+    corpLoadedPaths: res.corpLoadedPaths,
+    loadedPaths: res.loadedPaths,
+    loadedFiles: res.loadedFiles,
+    skippedSymlinks: res.skippedSymlinks,
+    rejectedFiles: res.rejectedFiles,
+    extraCertCount: res.extraCertCount,
+    certCount: res.certCount,
+    proxyConfigured: proxy.configured && proxy.valid,
+    proxyHost: proxy.host ? `${proxy.host}:${proxy.port}` : '',
+  };
+}
+
+export function buildCorporateTlsAgent(opts = {}) {
+  const res = loadCorpCaRoots(opts);
+  const agent = new https.Agent({
+    ca: res.certs,
+    minVersion: 'TLSv1.2',
+    rejectUnauthorized: true,
+    keepAlive: false,
+  });
+  agent.corpCaInfo = res;
+  return agent;
+}
+
+export function formatSafeNetworkError(err, targetHost = '') {
+  const code = String((err && err.code) || '').toUpperCase();
+  const rawMsg = sanitizeErrorSecretText((err && err.message) || String(err || 'Network request failed'));
+  const hostLabel = targetHost ? ` (${targetHost})` : '';
+
+  if (isTlsCertErrorMessage({ code, message: rawMsg })) {
+    return (
+      `TLS certificate verification failed${hostLabel} [${code || 'TLS_CERT_ERROR'}]: ${rawMsg.slice(0, 140)}. ` +
+      'A corporate TLS-inspecting proxy may be signing HTTPS traffic. Place your corporate Root CA PEM at ' +
+      '~/.gemini/config/.corp-ca.pem, C:\\ProgramData\\Google\\corp-ca.pem, NODE_EXTRA_CA_CERTS, or SSL_CERT_FILE (never disable TLS verification).'
+    );
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
+    return (
+      `DNS lookup failed${hostLabel} [${code}]: check network connectivity or configure HTTPS_PROXY / NO_PROXY if behind a corporate proxy.`
+    );
+  }
+  if (code === 'ECONNREFUSED' || code === 'ECONNRESET' || code === 'ETIMEDOUT' || /timed out|timeout|Proxy CONNECT/i.test(rawMsg)) {
+    return (
+      `HTTPS / proxy connection failed${hostLabel} [${code || 'NETWORK'}]: ${rawMsg.slice(0, 150)}. ` +
+      'Verify corporate HTTPS_PROXY / NO_PROXY settings and firewall allowlist for *.googleapis.com.'
+    );
+  }
+  if (code === 'EPROTO' || /ssl|tls|handshake/i.test(rawMsg)) {
+    return (
+      `TLS handshake error${hostLabel} [${code || 'TLS_HANDSHAKE'}]: ${rawMsg.slice(0, 140)}. ` +
+      'Check corporate proxy TLS 1.2+ inspection and agency CA bundle (NODE_EXTRA_CA_CERTS or ~/.gemini/config/.corp-ca.pem).'
+    );
+  }
+  return `${rawMsg.slice(0, 220)}${code && !rawMsg.includes(code) ? ` [${code}]` : ''}`;
+}
+
+function connectViaHttpProxy(proxyUrl, targetHost, targetPort, certs, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const proxyPort = proxyUrl.port ? Number(proxyUrl.port) : proxyUrl.protocol === 'https:' ? 443 : 8080;
+    const rawSock =
+      proxyUrl.protocol === 'https:'
+        ? tls.connect({
+            host: proxyUrl.hostname,
+            port: proxyPort,
+            servername: proxyUrl.hostname,
+            ca: certs,
+            minVersion: 'TLSv1.2',
+            rejectUnauthorized: true,
+          })
+        : net.connect({ host: proxyUrl.hostname, port: proxyPort });
+
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      try {
+        rawSock.destroy();
+      } catch {}
+      reject(err);
+    };
+    const timer = setTimeout(() => fail(Object.assign(new Error('Proxy CONNECT timed out'), { code: 'ETIMEDOUT' })), timeoutMs);
+    if (typeof timer.unref === 'function') timer.unref();
+
+    rawSock.once('error', (err) => {
+      clearTimeout(timer);
+      fail(err);
+    });
+
+    const connectEvent = proxyUrl.protocol === 'https:' ? 'secureConnect' : 'connect';
+    rawSock.once(connectEvent, () => {
+      const lines = [`CONNECT ${targetHost}:${targetPort} HTTP/1.1`, `Host: ${targetHost}:${targetPort}`];
+      if (proxyUrl.username || proxyUrl.password) {
+        const creds = Buffer.from(
+          `${decodeURIComponent(proxyUrl.username || '')}:${decodeURIComponent(proxyUrl.password || '')}`,
+          'utf-8'
+        ).toString('base64');
+        lines.push(`Proxy-Authorization: Basic ${creds}`);
+      }
+      lines.push('Connection: keep-alive', '', '');
+      rawSock.write(lines.join('\r\n'));
+    });
+
+    let headerBuf = '';
+    const onData = (chunk) => {
+      headerBuf += chunk.toString('latin1');
+      if (headerBuf.length > 16384) {
+        clearTimeout(timer);
+        rawSock.removeListener('data', onData);
+        fail(new Error('Corporate proxy CONNECT header exceeded limit'));
+        return;
+      }
+      const sepIdx = headerBuf.indexOf('\r\n\r\n');
+      if (sepIdx === -1) return;
+      clearTimeout(timer);
+      rawSock.removeListener('data', onData);
+      const statusLine = headerBuf.slice(0, Math.max(0, headerBuf.indexOf('\r\n')));
+      if (!/^HTTP\/1\.[01]\s+200\b/i.test(statusLine)) {
+        fail(new Error(`Corporate proxy CONNECT rejected (${sanitizeErrorSecretText(statusLine).slice(0, 80)})`));
+        return;
+      }
+      const tlsSock = tls.connect({
+        socket: rawSock,
+        servername: targetHost,
+        ca: certs,
+        minVersion: 'TLSv1.2',
+        rejectUnauthorized: true,
+      });
+      tlsSock.once('error', fail);
+      tlsSock.once('secureConnect', () => {
+        if (settled) return;
+        settled = true;
+        resolve(tlsSock);
+      });
+    };
+    rawSock.on('data', onData);
+  });
+}
+
+export function resolveWindowsGcloudInvocation(
+  args,
+  {
+    platform = process.platform,
+    env = process.env,
+    lstatFn = lstatSafe,
+    homedir = os.homedir(),
+  } = {}
+) {
+  if (!Array.isArray(args) || args.length === 0 || !args.every((a) => typeof a === 'string' && SAFE_GCLOUD_ARG_RE.test(a))) {
+    return null;
+  }
+  if (platform !== 'win32') {
+    return { cmd: 'gcloud', cmdArgs: args, via: 'gcloud' };
+  }
+
+  const pathEntries = String((env && (env.PATH || env.Path)) || '')
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const sdkBins = [];
+  const userProfile = (env && env.USERPROFILE && String(env.USERPROFILE).trim()) || homedir;
+  if (env && env.CLOUDSDK_ROOT_DIR && String(env.CLOUDSDK_ROOT_DIR).trim()) {
+    sdkBins.push(path.win32.join(String(env.CLOUDSDK_ROOT_DIR).trim(), 'bin'));
+  }
+  if (userProfile) sdkBins.push(path.win32.join(userProfile, 'g', 'google-cloud-sdk', 'bin'));
+  if (env && env.LOCALAPPDATA && String(env.LOCALAPPDATA).trim()) {
+    sdkBins.push(path.win32.join(String(env.LOCALAPPDATA).trim(), 'Google', 'Cloud SDK', 'google-cloud-sdk', 'bin'));
+  }
+  if (env && env.ProgramFiles && String(env.ProgramFiles).trim()) {
+    sdkBins.push(path.win32.join(String(env.ProgramFiles).trim(), 'Google', 'Cloud SDK', 'google-cloud-sdk', 'bin'));
+  }
+  if (env && env['ProgramFiles(x86)'] && String(env['ProgramFiles(x86)']).trim()) {
+    sdkBins.push(path.win32.join(String(env['ProgramFiles(x86)']).trim(), 'Google', 'Cloud SDK', 'google-cloud-sdk', 'bin'));
+  }
+  sdkBins.push('C:\\ProgramData\\Google\\Cloud SDK\\google-cloud-sdk\\bin');
+
+  const searchDirs = Array.from(new Set([...pathEntries, ...sdkBins]));
+
+  // 1. Prefer direct .exe executable (zero cmd.exe wrapper)
+  for (const dir of searchDirs) {
+    const exe = path.win32.join(dir, 'gcloud.exe');
+    const st = lstatFn(exe);
+    if (st && st.isFile() && !st.isSymbolicLink()) {
+      return { cmd: exe, cmdArgs: args, via: 'gcloud.exe', resolvedBin: exe };
+    }
+  }
+
+  // 2. Prefer Cloud SDK bundled Python + lib/gcloud.py (avoids cmd.exe quoting issues with spaces)
+  for (const dir of searchDirs) {
+    const sdkRoot = path.win32.dirname(dir);
+    const gcloudPy = path.win32.join(sdkRoot, 'lib', 'gcloud.py');
+    const pyExe = env && env.CLOUDSDK_PYTHON && String(env.CLOUDSDK_PYTHON).trim()
+      ? String(env.CLOUDSDK_PYTHON).trim()
+      : path.win32.join(sdkRoot, 'platform', 'bundledpython', 'python.exe');
+    const pySt = lstatFn(pyExe);
+    const gSt = lstatFn(gcloudPy);
+    if (pySt && pySt.isFile() && !pySt.isSymbolicLink() && gSt && gSt.isFile() && !gSt.isSymbolicLink()) {
+      return { cmd: pyExe, cmdArgs: [gcloudPy, ...args], via: 'bundled-python', resolvedBin: pyExe };
+    }
+  }
+
+  // 3. Fallback: invoke gcloud.cmd explicitly via ComSpec (shell: false, allow-listed literal args only)
+  for (const dir of searchDirs) {
+    const cmdFile = path.win32.join(dir, 'gcloud.cmd');
+    const st = lstatFn(cmdFile);
+    if (st && st.isFile() && !st.isSymbolicLink()) {
+      const comSpec = env && env.ComSpec && String(env.ComSpec).trim()
+        ? String(env.ComSpec).trim()
+        : 'C:\\Windows\\System32\\cmd.exe';
+      return { cmd: comSpec, cmdArgs: ['/d', '/s', '/c', cmdFile, ...args], via: 'cmd-wrapper', resolvedBin: cmdFile };
+    }
+  }
+
+  return null;
+}
+
+function runGcloudSafe(args, timeoutMs = 12000) {
+  return new Promise((resolve) => {
+    if (!Array.isArray(args) || args.length === 0 || !args.every((a) => typeof a === 'string' && SAFE_GCLOUD_ARG_RE.test(a))) {
+      resolve({ stdout: '', error: 'Invalid gcloud arguments', via: '' });
+      return;
+    }
+
+    let execCmd = 'gcloud';
+    let execArgs = args;
+    let via = 'gcloud';
+    const execOpts = { shell: false, timeout: timeoutMs, maxBuffer: 256 * 1024, env: { ...process.env } };
+
+    if (process.platform === 'win32') {
+      const resolved = resolveWindowsGcloudInvocation(args);
+      if (!resolved) {
+        resolve({
+          stdout: '',
+          error: 'gcloud / gcloud.cmd not found on PATH, %USERPROFILE%\\g\\google-cloud-sdk\\bin, or %LOCALAPPDATA%\\Google\\Cloud SDK\\google-cloud-sdk\\bin',
+          via: '',
+        });
+        return;
+      }
+      execCmd = resolved.cmd;
+      execArgs = resolved.cmdArgs;
+      via = resolved.via;
+      execOpts.windowsHide = true;
+    } else if (!process.env.PATH || !process.env.PATH.trim()) {
+      resolve({ stdout: '', error: 'PATH is empty; gcloud CLI unavailable', via: '' });
+      return;
+    }
+
+    try {
+      execFile(execCmd, execArgs, execOpts, (err, stdout, stderr) => {
+        if (err) {
+          const detail = sanitizeErrorSecretText(stderr || err.message || 'gcloud invocation failed').slice(0, 180);
+          resolve({ stdout: '', error: detail, via });
           return;
         }
-        resolve(String(stdout).trim());
+        const out = String(stdout || '').trim();
+        resolve({ stdout: out, error: out ? '' : 'gcloud returned empty output', via });
       });
-    } catch {
-      resolve('');
+    } catch (err) {
+      resolve({ stdout: '', error: sanitizeErrorSecretText((err && err.message) || 'gcloud spawn error').slice(0, 180), via });
     }
   });
 }
@@ -82,45 +532,87 @@ function readAdcJsonSafe() {
   for (const dir of getGcloudConfigDirs()) {
     candidates.push(path.join(dir, 'application_default_credentials.json'));
   }
+  let lastError = '';
   for (const cand of candidates) {
     const st = lstatSafe(cand);
-    if (st && st.isFile() && !st.isSymbolicLink() && st.size > 0 && st.size <= MAX_AUTH_BYTES) {
-      try {
-        const parsed = JSON.parse(stripBom(fs.readFileSync(cand, 'utf-8')));
-        if (parsed && typeof parsed === 'object') return parsed;
-      } catch {}
+    if (!st) continue;
+    if (st.isSymbolicLink()) {
+      lastError = `Rejected symlinked ADC file: ${cand}`;
+      continue;
+    }
+    if (!st.isFile() || st.size === 0 || st.size > MAX_AUTH_BYTES) {
+      lastError = `Invalid or oversized ADC file: ${cand}`;
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(stripBom(fs.readFileSync(cand, 'utf-8')));
+      if (parsed && typeof parsed === 'object') {
+        return { adc: parsed, path: cand, error: '' };
+      }
+    } catch (err) {
+      lastError = `Failed to parse ADC JSON (${path.basename(cand)}): ${sanitizeErrorSecretText((err && err.message) || 'invalid JSON')}`;
     }
   }
-  return null;
+  return { adc: null, path: '', error: lastError || 'No application_default_credentials.json found' };
 }
 
-function httpsJsonRequest(urlStr, { method = 'GET', headers = {}, bodyStr = null, timeoutMs = 12000, maxBytes = MAX_GCP_BYTES } = {}) {
+export async function httpsJsonRequest(
+  urlStr,
+  {
+    method = 'GET',
+    headers = {},
+    bodyStr = null,
+    timeoutMs = 12000,
+    maxBytes = MAX_GCP_BYTES,
+    agent = null,
+    httpsImpl = https,
+    env = process.env,
+    configDir = undefined,
+  } = {}
+) {
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(urlStr);
+  } catch {
+    throw new Error('Invalid GCP API URL');
+  }
+  if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password) {
+    throw new Error('HTTPS without embedded credentials is strictly required');
+  }
+
+  const targetPort = parsedUrl.port ? Number(parsedUrl.port) : 443;
+  const reqHeaders = Object.assign({ Accept: 'application/json' }, headers);
+  if (bodyStr !== null) {
+    reqHeaders['Content-Length'] = Buffer.byteLength(bodyStr, 'utf-8');
+  } else if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+    reqHeaders['Content-Length'] = 0;
+  }
+
+  const tlsOpts = {};
+  const proxyUrl = httpsImpl === https && !agent ? resolveHttpsProxyUrl(parsedUrl.hostname, env) : null;
+  if (proxyUrl) {
+    const { certs } = loadCorpCaRoots({ configDir, env });
+    const tunneledSocket = await connectViaHttpProxy(proxyUrl, parsedUrl.hostname, targetPort, certs, timeoutMs).catch((err) => {
+      throw new Error(formatSafeNetworkError(err, parsedUrl.hostname));
+    });
+    tlsOpts.createConnection = () => tunneledSocket;
+    tlsOpts.agent = false;
+  } else if (httpsImpl === https || agent) {
+    tlsOpts.agent = agent || buildCorporateTlsAgent({ configDir, env });
+  }
+
   return new Promise((resolve, reject) => {
-    let parsedUrl;
-    try {
-      parsedUrl = new URL(urlStr);
-    } catch {
-      reject(new Error('Invalid GCP API URL'));
-      return;
-    }
-    if (parsedUrl.protocol !== 'https:') {
-      reject(new Error('HTTPS is strictly required'));
-      return;
-    }
-    const reqHeaders = Object.assign({ Accept: 'application/json' }, headers);
-    if (bodyStr !== null) {
-      reqHeaders['Content-Length'] = Buffer.byteLength(bodyStr, 'utf-8');
-    }
-    const req = https.request(
+    const req = httpsImpl.request(
       {
         hostname: parsedUrl.hostname,
-        port: parsedUrl.port ? Number(parsedUrl.port) : 443,
+        port: targetPort,
         path: parsedUrl.pathname + parsedUrl.search,
         method,
         headers: reqHeaders,
         minVersion: 'TLSv1.2',
         rejectUnauthorized: true,
         timeout: timeoutMs,
+        ...tlsOpts,
       },
       (res) => {
         const chunks = [];
@@ -146,8 +638,8 @@ function httpsJsonRequest(urlStr, { method = 'GET', headers = {}, bodyStr = null
         });
       }
     );
-    req.on('timeout', () => req.destroy(new Error('HTTPS request timed out')));
-    req.on('error', (err) => reject(err));
+    req.on('timeout', () => req.destroy(Object.assign(new Error('HTTPS request timed out'), { code: 'ETIMEDOUT' })));
+    req.on('error', (err) => reject(new Error(formatSafeNetworkError(err, parsedUrl.hostname))));
     if (bodyStr !== null) req.write(bodyStr, 'utf-8');
     req.end();
   });
@@ -168,42 +660,144 @@ async function refreshAdcAccessToken(adc) {
     maxBytes: MAX_AUTH_BYTES,
   });
   if (res.status < 200 || res.status >= 300 || !res.json || typeof res.json.access_token !== 'string') {
-    throw new Error(`ADC token refresh failed (HTTP ${res.status})`);
+    const oauthErr = res.json && (res.json.error_description || res.json.error);
+    throw new Error(`ADC token refresh failed (HTTP ${res.status}${oauthErr ? ': ' + sanitizeErrorSecretText(oauthErr) : ''})`);
   }
   const expiresInSec = Math.max(60, Number(res.json.expires_in) || 3500);
   return {
+    ok: true,
     token: res.json.access_token,
     expiresAt: Date.now() + expiresInSec * 1000,
     source: 'adc-refresh',
+    diagnostics: { adcType: adc.type },
   };
 }
 
 export async function resolveAdminAccessToken({ forceRefresh = false } = {}) {
   if (process.env.GOOGLE_OAUTH_ACCESS_TOKEN && process.env.GOOGLE_OAUTH_ACCESS_TOKEN.trim()) {
-    return { token: process.env.GOOGLE_OAUTH_ACCESS_TOKEN.trim(), source: 'env-token' };
+    return {
+      ok: true,
+      token: process.env.GOOGLE_OAUTH_ACCESS_TOKEN.trim(),
+      source: 'env-token',
+      diagnostics: {},
+    };
   }
   if (!forceRefresh && cachedAccessToken && cachedAccessToken.token && cachedAccessToken.expiresAt > Date.now() + 120_000) {
     return cachedAccessToken;
   }
-  const userCliTok = await runGcloudSafe(['auth', 'print-access-token'], 12000);
-  if (userCliTok && userCliTok.length > 20 && !/\s/.test(userCliTok)) {
-    cachedAccessToken = { token: userCliTok, expiresAt: Date.now() + TOKEN_TTL_FALLBACK_MS, source: 'gcloud-user' };
+
+  const corpCa = getCorpCaInfo();
+  const diagnostics = {
+    corpCaTrusted: corpCa.trusted,
+    corpCaLoadedPaths: corpCa.corpLoadedPaths,
+    proxyConfigured: corpCa.proxyConfigured,
+    gcloudUserError: '',
+    adcError: '',
+    gcloudAdcError: '',
+  };
+
+  const userCliRes = await runGcloudSafe(['auth', 'print-access-token'], 12000);
+  if (userCliRes.stdout && userCliRes.stdout.length > 20 && !/\s/.test(userCliRes.stdout)) {
+    cachedAccessToken = {
+      ok: true,
+      token: userCliRes.stdout,
+      expiresAt: Date.now() + TOKEN_TTL_FALLBACK_MS,
+      source: 'gcloud-user',
+      diagnostics: { ...diagnostics, gcloudVia: userCliRes.via },
+    };
     return cachedAccessToken;
   }
-  const adc = readAdcJsonSafe();
+  diagnostics.gcloudUserError = userCliRes.error || 'No user gcloud token returned';
+
+  const adcLookup = readAdcJsonSafe();
+  const adc = adcLookup.adc;
   if (adc && adc.type === 'authorized_user' && adc.client_id && adc.client_secret && adc.refresh_token) {
     try {
       const refreshed = await refreshAdcAccessToken(adc);
-      cachedAccessToken = refreshed;
+      cachedAccessToken = {
+        ...refreshed,
+        diagnostics: { ...diagnostics, adcPath: adcLookup.path },
+      };
       return cachedAccessToken;
-    } catch {}
+    } catch (err) {
+      const errMsg = sanitizeErrorSecretText((err && err.message) || 'ADC refresh failed');
+      diagnostics.adcError = errMsg;
+      if (isTlsCertErrorMessage(err) || /proxy|DNS lookup|ECONNREFUSED|ETIMEDOUT/i.test(errMsg)) {
+        return {
+          ok: false,
+          token: '',
+          source: '',
+          errorKind: isTlsCertErrorMessage(err) ? 'tls' : 'network',
+          error: errMsg,
+          diagnostics,
+        };
+      }
+    }
+  } else if (adc && adc.type && adc.type !== 'authorized_user') {
+    diagnostics.adcError = `ADC type "${adc.type}" requires gcloud auth application-default login (authorized_user) or user CLI auth.`;
+  } else {
+    diagnostics.adcError = adcLookup.error;
   }
-  const adcCliTok = await runGcloudSafe(['auth', 'application-default', 'print-access-token'], 12000);
-  if (adcCliTok && adcCliTok.length > 20 && !/\s/.test(adcCliTok)) {
-    cachedAccessToken = { token: adcCliTok, expiresAt: Date.now() + TOKEN_TTL_FALLBACK_MS, source: 'gcloud-adc' };
+
+  const adcCliRes = await runGcloudSafe(['auth', 'application-default', 'print-access-token'], 12000);
+  if (adcCliRes.stdout && adcCliRes.stdout.length > 20 && !/\s/.test(adcCliRes.stdout)) {
+    cachedAccessToken = {
+      ok: true,
+      token: adcCliRes.stdout,
+      expiresAt: Date.now() + TOKEN_TTL_FALLBACK_MS,
+      source: 'gcloud-adc',
+      diagnostics: { ...diagnostics, gcloudVia: adcCliRes.via },
+    };
     return cachedAccessToken;
   }
-  return null;
+  diagnostics.gcloudAdcError = adcCliRes.error || 'No ADC CLI token returned';
+
+  const combinedErr = diagnostics.adcError && /TLS certificate|proxy|DNS lookup|ECONNREFUSED|ETIMEDOUT/i.test(diagnostics.adcError)
+    ? diagnostics.adcError
+    : /not found|ENOENT/i.test(diagnostics.gcloudUserError) && !adc
+    ? `No active ADC credentials and gcloud CLI was not found (${diagnostics.gcloudUserError}). Run "gcloud auth login" / "gcloud auth application-default login" locally — or on locked-down Windows laptops without gcloud, deploy the read-only Admin Dashboards web app on Cloud Run + IAP.`
+    : `No active gcloud or ADC session succeeded. CLI error: ${diagnostics.gcloudUserError}. ADC check: ${diagnostics.adcError}.`;
+
+  return {
+    ok: false,
+    token: '',
+    source: '',
+    errorKind: 'auth',
+    error: combinedErr,
+    diagnostics,
+  };
+}
+
+export function diagnoseGcpApiError(sourceLabel, res) {
+  if (!res || res.ok) return '';
+  const status = Number(res.status || 0);
+  const rawErr = sanitizeErrorSecretText(res.error || '');
+  if (!rawErr && !status) return '';
+  if (isTlsCertErrorMessage(rawErr) || /proxy|DNS lookup|ECONNREFUSED|ETIMEDOUT/i.test(rawErr)) {
+    return `${sourceLabel}: ${rawErr}`;
+  }
+  if (/serviceusage\.services\.use|USER_PROJECT_DENIED|SERVICE_USAGE_CONSUMER|quota project/i.test(rawErr)) {
+    return (
+      `${sourceLabel} (HTTP ${status || 403}): Missing roles/serviceusage.serviceUsageConsumer on this project ` +
+      `(required for x-goog-user-project REST quota billing; not included in roles/viewer). Grant roles/viewer + roles/serviceusage.serviceUsageConsumer.`
+    );
+  }
+  if (
+    status === 403 &&
+    /User Licenses|License Configs|licenseConfigs|userLicenses/i.test(sourceLabel)
+  ) {
+    return (
+      `${sourceLabel} (HTTP 403): ${rawErr || 'Permission denied'}. Note: roles/discoveryengine.viewer / agentspaceViewer omit ` +
+      `discoveryengine.licenseConfigs.list and discoveryengine.userStores.listUserLicenses — grant roles/discoveryengine.admin or a custom read-only role with those two permissions.`
+    );
+  }
+  if (status === 403) {
+    return `${sourceLabel} (HTTP 403): ${rawErr || 'Permission denied'} (verify roles/viewer + roles/serviceusage.serviceUsageConsumer).`;
+  }
+  if (status === 401) {
+    return `${sourceLabel} (HTTP 401): Access token rejected or expired — re-run "gcloud auth login" or "gcloud auth application-default login".`;
+  }
+  return `${sourceLabel}${status ? ` (HTTP ${status})` : ''}: ${rawErr || 'Request failed'}`;
 }
 
 async function gcpJsonCall(urlStr, accessToken, projectId, { method = 'GET', bodyObj = null } = {}) {
@@ -218,10 +812,10 @@ async function gcpJsonCall(urlStr, accessToken, projectId, { method = 'GET', bod
     if (res.status >= 200 && res.status < 300) {
       return { ok: true, status: res.status, data: res.json || {} };
     }
-    const msg = (res.json && res.json.error && res.json.error.message) || `HTTP ${res.status}`;
-    return { ok: false, status: res.status, error: msg.slice(0, 180) };
+    const msg = sanitizeErrorSecretText((res.json && res.json.error && res.json.error.message) || `HTTP ${res.status}`);
+    return { ok: false, status: res.status, error: msg.slice(0, 220) };
   } catch (err) {
-    return { ok: false, status: 0, error: (err && err.message) || 'Request failed' };
+    return { ok: false, status: 0, error: sanitizeErrorSecretText((err && err.message) || 'Request failed').slice(0, 240) };
   }
 }
 
@@ -1114,13 +1708,24 @@ async function fetchDiscoveryLocation(cleanProj, encProj, endpoint, token) {
   const licenseConfigs = lcRes.ok && Array.isArray(lcRes.data.licenseConfigs) ? lcRes.data.licenseConfigs : [];
   const anyOk = Boolean(dsRes.ok || engRes.ok || ulRes.ok || lcRes.ok);
   const allUnauthorized = [dsRes, engRes, ulRes, lcRes].every((r) => r.status === 401);
-  const firstError = [lcRes, ulRes, engRes, dsRes].find((r) => !r.ok && r.error)?.error || '';
+  const rawFailure = [
+    { label: `Discovery License Configs (${location})`, res: lcRes },
+    { label: `Discovery User Licenses (${location})`, res: ulRes },
+    { label: `Discovery Engines (${location})`, res: engRes },
+    { label: `Discovery Data Stores (${location})`, res: dsRes },
+  ].find((item) => !item.res.ok);
+  const firstError = rawFailure ? diagnoseGcpApiError(rawFailure.label, rawFailure.res) : '';
+  const seatLicenseDenied = (!lcRes.ok && lcRes.status === 403) || (!ulRes.ok && ulRes.status === 403);
+  const seatLicenseWarning = seatLicenseDenied
+    ? diagnoseGcpApiError(`Discovery License Configs / User Licenses (${location})`, !lcRes.ok && lcRes.status === 403 ? lcRes : ulRes)
+    : '';
   return {
     location,
     anyOk,
     dsOk: Boolean(dsRes.ok),
     allUnauthorized,
     firstError,
+    seatLicenseWarning,
     dataStores,
     engines,
     userLicenses,
@@ -1135,11 +1740,12 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
   }
   const days = [7, 30, 90].includes(Number(windowDays)) ? Number(windowDays) : 30;
   let auth = await resolveAdminAccessToken({ forceRefresh: false });
-  if (!auth) {
+  if (!auth || !auth.token) {
     return {
       ok: false,
-      status: 401,
-      error: 'No active gcloud or ADC session detected on this workstation. Run `gcloud auth login` or `gcloud auth application-default login` first.',
+      status: auth && (auth.errorKind === 'tls' || auth.errorKind === 'network') ? 502 : 401,
+      error: (auth && auth.error) || 'No active gcloud or ADC session detected on this workstation. Run `gcloud auth login` or `gcloud auth application-default login` first.',
+      diagnostics: (auth && auth.diagnostics) || {},
     };
   }
 
@@ -1167,10 +1773,37 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     iamRes.status === 401
   ) {
     const refreshed = await resolveAdminAccessToken({ forceRefresh: true });
-    if (refreshed && refreshed.token !== auth.token) {
+    if (refreshed && refreshed.token && refreshed.token !== auth.token) {
       auth = refreshed;
       [deLocResults, runRes, iamRes, projV3Res, billRes, bqBundle] = await executeBatch(auth.token);
     }
+  }
+
+  const deOkAny = deLocResults.some((r) => r.anyOk);
+  const bqAnyOk = Boolean(bqBundle && bqBundle.dsListRes && bqBundle.dsListRes.ok);
+  const allCoreNetworkOrAuthFailed = !deOkAny && !runRes.ok && !iamRes.ok && !billRes.ok && !bqAnyOk;
+  if (allCoreNetworkOrAuthFailed) {
+    const primaryDiag =
+      diagnoseGcpApiError('Cloud Run API', runRes) ||
+      diagnoseGcpApiError('Cloud Resource Manager IAM', iamRes) ||
+      diagnoseGcpApiError('Discovery Engine', { ok: false, status: 0, error: deLocResults.find((r) => r.firstError)?.firstError }) ||
+      diagnoseGcpApiError('Cloud Billing API', billRes) ||
+      'All live GCP REST probes failed — verify TLS certificates, HTTPS_PROXY, gcloud auth, and IAM roles (roles/viewer + roles/serviceusage.serviceUsageConsumer).';
+    const anyTlsOrNet = [runRes, iamRes, billRes].some((r) => r && r.status === 0 && (isTlsCertErrorMessage(r.error) || /proxy|DNS lookup|ECONNREFUSED|ETIMEDOUT/i.test(r.error || '')));
+    const anyUnauthorized = [runRes, iamRes, billRes].some((r) => r && r.status === 401);
+    return {
+      ok: false,
+      status: anyTlsOrNet ? 502 : anyUnauthorized ? 401 : 403,
+      error: primaryDiag,
+      diagnostics: {
+        authSource: auth.source,
+        corpCa: getCorpCaInfo(),
+        runError: diagnoseGcpApiError('Cloud Run', runRes),
+        iamError: diagnoseGcpApiError('Resource Manager IAM', iamRes),
+        discoveryError: deLocResults.find((r) => r.firstError)?.firstError || '',
+        billingError: diagnoseGcpApiError('Cloud Billing', billRes),
+      },
+    };
   }
 
   const projectNumber = projV3Res && projV3Res.ok && projV3Res.data && projV3Res.data.name
@@ -1496,6 +2129,16 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     0
   );
 
+  const deSeatWarnings = Array.from(new Set(deLocResults.map((r) => r.seatLicenseWarning).filter(Boolean)));
+  const iamDiagnostics = [
+    ...deSeatWarnings,
+    !runRes.ok ? diagnoseGcpApiError('Cloud Run v2', runRes) : '',
+    !iamRes.ok ? diagnoseGcpApiError('Cloud Resource Manager IAM', iamRes) : '',
+    !billRes.ok ? diagnoseGcpApiError('Cloud Billing', billRes) : '',
+    !deOk ? deFirstError : '',
+  ].filter(Boolean);
+  const corpCaInfoSnapshot = getCorpCaInfo();
+
   const snapshot = {
     projectId: cleanProj,
     projectNumber,
@@ -1508,9 +2151,10 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
     liveSources: {
       discoveryEngine: {
         ok: deOk,
+        partialWarning: deSeatWarnings[0] || '',
         activeLocations,
         status: deOk
-          ? `Live (${locSummaryLabel} · ${engines.length} eng · ${dataStores.length} stores · ${paidSeats} paid/${trialSeats} trial · ${users.length} users)`
+          ? `Live (${locSummaryLabel} · ${engines.length} eng · ${dataStores.length} stores · ${paidSeats} paid/${trialSeats} trial · ${users.length} users${deSeatWarnings.length ? ' · license 403 warning' : ''})`
           : deFirstError,
       },
       cloudRunIam: {
@@ -1518,7 +2162,7 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
         partial: (runRes.ok || iamRes.ok) && !runIamOk,
         status: runIamOk
           ? `Live (${cloudRunServices.length} svc · ${primitiveRoles} owner/editor)`
-          : `${runRes.ok ? cloudRunServices.length + ' Run svc' : 'Run ' + (runRes.error || 'ERR')} · ${iamRes.ok ? primitiveRoles + ' owner/editor' : 'IAM ' + (iamRes.error || 'ERR')}`,
+          : `${runRes.ok ? cloudRunServices.length + ' Run svc' : diagnoseGcpApiError('Run', runRes)} · ${iamRes.ok ? primitiveRoles + ' owner/editor' : diagnoseGcpApiError('IAM', iamRes)}`,
       },
       traceBigQuery: {
         ok: traceAvailable,
@@ -1545,7 +2189,7 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
         enabled: billingEnabled,
         account: billingAccount,
         spendCapsStatus: spendCaps.status,
-        status: billRes.ok ? (billingEnabled ? `Active (${billingAccount || 'Linked'})` : 'Billing Disabled') : (billRes.error || 'Denied'),
+        status: billRes.ok ? (billingEnabled ? `Active (${billingAccount || 'Linked'})` : 'Billing Disabled') : diagnoseGcpApiError('Billing', billRes),
       },
       userCaps: {
         ok: Boolean(userCaps && userCaps.configured),
@@ -1774,6 +2418,10 @@ export async function fetchLiveProjectSnapshot(projectId, region = 'us-east4', w
       paidSeats,
       trialSeats,
       maximumBytesBilled: 1073741824,
+      corpCaTrusted: corpCaInfoSnapshot.trusted,
+      corpCaLoadedPaths: corpCaInfoSnapshot.corpLoadedPaths,
+      proxyConfigured: corpCaInfoSnapshot.proxyConfigured,
+      iamDiagnostics,
     },
   };
 
