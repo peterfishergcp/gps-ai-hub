@@ -1,9 +1,19 @@
 {
   "suite": "generic-agy-admin-suite",
-  "version": "1.6.1",
-  "releaseTag": "agy-admin-v1.6.1",
-  "updatedAt": "2026-12-10T22:20:00Z",
+  "version": "1.6.2",
+  "releaseTag": "agy-admin-v1.6.2",
+  "updatedAt": "2026-12-17T18:00:00Z",
   "announcements": [
+    {
+      "id": "ann-v1-6-2",
+      "date": "2026-12-17",
+      "kind": "Release",
+      "badge": "NEW",
+      "title": "AGY Admin Center v1.6.2 - Corp Root CA, Proxy Tunneling & Live Diagnostics",
+      "body": "Auto-loads corporate Root CA PEM bundles (~/.gemini/config/.corp-ca.pem, C:\\ProgramData\\Google\\corp-ca.pem, NODE_EXTRA_CA_CERTS, SSL_CERT_FILE), supports HTTPS_PROXY CONNECT tunneling, hardens Windows gcloud.cmd resolution, surfaces actionable TLS/proxy/IAM role diagnostics (serviceUsageConsumer + license-viewer guidance), and uses clear metadata-only logging wording.",
+      "targetTab": "dashboards",
+      "playbookId": "admin-adoption-dashboard"
+    },
     {
       "id": "ann-v1-6-1",
       "date": "2026-12-10",

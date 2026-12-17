@@ -24,10 +24,15 @@ description: Collects read-only project metrics (Provisioned -> Active -> MAU ac
      --data ~/.gemini/antigravity/plugin_data/agy-admin/snapshots/<projectId>.json
    ```
 
-## Step 2: New-Customer Zero-PII Token Logging & Spend Caps Setup (Dry-Run First)
+## Step 2: New-Customer Metadata-Only Logging (No Prompts, Code or Responses; Includes Each User's Email) & Spend Caps Setup (Dry-Run First)
 Always inspect read-only first, print exact commands + rollback commands, and pause for explicit admin approval before running mutating commands:
-1. **Enable Zero-PII Metadata Logging (Console):** Open **Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings** and set **Metadata logging -> Enabled**. Keep **Prompts & responses logging OFF** unless formally approved for eDiscovery.
-2. **Route `businessaicode.googleapis.com/inference_response` to BigQuery:**
+1. **Verify Read-Only IAM & Workstation Connectivity:**
+   - Grant **`roles/viewer` + `roles/serviceusage.serviceUsageConsumer`** (`serviceUsageConsumer` is required for `x-goog-user-project` REST quota billing and is **not** included in `roles/viewer`), plus `roles/bigquery.jobUser` and `roles/logging.viewer`.
+   - Note that **`roles/discoveryengine.viewer` / `agentspaceViewer` omit `discoveryengine.licenseConfigs.list` and `discoveryengine.userStores.listUserLicenses`** — grant `roles/discoveryengine.admin` or a custom read-only role with those two permissions for full seat/license telemetry.
+   - Behind corporate TLS proxies, AGY Admin Center automatically loads PEM Root CA bundles from `~/.gemini/config/.corp-ca.pem`, `C:\ProgramData\Google\corp-ca.pem`, `NODE_EXTRA_CA_CERTS`, and `SSL_CERT_FILE` (plus `HTTPS_PROXY` CONNECT tunneling) and resolves Windows `gcloud.cmd` safely.
+   - **Locked-down Windows laptops (no local `gcloud`):** Deploy the read-only Admin Dashboards web app on **Cloud Run + IAP** so admins access a single corporate browser URL via SSO with zero local `gcloud`, Python, or OAuth setup.
+2. **Enable Metadata-Only Logging (no prompts, code or responses; includes each user's email):** Open **Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings** and set **Metadata logging -> Enabled**. Keep **Prompts & responses logging OFF** unless formally approved for eDiscovery.
+3. **Route `businessaicode.googleapis.com/inference_response` to BigQuery:**
    - **Option A (`_Default` bucket Observability Log Analytics upgrade + link):**
      ```bash
      gcloud logging buckets update _Default --location=global --enable-analytics --project=<YOUR_PROJECT_ID>
@@ -42,11 +47,11 @@ Always inspect read-only first, print exact commands + rollback commands, and pa
        --use-partitioned-tables \
        --project=<YOUR_PROJECT_ID>
      ```
-3. **Link Cloud Trace `_AllSpans` to BigQuery:**
+4. **Link Cloud Trace `_AllSpans` to BigQuery:**
    ```bash
    gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID>
    ```
-4. **Configure Project Monthly Spend Caps & Single-User Quota Limit (with Reseller Option):**
+5. **Configure Project Monthly Spend Caps & Single-User Quota Limit (with Reseller Option):**
    - Dry-run enable `billingbudgets.googleapis.com` (`gcloud services enable billingbudgets.googleapis.com --project=<YOUR_PROJECT_ID>`).
    - In Console **Gemini Enterprise -> Usage & spend -> Usage**, set **Project monthly spend limit** for Vertex AI (`aiplatform.googleapis.com` / `services/C7E2-9256-1C43`) + optional Cloud Run (`run.googleapis.com` / `services/152E-C115-5142`) and configure the **Single-User Quota Multiplier (`1x-10x`)**.
    - **Reseller or channel-billed projects:** When Cloud Billing per-user spend caps are not available (or Budgets API returns permission denied), offer `/admin-user-spend-caps` to deploy the bundled server-side per-user spend cap (applied within minutes via usage log sink -> Pub/Sub -> Cloud Run -> Firestore -> Cloud Identity group + IAM deny policy; stores the user's email and usage totals; never prompts, code or responses).
