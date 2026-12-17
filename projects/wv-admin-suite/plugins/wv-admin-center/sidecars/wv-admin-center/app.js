@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.7.0 (Strict Safe DOM Construction, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
+// WV Admin Center Frontend v1.7.1 (Strict Safe DOM Construction, Corp CA Trust & HTTPS_PROXY, Windows gcloud.cmd Hardening, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
 (function () {
   'use strict';
 
@@ -21,6 +21,8 @@
   let TIME_RANGE = '30d';
   let LIVE_REFRESHING = false;
   let LIVE_ERROR = '';
+  let LIVE_ERROR_KIND = '';
+  let CORP_CA_HELP_OPEN = false;
   let LIVE_WINDOW_DAYS = 30;
   let PROJECT_DRAWER_OPEN = false;
   let EDIT_CARD_ID = null;
@@ -1024,6 +1026,7 @@
     LIVE_WINDOW_DAYS = winDays;
     LIVE_REFRESHING = true;
     LIVE_ERROR = '';
+    LIVE_ERROR_KIND = '';
     render();
     try {
       const res = await fetch('/api/dashboards/live', {
@@ -1032,8 +1035,10 @@
         body: JSON.stringify({ projectId: cfg.projectId, windowDays: winDays })
       });
       const out = await res.json().catch(() => ({ ok: false, error: 'Invalid response from live telemetry endpoint.' }));
+      if (out && out.auth) STATE.auth = out.auth;
       if (!res.ok || !out.ok || !out.snapshot) {
         LIVE_ERROR = (out && out.error) || ('Live refresh failed (HTTP ' + res.status + ').');
+        LIVE_ERROR_KIND = (out && out.errorKind) || '';
         showToast(LIVE_ERROR);
       } else {
         STATE.snapshot = out.snapshot;
@@ -1043,11 +1048,33 @@
       }
     } catch (err) {
       LIVE_ERROR = String((err && err.message) || err || 'Network error while querying GCP REST APIs.');
+      LIVE_ERROR_KIND = '';
       showToast('Live refresh failed \u2014 see error banner');
     } finally {
       LIVE_REFRESHING = false;
       render();
     }
+  }
+
+  function buildCorpCaHelpDrawer() {
+    const corpCa = (STATE && STATE.corpCa) || {};
+    const loadedCount = Array.isArray(corpCa.loadedFiles) ? corpCa.loadedFiles.length : 0;
+    const certCount = Number(corpCa.extraCertCount || 0);
+    const statusText = loadedCount > 0
+      ? 'Corp Root CA Trusted (' + loadedCount + ' file(s), ' + certCount + ' PEM cert(s) merged with Node root CAs)'
+      : 'Default OS/Node Root CAs active (~/.gemini/config/.corp-ca.pem & C:\\ProgramData\\Google\\corp-ca.pem auto-loaded if present; restart not required)';
+
+    return el('div', { id: 'corp-ca-help-drawer', className: 'card drawer-card', style: 'margin-top:10px;background:var(--bg-subtle);' }, [
+      el('div', { className: 'card-head', style: 'margin-bottom:6px;' }, [
+        el('div', null, [
+          el('strong', { style: 'font-size:12.5px;', text: 'Corporate Root CA, HTTPS_PROXY & Zero-Workstation Option' }),
+          el('div', { className: 'card-sub', text: statusText })
+        ]),
+        el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Close', onClick: () => { CORP_CA_HELP_OPEN = false; render(); } })
+      ]),
+      el('div', { className: 'hub-notice', text: '1. Root CA PEM: Place your agency proxy Root CA at ~/.gemini/config/.corp-ca.pem (macOS/Linux) or C:\\ProgramData\\Google\\corp-ca.pem (Windows), or set NODE_EXTRA_CA_CERTS / SSL_CERT_FILE / CURL_CA_BUNDLE. HTTPS_PROXY and NO_PROXY are honored automatically.' }),
+      el('div', { className: 'hub-notice', style: 'margin-top:6px;', text: '2. Zero-Workstation-Setup Option: For locked-down Windows laptops where IT does not want gcloud installed locally, deploy the read-only Admin Dashboards web app on Cloud Run + IAP (single corporate browser URL, zero local gcloud/Python/OAuth setup).' })
+    ]);
   }
 
   async function loadState() {
@@ -1056,7 +1083,7 @@
       STATE = await res.json();
       syncSimFromSnapshot();
     } catch {
-      STATE = { ok: false, config: {}, prefs: {}, gcloud: { configs: [] }, tasks: [], announcements: { announcements: [] }, playbooks: [], roleTiers: [], auditTail: [] };
+      STATE = { ok: false, config: {}, corpCa: {}, prefs: {}, gcloud: { configs: [] }, tasks: [], announcements: { announcements: [] }, playbooks: [], roleTiers: [], auditTail: [] };
     }
     renderProjectHeader();
     render();
@@ -1266,7 +1293,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.0') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.1') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -1680,19 +1707,19 @@
       return buildUserSpendCapsPrompt();
     }
     const focusLine = focusKey === 'discoveryEngine'
-      ? 'Focus first on Discovery Engine API (discoveryengine.googleapis.com) and roles/discoveryengine.viewer plus licenseConfigs / userLicenses / dataStores read-only.'
+      ? 'Focus first on Discovery Engine API (discoveryengine.googleapis.com) plus roles/viewer and roles/serviceusage.serviceUsageConsumer read-only (note: roles/discoveryengine.viewer omits seat-license list permissions for licenseConfigs/userLicenses).'
       : focusKey === 'cloudRunAndIam'
-        ? 'Focus first on Cloud Run & IAM APIs (run.googleapis.com, cloudresourcemanager.googleapis.com) plus roles/run.viewer and roles/iam.securityReviewer read-only.'
+        ? 'Focus first on Cloud Run & IAM APIs (run.googleapis.com, cloudresourcemanager.googleapis.com) plus roles/run.viewer, roles/iam.securityReviewer, and roles/serviceusage.serviceUsageConsumer read-only.'
         : focusKey === 'traceBigQuery'
-          ? 'Focus first on Trace -> BigQuery _AllSpans linking (bigquery.googleapis.com, logging.googleapis.com, roles/bigquery.jobUser, roles/logging.viewer) and print dry-run gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID> plus rollback commands.'
+          ? 'Focus first on Trace -> BigQuery _AllSpans linking (bigquery.googleapis.com, logging.googleapis.com, roles/bigquery.jobUser, roles/logging.viewer, roles/serviceusage.serviceUsageConsumer) and print dry-run gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID> plus rollback commands.'
           : focusKey === 'billing'
-            ? 'Focus first on Cloud Billing API (cloudbilling.googleapis.com), billingbudgets.googleapis.com, project billing attachment, and roles/billing.viewer read-only (and if reseller/channel-billed, offer /admin-user-spend-caps for server-side per-user caps applied within minutes).'
+            ? 'Focus first on Cloud Billing API (cloudbilling.googleapis.com), billingbudgets.googleapis.com, project billing attachment, and roles/billing.viewer + roles/serviceusage.serviceUsageConsumer read-only (and if reseller/channel-billed, offer /admin-user-spend-caps for server-side per-user caps applied within minutes).'
             : 'Walk me through verifying all 5 live telemetry sources (Discovery Engine, Cloud Run & IAM, Trace _AllSpans, Billing, and optional Firestore User Caps) cleanly.';
 
     return (
       'Guide me step-by-step to enable 1-click Live Telemetry & Tokenomics for project <YOUR_PROJECT_ID> in WV Admin Center (' + focusLine + '): ' +
-      '(1) Verify active gcloud sign-in and target project <YOUR_PROJECT_ID> read-only (assume gcloud CLI is installed); ' +
-      '(2) Audit read-only viewer IAM roles (roles/discoveryengine.viewer, roles/run.viewer, roles/iam.securityReviewer, roles/bigquery.jobUser, roles/logging.viewer, roles/billing.viewer) and required GCP APIs (discoveryengine.googleapis.com, run.googleapis.com, cloudresourcemanager.googleapis.com, bigquery.googleapis.com, logging.googleapis.com, cloudbilling.googleapis.com, billingbudgets.googleapis.com) read-only, printing exact dry-run + rollback commands for any missing role or API; ' +
+      '(1) Verify authentication and network — check active gcloud / ADC session (gcloud auth login; Windows gcloud.cmd paths supported automatically) and trust corporate Root CA (~/.gemini/config/.corp-ca.pem, C:\\ProgramData\\Google\\corp-ca.pem, or NODE_EXTRA_CA_CERTS) plus HTTPS_PROXY if behind TLS inspection. Note: for locked-down Windows laptops where IT does not want gcloud installed locally, the zero-workstation-setup option is deploying the read-only Admin Dashboards web app on Cloud Run + IAP (single corporate browser URL, zero local gcloud/Python/OAuth setup); ' +
+      '(2) Audit read-only IAM roles (require roles/viewer + roles/serviceusage.serviceUsageConsumer — note roles/discoveryengine.viewer omits seat-license list permissions; plus roles/run.viewer, roles/iam.securityReviewer, roles/bigquery.jobUser, roles/logging.viewer, roles/billing.viewer) and required GCP APIs (discoveryengine.googleapis.com, run.googleapis.com, cloudresourcemanager.googleapis.com, bigquery.googleapis.com, logging.googleapis.com, cloudbilling.googleapis.com, billingbudgets.googleapis.com) read-only, printing exact dry-run + rollback commands for any missing role or API; ' +
       '(3) Check Cloud Trace Log Analytics link (`trace_link._AllSpans`), Metadata logging (`Gemini Enterprise -> Settings -> AI developer tools -> Compliance settings -> Metadata logging = Enabled`, Prompts & responses OFF), and BigQuery inference_response routing (`_Default --enable-analytics` or `ai-token-usage-bq-sink`), printing exact dry-run + rollback commands and PAUSING for explicit approval before any mutation; ' +
       '(4) Check Project Monthly Spend Cap (`billingbudgets.googleapis.com` / Vertex AI `aiplatform.googleapis.com` + Single-User 1x-10x multiplier), or for reseller/channel-billed projects offer `/admin-user-spend-caps` (server-side cap, applied within minutes; stores user email and usage totals, never prompts, code or responses), then remind me to click Refresh Live (GCP REST) in WV Admin Center.'
     );
@@ -1706,7 +1733,7 @@
       return el('div', { className: 'notice-box info', style: 'margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' }, [
         el('div', null, [
           el('strong', { text: 'Sample Baseline Active: ' }),
-          el('span', { text: 'Click "Refresh Live (GCP REST)" above to fetch keyless read-only Discovery Engine seats, Cloud Run IAP, IAM primitive roles, Billing, and BigQuery _AllSpans for ' + pidLabel + '.' })
+          el('span', { text: 'Click "Refresh Live (GCP REST)" above to fetch keyless read-only Discovery Engine seats, Cloud Run IAP, IAM primitive roles, Billing, and BigQuery _AllSpans for ' + pidLabel + '. For locked-down Windows laptops where IT does not want gcloud installed locally, the zero-workstation-setup option is deploying the read-only Admin Dashboards web app on Cloud Run + IAP (single corporate browser URL, zero local gcloud/Python/OAuth setup).' })
         ]),
         el('button', {
           type: 'button',
@@ -1803,6 +1830,7 @@
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
           winSelect,
           el('button', liveBtnAttrs),
+          el('button', { id: 'btn-corp-ca-help', type: 'button', className: 'btn btn-sm', text: CORP_CA_HELP_OPEN ? 'Close Corp CA / Network' : 'Corp CA & Proxy Info', onClick: () => { CORP_CA_HELP_OPEN = !CORP_CA_HELP_OPEN; render(); } }),
           el('button', { id: 'btn-setup-live-telemetry', type: 'button', className: 'btn btn-sky btn-sm', 'data-cta': 'dashboards-setup-live-telemetry', text: 'Set Up Live Telemetry \u2192', onClick: () => runInAgent(buildLiveSetupPrompt()) }),
           el('button', { id: 'btn-import-json', type: 'button', className: 'btn btn-sm', text: IMPORT_OPEN ? 'Close Import' : 'Import JSON', onClick: () => { IMPORT_OPEN = !IMPORT_OPEN; render(); } }),
           el('button', { id: 'btn-deep-audit', type: 'button', className: 'btn btn-sky btn-sm', text: 'Deep Audit via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect deep read-only adoption, Cloud Billing export, Org Policies, SA keys, and SharePoint ACL telemetry for project <YOUR_PROJECT_ID> and write the verified JSON snapshot directly to ~/.gemini/antigravity/plugin_data/wv-admin/snapshots/<YOUR_PROJECT_ID>.json.') }),
@@ -1825,13 +1853,29 @@
     ]);
 
     if (LIVE_ERROR) {
+      const errBtns = [];
+      if (LIVE_ERROR_KIND === 'tls_cert_error') {
+        errBtns.push(el('button', {
+          type: 'button',
+          id: 'btn-error-ca-setup',
+          className: 'btn btn-sky btn-sm',
+          text: 'View Corp CA Paths',
+          onClick: () => { CORP_CA_HELP_OPEN = true; render(); }
+        }));
+      }
+      errBtns.push(el('button', { type: 'button', id: 'btn-error-setup-live-telemetry', className: 'btn btn-sky btn-sm', 'data-cta': 'dashboards-error-setup-live-telemetry', text: 'Set Up Live Telemetry \u2192', onClick: () => runInAgent(buildLiveSetupPrompt()) }));
+      errBtns.push(el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Dismiss', onClick: () => { LIVE_ERROR = ''; LIVE_ERROR_KIND = ''; render(); } }));
       toolbarCard.appendChild(el('div', { className: 'notice-box', id: 'live-error-banner', style: 'margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;' }, [
-        el('span', { text: 'Live GCP REST Error: ' + LIVE_ERROR }),
-        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
-          el('button', { type: 'button', id: 'btn-error-setup-live-telemetry', className: 'btn btn-sky btn-sm', 'data-cta': 'dashboards-error-setup-live-telemetry', text: 'Set Up Live Telemetry \u2192', onClick: () => runInAgent(buildLiveSetupPrompt()) }),
-          el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Dismiss', onClick: () => { LIVE_ERROR = ''; render(); } })
-        ])
+        el('div', null, [
+          el('div', { text: 'Live GCP REST Error: ' + LIVE_ERROR }),
+          el('div', { className: 'card-sub', style: 'margin-top:4px;', text: 'Zero-workstation-setup option: For locked-down Windows laptops where IT does not want gcloud installed locally, deploy the read-only Admin Dashboards web app on Cloud Run + IAP (single corporate browser URL, zero local gcloud/Python/OAuth setup).' })
+        ]),
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, errBtns)
       ]));
+    }
+
+    if (CORP_CA_HELP_OPEN) {
+      toolbarCard.appendChild(buildCorpCaHelpDrawer());
     }
 
     const telemetryStrip = renderTelemetrySourcesStrip(snap);
