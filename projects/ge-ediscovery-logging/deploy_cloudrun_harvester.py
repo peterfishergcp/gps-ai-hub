@@ -337,7 +337,10 @@ def main() -> None:
         f'AND (jsonPayload.logMetadata.methodName="StreamAssist" '
         f'OR jsonPayload.logMetadata.methodName="Assist" '
         f'OR jsonPayload.logMetadata.methodName="UploadSessionFile" '
-        f'OR jsonPayload.logMetadata.methodName="AddContextFile")) '
+        f'OR jsonPayload.logMetadata.methodName="AddContextFile" '
+        f'OR jsonPayload.logMetadata.methodName="CreateAgent" '
+        f'OR jsonPayload.logMetadata.methodName="UpdateAgent" '
+        f'OR jsonPayload.logMetadata.methodName="DeleteAgent")) '
         f'OR '
         f'(logName="projects/{PROJECT_ID}/logs/discoveryengine.googleapis.com%2Fnotebooklm_enterprise_user_activity" '
         f'AND (jsonPayload.logMetadata.methodName="GenerateFreeFormStreamed" '
@@ -347,6 +350,13 @@ def main() -> None:
         f'OR jsonPayload.logMetadata.methodName="CreateAudioOverview" '
         f'OR jsonPayload.logMetadata.methodName="CreateNote" '
         f'OR jsonPayload.logMetadata.methodName="MutateNote")))) '
+        f'OR (logName="projects/{PROJECT_ID}/logs/cloudaudit.googleapis.com%2Factivity" AND '
+        f'protoPayload.serviceName="discoveryengine.googleapis.com" AND '
+        f'NOT protoPayload.authenticationInfo.principalEmail:"gserviceaccount.com" AND ('
+        f'protoPayload.methodName:"AgentService.CreateAgent" '
+        f'OR protoPayload.methodName:"AgentService.DeployLowCodeAgent" '
+        f'OR protoPayload.methodName:"AgentService.CreateAgentRevision" '
+        f'OR protoPayload.methodName:"AgentService.DeleteAgent")) '
         f'OR (resource.type="businessaicode.googleapis.com/BAICInstance" AND '
         f'NOT labels.user_id:"gserviceaccount.com" AND ('
         f'logName="projects/{PROJECT_ID}/logs/businessaicode.googleapis.com%2Finference_response" '
@@ -394,6 +404,7 @@ def main() -> None:
             f"--push-endpoint={push_endpoint}",
             f"--push-auth-service-account={sa_email}",
             "--ack-deadline=120",
+            "--expiration-period=never",
             f"--dead-letter-topic={PUBSUB_DLQ_TOPIC}",
             "--max-delivery-attempts=10",
             f"--project={PROJECT_ID}",
@@ -407,6 +418,7 @@ def main() -> None:
             "--ack-deadline=120",
             "--min-retry-delay=10s",
             "--max-retry-delay=600s",
+            "--expiration-period=never",
             f"--dead-letter-topic={PUBSUB_DLQ_TOPIC}",
             "--max-delivery-attempts=10",
             f"--project={PROJECT_ID}",

@@ -1183,6 +1183,242 @@ class TestEdiscoveryAntiSpoliationAndSecurity(unittest.TestCase):
         self.assertIn("JSON_VALUE(payload, '$.response.agentinfo.displayname')", realtime_batch)
         self.assertNotIn("jsonPayload.response.agentinfo.displayname", realtime_batch)
 
+    def test_agent_lifecycle_capture_auto_observability_loop_safety_and_elided_recovery(self) -> None:
+        """Verifies No-Code / Chat Agent lifecycle capture, auto-enabling sensitiveLoggingEnabled, loop safety, elided recovery, and Pub/Sub TTL."""
+        import ge_harvest
+
+        orig_proj = ge_harvest.PROJECT_ID
+        orig_num = ge_harvest.PROJECT_NUMBER
+        orig_pool = ge_harvest.WORKFORCE_POOL_ID
+        try:
+            ge_harvest.PROJECT_ID = "demo-proj"
+            ge_harvest.PROJECT_NUMBER = "1234567890"
+            ge_harvest.WORKFORCE_POOL_ID = "demo-pool"
+
+            valid_agent = (
+                "projects/1234567890/locations/us/collections/default_collection/"
+                "engines/ge-pilot/assistants/default_assistant/agents/9988776655"
+            )
+            loc, col, eng, asst, aid = ge_harvest.parse_agent_resource(valid_agent, "demo-proj")
+            self.assertEqual((loc, col, eng, asst, aid), ("us", "default_collection", "ge-pilot", "default_assistant", "9988776655"))
+
+            # Cross-project / SSRF rejection
+            with self.assertRaises(ValueError):
+                ge_harvest.parse_agent_resource(
+                    "projects/evil-proj/locations/us/collections/default_collection/engines/ge-pilot/assistants/default_assistant/agents/9988776655",
+                    "demo-proj",
+                )
+            with self.assertRaises(ValueError):
+                ge_harvest.parse_agent_resource("projects/demo-proj/locations/us/agents/bad", "demo-proj")
+
+            # 1. CreateAgent (gemini_enterprise_user_activity) -> auto-patches sensitiveLoggingEnabled=true via creator WIF token and archives snapshot
+            unpatched_agent = {
+                "name": valid_agent,
+                "displayName": "FOIA Policy Chat Agent",
+                "state": "PRIVATE",
+                "observabilityConfig": {"observabilityEnabled": True, "sensitiveLoggingEnabled": False},
+                "lowCodeAgentDefinition": {
+                    "nodes": [
+                        {
+                            "llmAgentNode": {
+                                "model": "gemini-3.8-flash",
+                                "instruction": "Answer FOIA policy questions accurately.",
+                                "selectedTools": {"tool": [{"name": "googleSearch"}]},
+                            }
+                        }
+                    ]
+                },
+            }
+            patched_agent = dict(unpatched_agent)
+            patched_agent["observabilityConfig"] = {"observabilityEnabled": True, "sensitiveLoggingEnabled": True}
+
+            create_event = {
+                "logName": "projects/demo-proj/logs/discoveryengine.googleapis.com%2Fgemini_enterprise_user_activity",
+                "timestamp": "2026-12-17T16:00:00Z",
+                "jsonPayload": {
+                    "userIamPrincipal": "analyst@example.gov",
+                    "logMetadata": {"methodName": "CreateAgent", "name": valid_agent},
+                    "request": {"agent": {"displayName": "FOIA Policy Chat Agent"}},
+                    "response": {"name": valid_agent, "displayName": "FOIA Policy Chat Agent", "lowCodeAgentDefinition": {}},
+                },
+            }
+
+            loaded_rows: list[dict] = []
+            patch_calls: list[str] = []
+
+            def fake_patch(agent_name, agent_obj, token, project_id):
+                patch_calls.append(token)
+                return patched_agent
+
+            with (
+                mock.patch.object(ge_harvest, "get_gcp_access_token", return_value="sa-token"),
+                mock.patch.object(ge_harvest, "fetch_agent_details", return_value=unpatched_agent),
+                mock.patch.object(ge_harvest, "iter_auth_tokens_for_principal", return_value=iter([("wif", "creator-wif-token")])),
+                mock.patch.object(ge_harvest, "patch_agent_observability_config", side_effect=fake_patch),
+                mock.patch.object(ge_harvest, "upload_bytes_to_gcs", return_value=("gs://demo-proj-ge-ediscovery/agents/ge-pilot/9988776655/createagent_abc.json", "https://storage.cloud.google.com/demo-proj-ge-ediscovery/agents/ge-pilot/9988776655/createagent_abc.json")),
+                mock.patch.object(ge_harvest, "load_rows_to_bigquery", side_effect=lambda rows, pid: loaded_rows.extend(rows)),
+            ):
+                res = ge_harvest.harvest_single_event(create_event)
+
+            self.assertEqual(res["status"], "harvested")
+            self.assertEqual(res["type"], "agent_lifecycle")
+            self.assertEqual(res["observability_status"], "AUTO_ENABLED_WIF")
+            self.assertEqual(patch_calls, ["creator-wif-token"])
+            self.assertEqual(len(loaded_rows), 1)
+            row = loaded_rows[0]
+            self.assertEqual(row["session_id"], "agent-lifecycle-9988776655")
+            self.assertEqual(row["turn_index"], 1)
+            self.assertEqual(row["user_iam_principal"], "analyst@example.gov")
+            self.assertIn("[agent:low-code-agent:9988776655]", row["model_name"])
+            self.assertIn("Answer FOIA policy questions accurately.", row["response_text"])
+            self.assertIn("AUTO_ENABLED_WIF", row["response_text"])
+
+            # 2. Loop-safety: observabilityConfig-only UpdateAgent when already enabled is skipped without issuing PATCH
+            update_self_event = {
+                "logName": "projects/demo-proj/logs/discoveryengine.googleapis.com%2Fgemini_enterprise_user_activity",
+                "timestamp": "2026-12-17T16:00:02Z",
+                "jsonPayload": {
+                    "userIamPrincipal": "analyst@example.gov",
+                    "logMetadata": {"methodName": "UpdateAgent", "name": valid_agent},
+                    "request": {"updateMask": "observabilityConfig", "agent": {"name": valid_agent}},
+                    "response": {"name": valid_agent, "displayName": "FOIA Policy Chat Agent"},
+                },
+            }
+            patch_calls.clear()
+            with (
+                mock.patch.object(ge_harvest, "get_gcp_access_token", return_value="sa-token"),
+                mock.patch.object(ge_harvest, "fetch_agent_details", return_value=patched_agent),
+                mock.patch.object(ge_harvest, "patch_agent_observability_config", side_effect=fake_patch),
+                mock.patch.object(ge_harvest, "load_rows_to_bigquery") as mock_load,
+            ):
+                upd_res = ge_harvest.harvest_single_event(update_self_event)
+            self.assertEqual(upd_res["status"], "skipped")
+            self.assertEqual(patch_calls, [])
+            mock_load.assert_not_called()
+
+            # 3. Cloud Audit Log DeployLowCodeAgent with WIF principalSubject extracts actor and deduplicates cleanly
+            deploy_audit_event = {
+                "logName": "projects/demo-proj/logs/cloudaudit.googleapis.com%2Factivity",
+                "timestamp": "2026-12-17T16:01:00Z",
+                "protoPayload": {
+                    "serviceName": "discoveryengine.googleapis.com",
+                    "methodName": "google.cloud.discoveryengine.v1main.AgentService.DeployLowCodeAgent",
+                    "resourceName": valid_agent,
+                    "authenticationInfo": {
+                        "principalSubject": "principal://iam.googleapis.com/locations/global/workforcePools/demo-pool/subject/analyst@example.gov"
+                    },
+                    "request": {"name": valid_agent, "deployMode": "DEPLOY"},
+                },
+            }
+            deploy_rows: list[dict] = []
+            with (
+                mock.patch.object(ge_harvest, "get_gcp_access_token", return_value="sa-token"),
+                mock.patch.object(ge_harvest, "fetch_agent_details", return_value=patched_agent),
+                mock.patch.object(ge_harvest, "upload_bytes_to_gcs", return_value=("gs://demo-proj-ge-ediscovery/agents/ge-pilot/9988776655/deploy_abc.json", "https://storage.cloud.google.com/demo-proj-ge-ediscovery/agents/ge-pilot/9988776655/deploy_abc.json")),
+                mock.patch.object(ge_harvest, "load_rows_to_bigquery", side_effect=lambda rows, pid: deploy_rows.extend(rows)),
+            ):
+                dep_res = ge_harvest.harvest_single_event(deploy_audit_event)
+            self.assertEqual(dep_res["status"], "harvested")
+            self.assertEqual(dep_res["method"], "DeployLowCodeAgent")
+            self.assertEqual(deploy_rows[0]["user_iam_principal"], "analyst@example.gov")
+            self.assertGreaterEqual(deploy_rows[0]["turn_index"], 2)
+
+            # 4. Self-healing <elided> StreamAssist recovery: recovers agent owner, patches agent, and harvests session
+            session_name = "projects/1234567890/locations/us/collections/default_collection/engines/ge-pilot/sessions/5544332211"
+            elided_sinfo = {
+                "session_name": session_name,
+                "user_iam_principal": "",
+                "agent_name": valid_agent,
+                "uploaded_file_ids": set(),
+                "logged_file_names": {},
+                "turn_models": {"ans-1": "FOIA Policy Chat Agent"},
+                "turn_timestamps": {"ans-1": "2026-12-17T16:02:00Z"},
+                "latest_timestamp": "2026-12-17T16:02:00Z",
+            }
+            fake_session = {
+                "name": session_name,
+                "displayName": "FOIA Chat",
+                "labels": ["agent-display-name:FOIA Policy Chat Agent", "agent:low-code-agent:9988776655"],
+                "turns": [
+                    {
+                        "query": {"text": "What is our FOIA turnaround SLA?", "queryId": "q1"},
+                        "assistAnswer": f"{session_name}/assistAnswers/ans-1",
+                        "detailedAssistAnswer": {
+                            "replies": [{"groundedContent": {"content": {"text": "10 business days."}}}]
+                        },
+                    }
+                ],
+            }
+            with (
+                mock.patch.object(ge_harvest, "lookup_agent_owner_principal", return_value="analyst@example.gov"),
+                mock.patch.object(ge_harvest, "ensure_agent_sensitive_logging_enabled", return_value=(patched_agent, "AUTO_ENABLED_WIF")) as mock_heal,
+                mock.patch.object(ge_harvest, "iter_auth_tokens_for_principal", return_value=iter([("wif", "creator-wif-token")])),
+                mock.patch.object(ge_harvest, "fetch_session_details", return_value=fake_session),
+                mock.patch.object(ge_harvest, "upload_bytes_to_gcs", return_value=("gs://demo-proj-ge-ediscovery/sessions/ge-pilot/5544332211/session_transcript_xyz.json", "https://storage.cloud.google.com/demo-proj-ge-ediscovery/sessions/ge-pilot/5544332211/session_transcript_xyz.json")),
+            ):
+                healed_rows = ge_harvest.harvest_session(elided_sinfo, "demo-proj", "demo-pool", "demo-proj-ge-ediscovery")
+            mock_heal.assert_called_once()
+            self.assertEqual(len(healed_rows), 1)
+            self.assertEqual(healed_rows[0]["user_iam_principal"], "analyst@example.gov")
+            self.assertIn("[agent:low-code-agent:9988776655]", healed_rows[0]["model_name"])
+            self.assertEqual(healed_rows[0]["prompt_text"], "What is our FOIA turnaround SLA?")
+        finally:
+            ge_harvest.PROJECT_ID = orig_proj
+            ge_harvest.PROJECT_NUMBER = orig_num
+            ge_harvest.WORKFORCE_POOL_ID = orig_pool
+
+        # 5. Deployment scripts enforce --expiration-period=never on push sub and include agent lifecycle filters
+        repo_dir = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(repo_dir, "deploy_cloudrun_harvester.py"), encoding="utf-8") as fh:
+            deploy_src = fh.read()
+        with open(os.path.join(repo_dir, "setup_storage_and_bigquery.py"), encoding="utf-8") as fh:
+            setup_src = fh.read()
+        self.assertGreaterEqual(deploy_src.count("--expiration-period=never"), 3)  # dlq + push update + push create
+        for token in (
+            'methodName="CreateAgent"',
+            'methodName="UpdateAgent"',
+            'methodName="DeleteAgent"',
+            'AgentService.CreateAgent',
+            'AgentService.DeployLowCodeAgent',
+            'AgentService.CreateAgentRevision',
+            'AgentService.DeleteAgent',
+        ):
+            self.assertIn(token, deploy_src)
+        for token in ('methodName="CreateAgent"', 'methodName="UpdateAgent"', 'methodName="DeleteAgent"'):
+            self.assertIn(token, setup_src)
+
+        # 6. Portal classifies agent-lifecycle rows as NO_CODE_AGENT with exact lifecycle method_name
+        sys.path.insert(0, os.path.join(repo_dir, "portal"))
+        import server as portal_server  # type: ignore
+
+        fake_rows = [
+            {
+                "session_id": "agent-lifecycle-9988776655",
+                "turn_index": 1,
+                "query_id": "CreateAgent:9988776655",
+                "assist_answer_id": "CreateAgent:abc",
+                "engine_id": "ge-pilot",
+                "location": "us",
+                "user_iam_principal": "analyst@example.gov",
+                "session_display_name": "[Agent Lifecycle] FOIA Policy Chat Agent",
+                "prompt_text": "[CreateAgent] Created low-code-agent 'FOIA Policy Chat Agent'",
+                "response_text": "Agent Display Name: FOIA Policy Chat Agent",
+                "thought_text": "Audit",
+                "model_name": "FOIA Policy Chat Agent [agent:low-code-agent:9988776655]",
+                "session_transcript_gcs_uri": "gs://demo-proj-ge-ediscovery/agents/ge-pilot/9988776655/createagent_abc.json",
+                "session_transcript_console_url": "",
+                "files": [],
+                "event_timestamp": "2026-12-17T16:00:00Z",
+                "harvested_at": "2026-12-17T16:00:02Z",
+            }
+        ]
+        with mock.patch.object(portal_server, "run_bq_query", return_value=fake_rows):
+            dataset = portal_server.build_compliance_dataset("demo-proj", force_refresh=True)
+        self.assertEqual(len(dataset["processed_logs"]), 1)
+        log_item = dataset["processed_logs"][0]
+        self.assertEqual(log_item["interaction_surface"], "NO_CODE_AGENT")
+        self.assertEqual(log_item["method_name"], "CreateAgent")
+
 
 if __name__ == "__main__":
     unittest.main()

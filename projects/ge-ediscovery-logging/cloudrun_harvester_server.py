@@ -249,6 +249,20 @@ class HarvesterRequestHandler(http.server.BaseHTTPRequestHandler):
                 sessions = ge_harvest.discover_from_cloud_logging(project_id, hours=hours)
                 all_rows: list[dict] = []
                 known_principals: set[str] = set()
+                try:
+                    agent_rows = ge_harvest.harvest_agent_lifecycle_events(
+                        project_id=project_id,
+                        workforce_pool_id=workforce_pool_id,
+                        bucket_name=bucket_name,
+                        hours=max(hours, 720),
+                    )
+                    all_rows.extend(agent_rows)
+                    for ar in agent_rows:
+                        up = str(ar.get("user_iam_principal") or "").strip()
+                        if up and up != "unknown":
+                            known_principals.add(up)
+                except Exception as err:
+                    print(f"[!] Agent lifecycle sweep error: {err}")
                 for _, sinfo in sessions.items():
                     if sinfo.get("user_iam_principal"):
                         known_principals.add(sinfo["user_iam_principal"])
