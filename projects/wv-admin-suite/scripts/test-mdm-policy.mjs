@@ -243,7 +243,7 @@ async function runFullAppDomTests() {
           ok: true,
           json: async () => ({
             ok: true,
-            suite: { name: 'WV Admin Center', version: '1.7.0', releaseTag: 'wv-admin-v1.7.0', watermarkId: 'PF-WV-ADMIN' },
+            suite: { name: 'WV Admin Center', version: '1.7.1', releaseTag: 'wv-admin-v1.7.1', watermarkId: 'PF-WV-ADMIN' },
             config: { projectId: 'wv-eval-proj-123', region: 'us-east4', domain: 'agency.wv.gov', groupEmail: 'wv-deployers@agency.wv.gov', recentProjects: ['wv-eval-proj-123'] },
             prefs: { dismissedWhatsNewId: '' },
             gcloud: { activeProject: 'wv-eval-proj-123', projects: ['wv-eval-proj-123'] },

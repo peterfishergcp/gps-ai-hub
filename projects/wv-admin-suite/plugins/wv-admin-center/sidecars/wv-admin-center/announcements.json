@@ -1,14 +1,24 @@
 {
   "suite": "wv-admin-suite",
-  "version": "1.7.0",
-  "releaseTag": "wv-admin-v1.7.0",
-  "updatedAt": "2026-12-13T20:15:00Z",
+  "version": "1.7.1",
+  "releaseTag": "wv-admin-v1.7.1",
+  "updatedAt": "2026-12-17T17:15:00Z",
   "announcements": [
+    {
+      "id": "ann-v1-7-1",
+      "date": "2026-12-17",
+      "kind": "Release",
+      "badge": "NEW",
+      "title": "WV Admin Center v1.7.1 - Corp Root CA Trust, HTTPS_PROXY & Windows gcloud.cmd Hardening",
+      "body": "Adds automatic corporate Root CA PEM loading (~/.gemini/config/.corp-ca.pem, C:\\ProgramData\\Google\\corp-ca.pem, NODE_EXTRA_CA_CERTS), HTTPS_PROXY CONNECT tunneling, Windows gcloud.cmd path hardening (%USERPROFILE%\\g & %LOCALAPPDATA%\\Google\\Cloud SDK), visible TLS/proxy/IAM diagnostics, roles/viewer + roles/serviceusage.serviceUsageConsumer guidance, and the Cloud Run + IAP zero-workstation-setup note.",
+      "targetTab": "dashboards",
+      "playbookId": ""
+    },
     {
       "id": "ann-v1-7-0",
       "date": "2026-12-13",
       "kind": "Release",
-      "badge": "NEW",
+      "badge": "RELEASE",
       "title": "WV Admin Center v1.7.0 - Antigravity GA MDM Policy Builder",
       "body": "Adds an export-only MDM Policy tab and /admin-mdm-policy skill for fail-closed admin_settings.json (consumer Gmail block, WIF & GCP project pinning, Marketplace Lock preset, Metadata-only logging protection (no prompts, code or responses; includes each user's email), and OS rollback commands).",
       "targetTab": "mdm",
