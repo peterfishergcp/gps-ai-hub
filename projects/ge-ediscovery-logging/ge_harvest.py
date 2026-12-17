@@ -88,6 +88,11 @@ AGENT_LIFECYCLE_AUDIT_METHOD_SUFFIXES = (
     ".AgentService.DeployLowCodeAgent",
     ".AgentService.CreateAgentRevision",
 )
+# Explicit two-field updateMask preserves sibling observabilityConfig fields such as artifactGcsBucket.
+AGENT_OBSERVABILITY_UPDATE_MASK = (
+    "observability_config.observability_enabled,"
+    "observability_config.sensitive_logging_enabled"
+)
 
 
 def get_discovery_engine_host(loc: str) -> str:
@@ -704,6 +709,28 @@ def _is_observability_only_update_mask(update_mask: object) -> bool:
     return all(p.lower() in allowed for p in raw_paths)
 
 
+def _is_idempotent_observability_only_update(update_mask: object, req_obj: dict) -> bool:
+    """
+    Returns True when an UpdateAgent log entry only touches observabilityConfig (including
+    Cloud Audit Log entries where Google strips `updateMask` from `protoPayload.request` and
+    only records `request.agent.{name, observabilityConfig}` with both flags True).
+    """
+    if _is_observability_only_update_mask(update_mask):
+        return True
+    if update_mask:
+        return False
+    req_agent = req_obj.get("agent") if isinstance(req_obj, dict) else None
+    if not isinstance(req_agent, dict):
+        return False
+    req_obs = req_agent.get("observabilityConfig")
+    if not isinstance(req_obs, dict):
+        return False
+    non_meta_keys = set(req_agent.keys()) - {"name", "observabilityConfig"}
+    if non_meta_keys:
+        return False
+    return req_obs.get("observabilityEnabled") is True and req_obs.get("sensitiveLoggingEnabled") is True
+
+
 def fetch_agent_details(agent_name: str, token: str, project_id: str) -> dict:
     """Fetches a Discovery Engine Agent resource via validated static host and project pinning."""
     loc, _, _, _, _ = parse_agent_resource(agent_name, project_id)
@@ -726,10 +753,10 @@ def patch_agent_observability_config(
     token: str,
     project_id: str,
 ) -> dict:
-    """Enables observabilityEnabled=true and sensitiveLoggingEnabled=true on a custom Agent."""
+    """Enables observabilityEnabled=true and sensitiveLoggingEnabled=true while preserving sibling observabilityConfig fields."""
     loc, _, _, _, agent_id = parse_agent_resource(agent_name, project_id)
     host = get_discovery_engine_host(loc)
-    url = f"https://{host}/v1alpha/{agent_name}?updateMask=observabilityConfig"
+    url = f"https://{host}/v1alpha/{agent_name}?updateMask={AGENT_OBSERVABILITY_UPDATE_MASK}"
     display_name = str(agent_obj.get("displayName") or agent_id)
     description = str(agent_obj.get("description") or display_name)
     body = json.dumps({
@@ -755,11 +782,44 @@ def patch_agent_observability_config(
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _fetch_live_agent(
+    agent_name: str,
+    project_id: str,
+    workforce_pool_id: str,
+    candidate_principals: list[str] | None = None,
+) -> dict | None:
+    """Reads the live Agent via GCP ADC first, then falls back to candidate owner WIF/DWD tokens."""
+    loc, _, _, _, _ = parse_agent_resource(agent_name, project_id)
+    try:
+        gcp_token = get_gcp_access_token()
+        return fetch_agent_details(agent_name, gcp_token, project_id)
+    except Exception:
+        pass
+
+    for principal in candidate_principals or []:
+        if not principal or "gserviceaccount.com" in principal.lower():
+            continue
+        try:
+            for _, cand_token in iter_auth_tokens_for_principal(
+                principal, project_id, workforce_pool_id, location=loc
+            ):
+                try:
+                    return fetch_agent_details(agent_name, cand_token, project_id)
+                except urllib.error.HTTPError as e:
+                    if e.code in (401, 403, 404):
+                        continue
+                    raise
+        except Exception:
+            continue
+    return None
+
+
 def ensure_agent_sensitive_logging_enabled(
     agent_name: str,
     project_id: str,
     workforce_pool_id: str,
     user_principal: str = "",
+    candidate_principals: list[str] | None = None,
 ) -> tuple[dict | None, str]:
     """
     Idempotently ensures a custom Discovery Engine Agent has
@@ -773,27 +833,14 @@ def ensure_agent_sensitive_logging_enabled(
     if agent_id == "deep_research":
         return None, "SKIPPED_SYSTEM_AGENT"
 
-    agent_obj: dict | None = None
-    try:
-        gcp_token = get_gcp_access_token()
-        agent_obj = fetch_agent_details(agent_name, gcp_token, project_id)
-    except Exception:
-        agent_obj = None
+    principals: list[str] = []
+    for cand in [user_principal, *(candidate_principals or [])]:
+        cand_clean = str(cand or "").strip()
+        if cand_clean and cand_clean != "<elided>" and "gserviceaccount.com" not in cand_clean.lower():
+            if cand_clean not in principals:
+                principals.append(cand_clean)
 
-    if agent_obj is None and user_principal:
-        try:
-            for _, cand_token in iter_auth_tokens_for_principal(
-                user_principal, project_id, workforce_pool_id, location=loc
-            ):
-                try:
-                    agent_obj = fetch_agent_details(agent_name, cand_token, project_id)
-                    break
-                except urllib.error.HTTPError as e:
-                    if e.code in (401, 403, 404):
-                        continue
-                    raise
-        except Exception:
-            agent_obj = None
+    agent_obj = _fetch_live_agent(agent_name, project_id, workforce_pool_id, principals)
 
     if agent_obj is None:
         return None, "AGENT_FETCH_UNAVAILABLE"
@@ -806,29 +853,52 @@ def ensure_agent_sensitive_logging_enabled(
         return agent_obj, "ALREADY_ENABLED"
 
     last_code: int | None = None
-    # Try creator's WIF/DWD token first: `roles/discoveryengine.user` includes `agents.update`
-    # and the creator owns private user-authored agents without needing admin escalation on the SA.
-    if user_principal:
-        try:
-            for auth_mode, cand_token in iter_auth_tokens_for_principal(
-                user_principal, project_id, workforce_pool_id, location=loc
-            ):
-                try:
-                    patched = patch_agent_observability_config(agent_name, agent_obj, cand_token, project_id)
-                    print(
-                        f"  [+] Auto-enabled sensitiveLoggingEnabled=true on agent '{agent_obj.get('displayName', agent_id)}' "
-                        f"({agent_id}) via {auth_mode.upper()}"
-                    )
-                    return patched, f"AUTO_ENABLED_{auth_mode.upper()}"
-                except urllib.error.HTTPError as e:
-                    last_code = e.code
-                    if e.code in (401, 403, 404):
-                        continue
-                    raise
-        except Exception as exc:
-            print(f"  [!] Owner token observability patch skipped for agent {agent_id}: {exc}")
+    attempted_principals: set[str] = set()
 
-    # Fallback: try harvester SA / caller ADC token (succeeds when SA or admin CLI has editor/agentspaceAdmin).
+    def _try_patch_with_principals(cand_list: list[str]) -> tuple[dict, str] | None:
+        nonlocal last_code
+        for principal in cand_list:
+            if principal in attempted_principals:
+                continue
+            attempted_principals.add(principal)
+            try:
+                for auth_mode, cand_token in iter_auth_tokens_for_principal(
+                    principal, project_id, workforce_pool_id, location=loc
+                ):
+                    try:
+                        patched = patch_agent_observability_config(agent_name, agent_obj, cand_token, project_id)
+                        print(
+                            f"  [+] Auto-enabled sensitiveLoggingEnabled=true on agent '{agent_obj.get('displayName', agent_id)}' "
+                            f"({agent_id}) via {auth_mode.upper()}"
+                        )
+                        return patched, f"AUTO_ENABLED_{auth_mode.upper()}"
+                    except urllib.error.HTTPError as e:
+                        last_code = e.code
+                        if e.code in (401, 403, 404):
+                            continue
+                        raise
+            except Exception as exc:
+                print(f"  [!] Owner token observability patch skipped for agent {agent_id} ({principal}): {exc}")
+        return None
+
+    # Try creator/actor WIF/DWD token first: `roles/discoveryengine.user` includes `agents.update`
+    # and the creator owns private user-authored agents without needing admin escalation on the SA.
+    res = _try_patch_with_principals(principals)
+    if res is not None:
+        return res
+
+    # If the triggering actor wasn't the WIF owner (e.g. an admin disabled logging via Cloud Console
+    # or userIamPrincipal was elided), recover the creator via CreateAgent logs and retry via WIF/DWD.
+    extra_owners = [
+        o for o in lookup_agent_owner_principals(agent_name, project_id, agent_obj=agent_obj)
+        if o not in attempted_principals
+    ]
+    if extra_owners:
+        res = _try_patch_with_principals(extra_owners)
+        if res is not None:
+            return res
+
+    # Fallback: try harvester SA / caller ADC token (succeeds when SA or admin CLI has agentAdmin/agentspaceAdmin).
     try:
         gcp_token = get_gcp_access_token()
         patched = patch_agent_observability_config(agent_name, agent_obj, gcp_token, project_id)
@@ -846,16 +916,29 @@ def ensure_agent_sensitive_logging_enabled(
         return agent_obj, f"PATCH_ERROR_{last_code or 'UNKNOWN'}"
 
 
-def lookup_agent_owner_principal(
+def lookup_agent_owner_principals(
     agent_name: str,
     project_id: str,
     agent_obj: dict | None = None,
-) -> str:
+) -> list[str]:
     """
-    Attempts to recover the owning user email for a custom Agent (used to self-heal
-    `<elided>` StreamAssist turns when per-agent sensitiveLoggingEnabled was still false).
+    Recovers ordered candidate owner principals for a custom Agent (used both to self-heal
+    `<elided>` StreamAssist turns and to patch observabilityConfig when userIamPrincipal is elided).
+
+    Priority order: explicit agent `owner` field -> CreateAgent creator -> DeployLowCodeAgent -> UpdateAgent,
+    so admin backfill `UpdateAgent` calls never shadow the original agent creator.
     """
     _, _, _, _, agent_id = parse_agent_resource(agent_name, project_id)
+    explicit_owners: list[str] = []
+    create_owners: list[str] = []
+    deploy_owners: list[str] = []
+    update_owners: list[str] = []
+
+    def _add_unique(bucket: list[str], cand: str) -> None:
+        c = str(cand or "").strip()
+        if c and c != "<elided>" and "gserviceaccount.com" not in c.lower() and c not in bucket:
+            bucket.append(c)
+
     if isinstance(agent_obj, dict):
         for def_key in (
             "lowCodeAgentDefinition",
@@ -866,10 +949,10 @@ def lookup_agent_owner_principal(
             sub = agent_obj.get(def_key)
             if isinstance(sub, dict):
                 owner = str(sub.get("owner") or "").strip()
-                if "@" in owner and "gserviceaccount.com" not in owner.lower():
-                    return owner
+                if "@" in owner:
+                    _add_unique(explicit_owners, owner)
 
-    # Fall back to Cloud Logging (Admin Activity audit logs retain 400d and always include principalSubject/Email)
+    # Query Cloud Audit Logs (400-day retention; always includes principalSubject/principalEmail)
     try:
         audit_filter = (
             f'logName="projects/{project_id}/logs/cloudaudit.googleapis.com%2Factivity" '
@@ -879,12 +962,17 @@ def lookup_agent_owner_principal(
             f'OR protoPayload.methodName:"AgentService.DeployLowCodeAgent" '
             f'OR protoPayload.methodName:"AgentService.UpdateAgent")'
         )
-        entries = read_cloud_logging_entries(project_id, audit_filter, page_size=10, max_entries=10)
+        entries = read_cloud_logging_entries(project_id, audit_filter, page_size=25, max_entries=25)
         for entry in entries:
             pp = entry.get("protoPayload") if isinstance(entry.get("protoPayload"), dict) else {}
+            method = str(pp.get("methodName") or "")
             cand = _extract_principal_from_audit_auth(pp.get("authenticationInfo", {}))
-            if cand and "gserviceaccount.com" not in cand.lower():
-                return cand
+            if method.endswith(".AgentService.CreateAgent"):
+                _add_unique(create_owners, cand)
+            elif method.endswith(".AgentService.DeployLowCodeAgent"):
+                _add_unique(deploy_owners, cand)
+            else:
+                _add_unique(update_owners, cand)
     except Exception:
         pass
 
@@ -895,16 +983,35 @@ def lookup_agent_owner_principal(
             f'AND (jsonPayload.logMetadata.methodName="CreateAgent" '
             f'OR jsonPayload.logMetadata.methodName="UpdateAgent")'
         )
-        entries = read_cloud_logging_entries(project_id, ua_filter, page_size=10, max_entries=10)
+        entries = read_cloud_logging_entries(project_id, ua_filter, page_size=25, max_entries=25)
         for entry in entries:
             jp = entry.get("jsonPayload") if isinstance(entry.get("jsonPayload"), dict) else {}
+            meta = jp.get("logMetadata") if isinstance(jp.get("logMetadata"), dict) else {}
+            method = str(meta.get("methodName") or "")
             cand = str(jp.get("userIamPrincipal") or "").strip()
-            if cand and cand != "<elided>" and "gserviceaccount.com" not in cand.lower():
-                return cand
+            if method == "CreateAgent":
+                _add_unique(create_owners, cand)
+            else:
+                _add_unique(update_owners, cand)
     except Exception:
         pass
 
-    return ""
+    ordered: list[str] = []
+    for bucket in (explicit_owners, create_owners, deploy_owners, update_owners):
+        for cand in bucket:
+            if cand not in ordered:
+                ordered.append(cand)
+    return ordered
+
+
+def lookup_agent_owner_principal(
+    agent_name: str,
+    project_id: str,
+    agent_obj: dict | None = None,
+) -> str:
+    """Returns the highest-priority recovered owner principal for a custom Agent (creator first)."""
+    owners = lookup_agent_owner_principals(agent_name, project_id, agent_obj=agent_obj)
+    return owners[0] if owners else ""
 
 
 def _summarize_agent_configuration(agent_obj: dict | None, fallback_display: str, fallback_slug: str) -> str:
@@ -1018,6 +1125,9 @@ def harvest_agent_lifecycle_event(
         short_method = str(meta.get("methodName") or "").strip()
         if short_method not in AGENT_LIFECYCLE_USER_ACTIVITY_METHODS:
             return [], {"status": "skipped", "reason": f"Non-lifecycle method {short_method}"}
+        status_obj = jp.get("status")
+        if isinstance(status_obj, dict) and status_obj.get("code", 0) != 0:
+            return [], {"status": "skipped", "reason": f"Failed {short_method} event (status code {status_obj.get('code')})"}
         raw_principal = str(jp.get("userIamPrincipal") or "").strip()
         user_principal = "" if raw_principal == "<elided>" else raw_principal
         req_obj = jp.get("request") if isinstance(jp.get("request"), dict) else {}
@@ -1042,6 +1152,9 @@ def harvest_agent_lifecycle_event(
         if not any(full_method.endswith(suf) for suf in AGENT_LIFECYCLE_AUDIT_METHOD_SUFFIXES):
             return [], {"status": "skipped", "reason": f"Non-lifecycle audit method {full_method}"}
         short_method = full_method.rsplit(".", 1)[-1]
+        status_obj = pp.get("status")
+        if isinstance(status_obj, dict) and status_obj.get("code", 0) != 0:
+            return [], {"status": "skipped", "reason": f"Failed audit {short_method} event (status code {status_obj.get('code')})"}
         user_principal = _extract_principal_from_audit_auth(pp.get("authenticationInfo", {}))
         req_obj = pp.get("request") if isinstance(pp.get("request"), dict) else {}
         resp_obj = pp.get("response") if isinstance(pp.get("response"), dict) else {}
@@ -1073,15 +1186,23 @@ def harvest_agent_lifecycle_event(
 
     loc, _, engine_id, _, agent_id = parse_agent_resource(agent_name, project_id)
 
+    # Resolve candidate owner principals BEFORE enforcing observabilityConfig so elided
+    # `gemini_enterprise_user_activity` UpdateAgent events still authenticate as the owner via WIF/DWD.
+    owner_candidates: list[str] = []
+    if user_principal and "gserviceaccount.com" not in user_principal.lower():
+        owner_candidates.append(user_principal)
+    if short_method != "DeleteAgent" and not owner_candidates:
+        owner_candidates = lookup_agent_owner_principals(agent_name, project_id)
+        if owner_candidates and not user_principal:
+            user_principal = owner_candidates[0]
+
     obs_status = "NOT_APPLICABLE_DELETED"
     live_agent: dict | None = None
     if short_method != "DeleteAgent":
-        if short_method == "UpdateAgent" and _is_observability_only_update_mask(update_mask):
-            # Avoid infinite loops & audit clutter when our own auto-enforcer patches observabilityConfig
-            try:
-                live_agent = fetch_agent_details(agent_name, get_gcp_access_token(), project_id)
-            except Exception:
-                live_agent = None
+        if short_method == "UpdateAgent" and _is_idempotent_observability_only_update(update_mask, req_obj):
+            # Avoid infinite loops & audit clutter when our own auto-enforcer patches observabilityConfig,
+            # while still immediately reverting tamper updates where either flag was turned off.
+            live_agent = _fetch_live_agent(agent_name, project_id, workforce_pool_id, owner_candidates)
             live_obs = (
                 live_agent.get("observabilityConfig")
                 if isinstance(live_agent, dict) and isinstance(live_agent.get("observabilityConfig"), dict)
@@ -1098,6 +1219,7 @@ def harvest_agent_lifecycle_event(
             project_id=project_id,
             workforce_pool_id=workforce_pool_id,
             user_principal=user_principal,
+            candidate_principals=owner_candidates,
         )
 
     if isinstance(live_agent, dict):
@@ -1232,7 +1354,10 @@ def harvest_agent_lifecycle_events(
         f'logName="projects/{project_id}/logs/cloudaudit.googleapis.com%2Factivity" '
         f'AND timestamp>="{cutoff}" '
         f'AND protoPayload.serviceName="discoveryengine.googleapis.com" '
+        f'AND NOT protoPayload.authenticationInfo.principalEmail:"gserviceaccount.com" '
+        f'AND NOT protoPayload.authenticationInfo.principalSubject:"gserviceaccount.com" '
         f'AND (protoPayload.methodName:"AgentService.CreateAgent" '
+        f'OR protoPayload.methodName:"AgentService.UpdateAgent" '
         f'OR protoPayload.methodName:"AgentService.DeployLowCodeAgent" '
         f'OR protoPayload.methodName:"AgentService.CreateAgentRevision" '
         f'OR protoPayload.methodName:"AgentService.DeleteAgent")'
@@ -1505,18 +1630,22 @@ def harvest_session(
     # add the owner as a candidate principal so this elided turn is still harvested immediately.
     agent_name = str(session_info.get("agent_name") or "").strip()
     if not user_principal and agent_name and AGENT_RESOURCE_RE.fullmatch(agent_name):
-        recovered_owner = lookup_agent_owner_principal(agent_name, project_id)
-        if recovered_owner:
+        recovered_owners = lookup_agent_owner_principals(agent_name, project_id)
+        primary_owner = recovered_owners[0] if recovered_owners else ""
+        if recovered_owners:
             print(
                 f"  [*] Self-healing elided agent session {session_id}: "
-                f"resolved agent owner -> {recovered_owner}"
+                f"resolved agent owner candidate(s) -> {', '.join(recovered_owners)}"
             )
-            candidates.append(recovered_owner)
+            for cand_owner in recovered_owners:
+                if cand_owner not in candidates:
+                    candidates.append(cand_owner)
         ensure_agent_sensitive_logging_enabled(
             agent_name=agent_name,
             project_id=project_id,
             workforce_pool_id=workforce_pool_id,
-            user_principal=recovered_owner,
+            user_principal=primary_owner,
+            candidate_principals=recovered_owners,
         )
 
     for fp in FALLBACK_PRINCIPALS:

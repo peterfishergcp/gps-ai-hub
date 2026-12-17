@@ -1350,7 +1350,7 @@ class TestEdiscoveryAntiSpoliationAndSecurity(unittest.TestCase):
                 ],
             }
             with (
-                mock.patch.object(ge_harvest, "lookup_agent_owner_principal", return_value="analyst@example.gov"),
+                mock.patch.object(ge_harvest, "lookup_agent_owner_principals", return_value=["analyst@example.gov"]),
                 mock.patch.object(ge_harvest, "ensure_agent_sensitive_logging_enabled", return_value=(patched_agent, "AUTO_ENABLED_WIF")) as mock_heal,
                 mock.patch.object(ge_harvest, "iter_auth_tokens_for_principal", return_value=iter([("wif", "creator-wif-token")])),
                 mock.patch.object(ge_harvest, "fetch_session_details", return_value=fake_session),
@@ -1379,6 +1379,7 @@ class TestEdiscoveryAntiSpoliationAndSecurity(unittest.TestCase):
             'methodName="UpdateAgent"',
             'methodName="DeleteAgent"',
             'AgentService.CreateAgent',
+            'AgentService.UpdateAgent',
             'AgentService.DeployLowCodeAgent',
             'AgentService.CreateAgentRevision',
             'AgentService.DeleteAgent',
@@ -1418,6 +1419,210 @@ class TestEdiscoveryAntiSpoliationAndSecurity(unittest.TestCase):
         log_item = dataset["processed_logs"][0]
         self.assertEqual(log_item["interaction_surface"], "NO_CODE_AGENT")
         self.assertEqual(log_item["method_name"], "CreateAgent")
+
+    def test_update_agent_tamper_revert_owner_priority_and_two_field_mask(self) -> None:
+        """Verifies cloudaudit UpdateAgent tamper-revert, CreateAgent-first owner recovery, failed-event skip, and two-field updateMask."""
+        import ge_harvest
+
+        orig_proj = ge_harvest.PROJECT_ID
+        orig_num = ge_harvest.PROJECT_NUMBER
+        orig_pool = ge_harvest.WORKFORCE_POOL_ID
+        try:
+            ge_harvest.PROJECT_ID = "demo-proj"
+            ge_harvest.PROJECT_NUMBER = "1234567890"
+            ge_harvest.WORKFORCE_POOL_ID = "demo-pool"
+
+            valid_agent = (
+                "projects/1234567890/locations/us/collections/default_collection/"
+                "engines/ge-pilot/assistants/default_assistant/agents/7766554433"
+            )
+            tampered_agent = {
+                "name": valid_agent,
+                "displayName": "Procurement Helper",
+                "state": "PRIVATE",
+                "observabilityConfig": {
+                    "observabilityEnabled": False,
+                    "sensitiveLoggingEnabled": False,
+                    "artifactGcsBucket": "gs://demo-proj-agent-artifacts",
+                },
+                "lowCodeAgentDefinition": {},
+            }
+            reverted_agent = {
+                **tampered_agent,
+                "observabilityConfig": {
+                    "observabilityEnabled": True,
+                    "sensitiveLoggingEnabled": True,
+                    "artifactGcsBucket": "gs://demo-proj-agent-artifacts",
+                },
+            }
+
+            # 1. cloudaudit UpdateAgent tamper-disable -> flips both flags back to True using narrow two-field updateMask
+            tamper_audit_event = {
+                "logName": "projects/demo-proj/logs/cloudaudit.googleapis.com%2Factivity",
+                "timestamp": "2026-12-17T22:00:00Z",
+                "protoPayload": {
+                    "serviceName": "discoveryengine.googleapis.com",
+                    "methodName": "google.cloud.discoveryengine.v1alpha.AgentService.UpdateAgent",
+                    "resourceName": valid_agent,
+                    "authenticationInfo": {
+                        "principalSubject": "principal://iam.googleapis.com/locations/global/workforcePools/demo-pool/subject/owner@example.gov"
+                    },
+                    "request": {
+                        "updateMask": "observability_config.observability_enabled,observability_config.sensitive_logging_enabled",
+                        "agent": {
+                            "name": valid_agent,
+                            "observabilityConfig": {"observabilityEnabled": False, "sensitiveLoggingEnabled": False},
+                        },
+                    },
+                },
+            }
+
+            captured_patch_urls: list[str] = []
+
+            def fake_urlopen(req, context=None, timeout=None):
+                captured_patch_urls.append(req.full_url)
+                resp = mock.MagicMock()
+                resp.__enter__.return_value = resp
+                resp.read.return_value = json.dumps(reverted_agent).encode("utf-8")
+                return resp
+
+            tamper_rows: list[dict] = []
+            with (
+                mock.patch.object(ge_harvest, "get_gcp_access_token", return_value="sa-token"),
+                mock.patch.object(ge_harvest, "fetch_agent_details", return_value=tampered_agent),
+                mock.patch.object(ge_harvest, "iter_auth_tokens_for_principal", return_value=iter([("wif", "owner-wif-tok")])),
+                mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+                mock.patch.object(ge_harvest, "upload_bytes_to_gcs", return_value=("gs://demo-proj-ge-ediscovery/agents/ge-pilot/7766554433/updateagent_1.json", "https://storage.cloud.google.com/demo-proj-ge-ediscovery/agents/ge-pilot/7766554433/updateagent_1.json")),
+                mock.patch.object(ge_harvest, "load_rows_to_bigquery", side_effect=lambda rows, pid: tamper_rows.extend(rows)),
+            ):
+                res = ge_harvest.harvest_single_event(tamper_audit_event)
+
+            self.assertEqual(res["status"], "harvested")
+            self.assertEqual(res["method"], "UpdateAgent")
+            self.assertEqual(res["observability_status"], "AUTO_ENABLED_WIF")
+            self.assertEqual(len(captured_patch_urls), 1)
+            self.assertIn(
+                "updateMask=observability_config.observability_enabled,observability_config.sensitive_logging_enabled",
+                captured_patch_urls[0],
+            )
+            self.assertEqual(len(tamper_rows), 1)
+            self.assertIn("AUTO_ENABLED_WIF", tamper_rows[0]["response_text"])
+
+            # 1b. Self-generated cloudaudit UpdateAgent (where Google strips updateMask and logs only agent.observabilityConfig=true/true) is skipped
+            self_revert_audit_event = {
+                "logName": "projects/demo-proj/logs/cloudaudit.googleapis.com%2Factivity",
+                "timestamp": "2026-12-17T22:00:05Z",
+                "protoPayload": {
+                    "serviceName": "discoveryengine.googleapis.com",
+                    "methodName": "google.cloud.discoveryengine.v1alpha.AgentService.UpdateAgent",
+                    "resourceName": valid_agent,
+                    "authenticationInfo": {
+                        "principalSubject": "principal://iam.googleapis.com/locations/global/workforcePools/demo-pool/subject/owner@example.gov"
+                    },
+                    "request": {
+                        "agent": {
+                            "name": valid_agent,
+                            "observabilityConfig": {"observabilityEnabled": True, "sensitiveLoggingEnabled": True},
+                        }
+                    },
+                },
+            }
+            with (
+                mock.patch.object(ge_harvest, "get_gcp_access_token", return_value="sa-token"),
+                mock.patch.object(ge_harvest, "fetch_agent_details", return_value=reverted_agent),
+                mock.patch.object(ge_harvest, "load_rows_to_bigquery") as mock_skip_load,
+            ):
+                skip_res = ge_harvest.harvest_single_event(self_revert_audit_event)
+            self.assertEqual(skip_res["status"], "skipped")
+            mock_skip_load.assert_not_called()
+
+            # 2. Failed cloudaudit UpdateAgent (status.code != 0) is skipped cleanly
+            failed_audit_event = {
+                "logName": "projects/demo-proj/logs/cloudaudit.googleapis.com%2Factivity",
+                "timestamp": "2026-12-17T22:01:00Z",
+                "protoPayload": {
+                    "serviceName": "discoveryengine.googleapis.com",
+                    "methodName": "google.cloud.discoveryengine.v1main.AgentService.UpdateAgent",
+                    "status": {"code": 7, "message": "PERMISSION_DENIED"},
+                    "resourceName": valid_agent,
+                    "authenticationInfo": {"principalEmail": "other@example.gov"},
+                },
+            }
+            with mock.patch.object(ge_harvest, "fetch_agent_details") as mock_fetch:
+                fail_res = ge_harvest.harvest_single_event(failed_audit_event)
+            self.assertEqual(fail_res["status"], "skipped")
+            mock_fetch.assert_not_called()
+
+            # 3. lookup_agent_owner_principals prioritizes CreateAgent creator over newer admin UpdateAgent
+            fake_audit_entries = [
+                {
+                    "protoPayload": {
+                        "methodName": "google.cloud.discoveryengine.v1alpha.AgentService.UpdateAgent",
+                        "authenticationInfo": {"principalEmail": "admin@example.gov"},
+                    }
+                },
+                {
+                    "protoPayload": {
+                        "methodName": "google.cloud.discoveryengine.v1main.AgentService.DeployLowCodeAgent",
+                        "authenticationInfo": {"principalSubject": "principal://iam.googleapis.com/locations/global/workforcePools/demo-pool/subject/deployer@example.gov"},
+                    }
+                },
+                {
+                    "protoPayload": {
+                        "methodName": "google.cloud.discoveryengine.v1main.AgentService.CreateAgent",
+                        "authenticationInfo": {"principalSubject": "principal://iam.googleapis.com/locations/global/workforcePools/demo-pool/subject/creator@example.gov"},
+                    }
+                },
+            ]
+            with mock.patch.object(ge_harvest, "read_cloud_logging_entries", side_effect=[fake_audit_entries, []]):
+                ordered_owners = ge_harvest.lookup_agent_owner_principals(valid_agent, "demo-proj")
+            self.assertEqual(ordered_owners, ["creator@example.gov", "deployer@example.gov", "admin@example.gov"])
+
+            # 4. Elided UpdateAgent resolves creator BEFORE ensure_agent_sensitive_logging_enabled and reverts via creator WIF
+            elided_update_event = {
+                "logName": "projects/demo-proj/logs/discoveryengine.googleapis.com%2Fgemini_enterprise_user_activity",
+                "timestamp": "2026-12-17T22:02:00Z",
+                "jsonPayload": {
+                    "userIamPrincipal": "<elided>",
+                    "logMetadata": {"methodName": "UpdateAgent", "name": valid_agent},
+                    "request": {
+                        "updateMask": "observabilityConfig",
+                        "agent": {"name": valid_agent},
+                    },
+                    "response": {"name": valid_agent, "displayName": "Procurement Helper"},
+                },
+            }
+            seen_principals: list[str] = []
+
+            def fake_iter_tokens(principal, proj, pool, location="global"):
+                seen_principals.append(principal)
+                return iter([("wif", f"wif-for-{principal}")])
+
+            elided_rows: list[dict] = []
+            with (
+                mock.patch.object(ge_harvest, "get_gcp_access_token", return_value="sa-token"),
+                mock.patch.object(ge_harvest, "lookup_agent_owner_principals", return_value=["creator@example.gov", "admin@example.gov"]),
+                mock.patch.object(ge_harvest, "fetch_agent_details", return_value=tampered_agent),
+                mock.patch.object(ge_harvest, "iter_auth_tokens_for_principal", side_effect=fake_iter_tokens),
+                mock.patch.object(ge_harvest, "patch_agent_observability_config", return_value=reverted_agent),
+                mock.patch.object(ge_harvest, "upload_bytes_to_gcs", return_value=("gs://demo-proj-ge-ediscovery/agents/ge-pilot/7766554433/updateagent_2.json", "https://storage.cloud.google.com/demo-proj-ge-ediscovery/agents/ge-pilot/7766554433/updateagent_2.json")),
+                mock.patch.object(ge_harvest, "load_rows_to_bigquery", side_effect=lambda rows, pid: elided_rows.extend(rows)),
+            ):
+                elided_res = ge_harvest.harvest_single_event(elided_update_event)
+
+            self.assertEqual(elided_res["status"], "harvested")
+            self.assertEqual(elided_res["observability_status"], "AUTO_ENABLED_WIF")
+            self.assertEqual(seen_principals, ["creator@example.gov"])
+            self.assertEqual(elided_rows[0]["user_iam_principal"], "creator@example.gov")
+        finally:
+            ge_harvest.PROJECT_ID = orig_proj
+            ge_harvest.PROJECT_NUMBER = orig_num
+            ge_harvest.WORKFORCE_POOL_ID = orig_pool
+
+        # 5. enable_ge_sensitive_logging.py uses narrow two-field updateMask
+        enable_src = (REPO_DIR / "enable_ge_sensitive_logging.py").read_text(encoding="utf-8")
+        self.assertIn("observability_config.observability_enabled,", enable_src)
+        self.assertIn("observability_config.sensitive_logging_enabled", enable_src)
 
 
 if __name__ == "__main__":
