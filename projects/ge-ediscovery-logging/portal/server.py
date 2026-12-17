@@ -789,6 +789,11 @@ def _transform_bq_rows_to_dataset(rows: list[dict], project_id: str, allowed_buc
             agent_name = model_name or "Gemini Enterprise Assistant"
 
         is_antigravity = engine_id.startswith("antigravity-devtools") or model_lower.startswith("antigravity:")
+        is_agent_lifecycle = session_id.startswith("agent-lifecycle-")
+        lifecycle_method = ""
+        if is_agent_lifecycle:
+            raw_qid = str(r.get("query_id") or "")
+            lifecycle_method = raw_qid.split(":", 1)[0] if ":" in raw_qid else "CreateAgent"
         processed_logs.append({
             "insert_id": f"{session_id}_turn_{turn_index}",
             "timestamp": event_ts,
@@ -800,7 +805,7 @@ def _transform_bq_rows_to_dataset(rows: list[dict], project_id: str, allowed_buc
             "user_id": principal,
             "principal_type": "WORKFORCE_IDENTITY" if "workforcePools" in principal else "IAM_USER",
             "service_name": "businessaicode.googleapis.com" if is_antigravity else "discoveryengine.googleapis.com",
-            "method_name": "GenerateContent" if is_antigravity else "StreamAssist",
+            "method_name": lifecycle_method if is_agent_lifecycle else ("GenerateContent" if is_antigravity else "StreamAssist"),
             "interaction_surface": surface,
             "agent_id": model_name,
             "agent_name": agent_name,

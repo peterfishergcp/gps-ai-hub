@@ -66,11 +66,27 @@ DISCOVERY_ENGINE_HOSTS: dict[str, str] = {
 SESSION_RESOURCE_RE = re.compile(
     r"^projects/([a-z0-9-]+|\d+)/locations/(global|us|eu)/collections/[A-Za-z0-9_-]+/engines/([A-Za-z0-9_-]{1,128})/sessions/([A-Za-z0-9_-]{1,128})$"
 )
+AGENT_RESOURCE_RE = re.compile(
+    r"^projects/([a-z0-9-]+|\d+)/locations/(global|us|eu)/collections/([A-Za-z0-9_-]{1,128})/engines/([A-Za-z0-9_-]{1,128})/assistants/([A-Za-z0-9_-]{1,128})/agents/([A-Za-z0-9_-]{1,128})$"
+)
 NOTEBOOK_RESOURCE_RE = re.compile(
     r"^projects/([a-z0-9-]+|\d+)/locations/(global|us|eu)/notebooks/([A-Za-z0-9_-]{1,128})$"
 )
 NOTEBOOK_CHILD_RESOURCE_RE = re.compile(
     r"^projects/([a-z0-9-]+|\d+)/locations/(global|us|eu)/notebooks/([A-Za-z0-9_-]{1,128})/(sources|audioOverviews|artifacts|notes)/([A-Za-z0-9_-]{1,128})$"
+)
+
+AGENT_LIFECYCLE_USER_ACTIVITY_METHODS = frozenset({
+    "CreateAgent",
+    "UpdateAgent",
+    "DeleteAgent",
+})
+AGENT_LIFECYCLE_AUDIT_METHOD_SUFFIXES = (
+    ".AgentService.CreateAgent",
+    ".AgentService.UpdateAgent",
+    ".AgentService.DeleteAgent",
+    ".AgentService.DeployLowCodeAgent",
+    ".AgentService.CreateAgentRevision",
 )
 
 
@@ -467,10 +483,12 @@ def discover_from_cloud_logging(project_id: str, hours: int = 72, extra_filter: 
                 model_name = f"{agent_disp} ({model_name})"
             elif agent_disp:
                 model_name = agent_disp
+            agent_name = _extract_agent_name_from_stream_assist(jp, meta)
 
             info = sessions.setdefault(session_name, {
                 "session_name": session_name,
                 "user_iam_principal": user_principal,
+                "agent_name": agent_name,
                 "uploaded_file_ids": set(),
                 "logged_file_names": {},
                 "turn_models": {},
@@ -479,6 +497,8 @@ def discover_from_cloud_logging(project_id: str, hours: int = 72, extra_filter: 
             })
             if user_principal and not info["user_iam_principal"]:
                 info["user_iam_principal"] = user_principal
+            if agent_name and not info.get("agent_name"):
+                info["agent_name"] = agent_name
             if answer_id:
                 if model_name:
                     info["turn_models"][answer_id] = model_name
@@ -567,6 +587,682 @@ def parse_session_resource(session_name: str, expected_project_id: str = "") -> 
     if not _is_allowed_project_segment(proj, target_project):
         raise ValueError(f"Rejected cross-project session resource '{proj}' (expected {target_project!r})")
     return loc, engine_id, session_id
+
+
+def parse_agent_resource(agent_name: str, expected_project_id: str = "") -> tuple[str, str, str, str, str]:
+    """
+    Validates a full Discovery Engine Agent resource name against AGENT_RESOURCE_RE and
+    pins the project segment to PROJECT_ID / PROJECT_NUMBER.
+    Returns (location, collection_id, engine_id, assistant_id, agent_id).
+    Prevents SSRF / cross-project path injection via forged logs (C1).
+    """
+    m = AGENT_RESOURCE_RE.fullmatch((agent_name or "").strip())
+    if not m:
+        raise ValueError(f"Rejected invalid agent resource name: {agent_name!r}")
+    proj, loc, collection_id, engine_id, assistant_id, agent_id = (
+        m.group(1),
+        m.group(2),
+        m.group(3),
+        m.group(4),
+        m.group(5),
+        m.group(6),
+    )
+    target_project = (expected_project_id or PROJECT_ID or "").strip()
+    if not _is_allowed_project_segment(proj, target_project):
+        raise ValueError(f"Rejected cross-project agent resource '{proj}' (expected {target_project!r})")
+    return loc, collection_id, engine_id, assistant_id, agent_id
+
+
+def _extract_principal_from_audit_auth(auth_info: dict) -> str:
+    """Extracts a clean user email/principal from Cloud Audit Logs authenticationInfo (IAM or WIF)."""
+    if not isinstance(auth_info, dict):
+        return ""
+    email = str(auth_info.get("principalEmail") or "").strip()
+    if email and email != "<elided>":
+        return email
+    subj = str(auth_info.get("principalSubject") or "").strip()
+    if "/subject/" in subj:
+        extracted = subj.rsplit("/subject/", 1)[1].strip()
+        if extracted and extracted != "<elided>":
+            return extracted
+    return ""
+
+
+def _extract_agent_name_from_stream_assist(jp: dict, meta: dict) -> str:
+    """Extracts a full Discovery Engine Agent resource name from a StreamAssist log entry if present."""
+    candidates: list[str] = []
+    if isinstance(meta, dict):
+        candidates.append(str(meta.get("name") or "").strip())
+    resp = jp.get("response") if isinstance(jp.get("response"), dict) else {}
+    agent_info = resp.get("agentInfo") if isinstance(resp.get("agentInfo"), dict) else {}
+    candidates.append(str(agent_info.get("agent") or "").strip())
+
+    req = jp.get("request") if isinstance(jp.get("request"), dict) else {}
+    assistant_name = str(req.get("name") or "").strip()
+    agents_spec = req.get("agentsSpec") if isinstance(req.get("agentsSpec"), dict) else {}
+    agent_specs = agents_spec.get("agentSpecs") if isinstance(agents_spec.get("agentSpecs"), list) else []
+    if assistant_name and "/assistants/" in assistant_name and agent_specs and isinstance(agent_specs[0], dict):
+        aid = str(agent_specs[0].get("agentId") or "").strip()
+        if aid and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", aid) and aid not in ("app_catalyst_agent", "deep_research"):
+            candidates.append(f"{assistant_name.rstrip('/')}/agents/{aid}")
+
+    for cand in candidates:
+        if AGENT_RESOURCE_RE.fullmatch(cand):
+            return cand
+    return ""
+
+
+def _classify_agent_definition_slug(agent_obj: dict) -> str:
+    """Maps a Discovery Engine Agent proto/dict definition oneof to a normalized portal slug."""
+    if not isinstance(agent_obj, dict):
+        return "custom-agent"
+    if "lowCodeAgentDefinition" in agent_obj or "low_code_agent_definition" in agent_obj:
+        return "low-code-agent"
+    if "agentDesignerAgentDefinition" in agent_obj or "agent_designer_agent_definition" in agent_obj:
+        ad_def = agent_obj.get("agentDesignerAgentDefinition") or agent_obj.get("agent_designer_agent_definition") or {}
+        if isinstance(ad_def, dict) and ("chatAgentDefinition" in ad_def or "chat_agent_definition" in ad_def):
+            return "chat-agent"
+        return "agent-designer-agent"
+    if "workflowAgentDefinition" in agent_obj or "workflow_agent_definition" in agent_obj:
+        return "workflow-agent"
+    if "noCodeAgentDefinition" in agent_obj or "no_code_agent_definition" in agent_obj:
+        return "no-code-agent"
+    if "adkAgentDefinition" in agent_obj or "adk_agent_definition" in agent_obj:
+        return "adk-agent"
+    if "a2aAgentDefinition" in agent_obj or "a2a_agent_definition" in agent_obj:
+        return "a2a-agent"
+    if "managedAgentDefinition" in agent_obj or "managed_agent_definition" in agent_obj:
+        return "managed-agent"
+    if "skillAgentDefinition" in agent_obj or "skill_agent_definition" in agent_obj:
+        return "skill-agent"
+    if "longRunningAgentDefinition" in agent_obj or "long_running_agent_definition" in agent_obj:
+        return "long-running-agent"
+    return "custom-agent"
+
+
+def _is_observability_only_update_mask(update_mask: object) -> bool:
+    """Returns True when an UpdateAgent updateMask modifies only observabilityConfig fields."""
+    raw_paths: list[str] = []
+    if isinstance(update_mask, str):
+        raw_paths = [p.strip() for p in update_mask.split(",") if p.strip()]
+    elif isinstance(update_mask, dict):
+        paths = update_mask.get("paths")
+        if isinstance(paths, list):
+            raw_paths = [str(p).strip() for p in paths if str(p).strip()]
+    elif isinstance(update_mask, list):
+        raw_paths = [str(p).strip() for p in update_mask if str(p).strip()]
+    if not raw_paths:
+        return False
+    allowed = {
+        "observabilityconfig",
+        "observability_config",
+        "observabilityconfig.observabilityenabled",
+        "observabilityconfig.sensitiveloggingenabled",
+        "observability_config.observability_enabled",
+        "observability_config.sensitive_logging_enabled",
+    }
+    return all(p.lower() in allowed for p in raw_paths)
+
+
+def fetch_agent_details(agent_name: str, token: str, project_id: str) -> dict:
+    """Fetches a Discovery Engine Agent resource via validated static host and project pinning."""
+    loc, _, _, _, _ = parse_agent_resource(agent_name, project_id)
+    host = get_discovery_engine_host(loc)
+    url = f"https://{host}/v1alpha/{agent_name}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-Goog-User-Project": project_id,
+        },
+    )
+    with urllib.request.urlopen(req, context=SSL_CTX, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def patch_agent_observability_config(
+    agent_name: str,
+    agent_obj: dict,
+    token: str,
+    project_id: str,
+) -> dict:
+    """Enables observabilityEnabled=true and sensitiveLoggingEnabled=true on a custom Agent."""
+    loc, _, _, _, agent_id = parse_agent_resource(agent_name, project_id)
+    host = get_discovery_engine_host(loc)
+    url = f"https://{host}/v1alpha/{agent_name}?updateMask=observabilityConfig"
+    display_name = str(agent_obj.get("displayName") or agent_id)
+    description = str(agent_obj.get("description") or display_name)
+    body = json.dumps({
+        "name": agent_name,
+        "displayName": display_name,
+        "description": description,
+        "observabilityConfig": {
+            "observabilityEnabled": True,
+            "sensitiveLoggingEnabled": True,
+        },
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-Goog-User-Project": project_id,
+            "Content-Type": "application/json",
+        },
+        method="PATCH",
+    )
+    with urllib.request.urlopen(req, context=SSL_CTX, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def ensure_agent_sensitive_logging_enabled(
+    agent_name: str,
+    project_id: str,
+    workforce_pool_id: str,
+    user_principal: str = "",
+) -> tuple[dict | None, str]:
+    """
+    Idempotently ensures a custom Discovery Engine Agent has
+    `observabilityConfig = {observabilityEnabled: true, sensitiveLoggingEnabled: true}`
+    so subsequent StreamAssist turns emit unredacted `userIamPrincipal` and harvest cleanly.
+
+    Loop-safety guarantee: Always reads the live Agent first; when both flags are already True,
+    returns `(agent_obj, "ALREADY_ENABLED")` without issuing any PATCH request.
+    """
+    loc, _, _, _, agent_id = parse_agent_resource(agent_name, project_id)
+    if agent_id == "deep_research":
+        return None, "SKIPPED_SYSTEM_AGENT"
+
+    agent_obj: dict | None = None
+    try:
+        gcp_token = get_gcp_access_token()
+        agent_obj = fetch_agent_details(agent_name, gcp_token, project_id)
+    except Exception:
+        agent_obj = None
+
+    if agent_obj is None and user_principal:
+        try:
+            for _, cand_token in iter_auth_tokens_for_principal(
+                user_principal, project_id, workforce_pool_id, location=loc
+            ):
+                try:
+                    agent_obj = fetch_agent_details(agent_name, cand_token, project_id)
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code in (401, 403, 404):
+                        continue
+                    raise
+        except Exception:
+            agent_obj = None
+
+    if agent_obj is None:
+        return None, "AGENT_FETCH_UNAVAILABLE"
+
+    if "managedAgentDefinition" in agent_obj or "skillAgentDefinition" in agent_obj:
+        return agent_obj, "SKIPPED_SYSTEM_OR_SKILL_AGENT"
+
+    obs = agent_obj.get("observabilityConfig") if isinstance(agent_obj.get("observabilityConfig"), dict) else {}
+    if obs.get("observabilityEnabled") is True and obs.get("sensitiveLoggingEnabled") is True:
+        return agent_obj, "ALREADY_ENABLED"
+
+    last_code: int | None = None
+    # Try creator's WIF/DWD token first: `roles/discoveryengine.user` includes `agents.update`
+    # and the creator owns private user-authored agents without needing admin escalation on the SA.
+    if user_principal:
+        try:
+            for auth_mode, cand_token in iter_auth_tokens_for_principal(
+                user_principal, project_id, workforce_pool_id, location=loc
+            ):
+                try:
+                    patched = patch_agent_observability_config(agent_name, agent_obj, cand_token, project_id)
+                    print(
+                        f"  [+] Auto-enabled sensitiveLoggingEnabled=true on agent '{agent_obj.get('displayName', agent_id)}' "
+                        f"({agent_id}) via {auth_mode.upper()}"
+                    )
+                    return patched, f"AUTO_ENABLED_{auth_mode.upper()}"
+                except urllib.error.HTTPError as e:
+                    last_code = e.code
+                    if e.code in (401, 403, 404):
+                        continue
+                    raise
+        except Exception as exc:
+            print(f"  [!] Owner token observability patch skipped for agent {agent_id}: {exc}")
+
+    # Fallback: try harvester SA / caller ADC token (succeeds when SA or admin CLI has editor/agentspaceAdmin).
+    try:
+        gcp_token = get_gcp_access_token()
+        patched = patch_agent_observability_config(agent_name, agent_obj, gcp_token, project_id)
+        print(
+            f"  [+] Auto-enabled sensitiveLoggingEnabled=true on agent '{agent_obj.get('displayName', agent_id)}' "
+            f"({agent_id}) via GCP_ADC"
+        )
+        return patched, "AUTO_ENABLED_GCP_ADC"
+    except urllib.error.HTTPError as e:
+        last_code = e.code
+        print(f"  [!] Could not auto-patch observabilityConfig on agent {agent_id} (HTTP {e.code})")
+        return agent_obj, f"PATCH_DENIED_HTTP_{e.code}"
+    except Exception as exc:
+        print(f"  [!] Could not auto-patch observabilityConfig on agent {agent_id}: {exc}")
+        return agent_obj, f"PATCH_ERROR_{last_code or 'UNKNOWN'}"
+
+
+def lookup_agent_owner_principal(
+    agent_name: str,
+    project_id: str,
+    agent_obj: dict | None = None,
+) -> str:
+    """
+    Attempts to recover the owning user email for a custom Agent (used to self-heal
+    `<elided>` StreamAssist turns when per-agent sensitiveLoggingEnabled was still false).
+    """
+    _, _, _, _, agent_id = parse_agent_resource(agent_name, project_id)
+    if isinstance(agent_obj, dict):
+        for def_key in (
+            "lowCodeAgentDefinition",
+            "agentDesignerAgentDefinition",
+            "workflowAgentDefinition",
+            "noCodeAgentDefinition",
+        ):
+            sub = agent_obj.get(def_key)
+            if isinstance(sub, dict):
+                owner = str(sub.get("owner") or "").strip()
+                if "@" in owner and "gserviceaccount.com" not in owner.lower():
+                    return owner
+
+    # Fall back to Cloud Logging (Admin Activity audit logs retain 400d and always include principalSubject/Email)
+    try:
+        audit_filter = (
+            f'logName="projects/{project_id}/logs/cloudaudit.googleapis.com%2Factivity" '
+            f'AND protoPayload.serviceName="discoveryengine.googleapis.com" '
+            f'AND ("{agent_id}") '
+            f'AND (protoPayload.methodName:"AgentService.CreateAgent" '
+            f'OR protoPayload.methodName:"AgentService.DeployLowCodeAgent" '
+            f'OR protoPayload.methodName:"AgentService.UpdateAgent")'
+        )
+        entries = read_cloud_logging_entries(project_id, audit_filter, page_size=10, max_entries=10)
+        for entry in entries:
+            pp = entry.get("protoPayload") if isinstance(entry.get("protoPayload"), dict) else {}
+            cand = _extract_principal_from_audit_auth(pp.get("authenticationInfo", {}))
+            if cand and "gserviceaccount.com" not in cand.lower():
+                return cand
+    except Exception:
+        pass
+
+    try:
+        ua_filter = (
+            f'logName="projects/{project_id}/logs/discoveryengine.googleapis.com%2Fgemini_enterprise_user_activity" '
+            f'AND ("{agent_id}") '
+            f'AND (jsonPayload.logMetadata.methodName="CreateAgent" '
+            f'OR jsonPayload.logMetadata.methodName="UpdateAgent")'
+        )
+        entries = read_cloud_logging_entries(project_id, ua_filter, page_size=10, max_entries=10)
+        for entry in entries:
+            jp = entry.get("jsonPayload") if isinstance(entry.get("jsonPayload"), dict) else {}
+            cand = str(jp.get("userIamPrincipal") or "").strip()
+            if cand and cand != "<elided>" and "gserviceaccount.com" not in cand.lower():
+                return cand
+    except Exception:
+        pass
+
+    return ""
+
+
+def _summarize_agent_configuration(agent_obj: dict | None, fallback_display: str, fallback_slug: str) -> str:
+    """Formats a human-readable compliance summary of a custom Agent's definition (instructions, model, tools)."""
+    if not isinstance(agent_obj, dict):
+        return f"Agent Display Name: {fallback_display}\nAgent Type: {fallback_slug}"
+
+    lines: list[str] = [
+        f"Agent Display Name: {agent_obj.get('displayName') or fallback_display}",
+        f"Agent Resource Name: {agent_obj.get('name') or 'unknown'}",
+        f"Agent Type: {_classify_agent_definition_slug(agent_obj)}",
+    ]
+    if agent_obj.get("state"):
+        lines.append(f"State: {agent_obj['state']}")
+    if agent_obj.get("description"):
+        lines.append(f"Description: {agent_obj['description']}")
+
+    obs = agent_obj.get("observabilityConfig") if isinstance(agent_obj.get("observabilityConfig"), dict) else {}
+    lines.append(
+        f"Observability Config: observabilityEnabled={obs.get('observabilityEnabled')}, "
+        f"sensitiveLoggingEnabled={obs.get('sensitiveLoggingEnabled')}"
+    )
+
+    # Extract node instructions / model / tools / data stores for low-code, chat-agent, or no-code definitions
+    nodes: list[dict] = []
+    lc = agent_obj.get("lowCodeAgentDefinition")
+    if isinstance(lc, dict):
+        if isinstance(lc.get("nodes"), list):
+            nodes.extend(n for n in lc["nodes"] if isinstance(n, dict))
+        if not nodes and isinstance(lc.get("deployedNodes"), list):
+            nodes.extend(n for n in lc["deployedNodes"] if isinstance(n, dict))
+    ad = agent_obj.get("agentDesignerAgentDefinition")
+    if isinstance(ad, dict):
+        ca = ad.get("chatAgentDefinition")
+        if isinstance(ca, dict) and isinstance(ca.get("nodes"), list):
+            nodes.extend(n for n in ca["nodes"] if isinstance(n, dict))
+
+    models: list[str] = []
+    instructions: list[str] = []
+    tools: list[str] = []
+    data_stores: list[str] = []
+    for node in nodes:
+        llm = node.get("llmAgentNode") or node.get("chatLlmAgent") or {}
+        if not isinstance(llm, dict):
+            continue
+        if llm.get("model"):
+            models.append(str(llm["model"]))
+        instr = str(llm.get("instruction") or "").strip()
+        if instr:
+            instructions.append(instr)
+        sel_tools = llm.get("selectedTools")
+        if isinstance(sel_tools, dict) and isinstance(sel_tools.get("tool"), list):
+            for t in sel_tools["tool"]:
+                if isinstance(t, dict) and t.get("name"):
+                    tools.append(str(t["name"]))
+        ds_specs = llm.get("dataStoreSpecs")
+        if isinstance(ds_specs, dict) and isinstance(ds_specs.get("specs"), list):
+            for s in ds_specs["specs"]:
+                if isinstance(s, dict) and s.get("dataStore"):
+                    data_stores.append(str(s["dataStore"]))
+
+    if models:
+        lines.append(f"Configured Model(s): {', '.join(dict.fromkeys(models))}")
+    if tools:
+        lines.append(f"Configured Tool(s): {', '.join(dict.fromkeys(tools))}")
+    if data_stores:
+        lines.append(f"Connected Data Store(s): {', '.join(dict.fromkeys(data_stores))}")
+    if instructions:
+        combined_instr = "\n\n---\n\n".join(instructions)
+        lines.append(f"\nSystem Instructions:\n{combined_instr}")
+
+    return "\n".join(lines)
+
+
+def harvest_agent_lifecycle_event(
+    log_entry: dict,
+    project_id: str,
+    workforce_pool_id: str,
+    bucket_name: str,
+) -> tuple[list[dict], dict]:
+    """
+    Processes a single Agent lifecycle event from either:
+      - `discoveryengine.googleapis.com%2Fgemini_enterprise_user_activity` (CreateAgent, UpdateAgent, DeleteAgent)
+      - `cloudaudit.googleapis.com%2Factivity` (AgentService.CreateAgent / UpdateAgent / DeleteAgent /
+        DeployLowCodeAgent / CreateAgentRevision)
+
+    1. Auto-enforces `observabilityConfig = {observabilityEnabled: true, sensitiveLoggingEnabled: true}`
+       on newly created/updated/deployed agents (loop-safe via GET-before-PATCH).
+    2. Archives the complete audit event + live agent configuration snapshot to WORM GCS.
+    3. Returns `(bq_rows, summary_dict)` ready for atomic BigQuery MERGE.
+    """
+    log_name = str(log_entry.get("logName") or "")
+    now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    event_ts = str(log_entry.get("timestamp") or now_iso)
+
+    short_method = ""
+    agent_name = ""
+    user_principal = ""
+    display_name = ""
+    def_slug = "custom-agent"
+    update_mask: object = None
+    deploy_mode = ""
+    log_source = ""
+    req_obj: dict = {}
+    resp_obj: dict = {}
+
+    if "gemini_enterprise_user_activity" in log_name:
+        log_source = "gemini_enterprise_user_activity"
+        jp = log_entry.get("jsonPayload") if isinstance(log_entry.get("jsonPayload"), dict) else {}
+        meta = jp.get("logMetadata") if isinstance(jp.get("logMetadata"), dict) else {}
+        short_method = str(meta.get("methodName") or "").strip()
+        if short_method not in AGENT_LIFECYCLE_USER_ACTIVITY_METHODS:
+            return [], {"status": "skipped", "reason": f"Non-lifecycle method {short_method}"}
+        raw_principal = str(jp.get("userIamPrincipal") or "").strip()
+        user_principal = "" if raw_principal == "<elided>" else raw_principal
+        req_obj = jp.get("request") if isinstance(jp.get("request"), dict) else {}
+        resp_obj = jp.get("response") if isinstance(jp.get("response"), dict) else {}
+        update_mask = req_obj.get("updateMask")
+        agent_name = (
+            str(resp_obj.get("name") or "").strip()
+            or str((req_obj.get("agent") or {}).get("name") or "").strip()
+            or str(req_obj.get("name") or "").strip()
+            or str(meta.get("name") or "").strip()
+        )
+        display_name = (
+            str(resp_obj.get("displayName") or "").strip()
+            or str((req_obj.get("agent") or {}).get("displayName") or "").strip()
+        )
+        def_slug = _classify_agent_definition_slug(resp_obj or req_obj.get("agent") or {})
+        event_ts = str(log_entry.get("timestamp") or meta.get("timestamp") or now_iso)
+    elif "cloudaudit.googleapis.com" in log_name:
+        log_source = "cloudaudit_activity"
+        pp = log_entry.get("protoPayload") if isinstance(log_entry.get("protoPayload"), dict) else {}
+        full_method = str(pp.get("methodName") or "").strip()
+        if not any(full_method.endswith(suf) for suf in AGENT_LIFECYCLE_AUDIT_METHOD_SUFFIXES):
+            return [], {"status": "skipped", "reason": f"Non-lifecycle audit method {full_method}"}
+        short_method = full_method.rsplit(".", 1)[-1]
+        user_principal = _extract_principal_from_audit_auth(pp.get("authenticationInfo", {}))
+        req_obj = pp.get("request") if isinstance(pp.get("request"), dict) else {}
+        resp_obj = pp.get("response") if isinstance(pp.get("response"), dict) else {}
+        update_mask = req_obj.get("updateMask")
+        deploy_mode = str(req_obj.get("deployMode") or "").strip()
+        raw_candidates = [
+            str(resp_obj.get("name") or "").strip(),
+            str((req_obj.get("agent") or {}).get("name") or "").strip(),
+            str(req_obj.get("name") or "").strip(),
+            str(req_obj.get("parent") or "").strip(),
+            str(pp.get("resourceName") or "").strip(),
+        ]
+        for cand in raw_candidates:
+            if "/revisions/" in cand:
+                cand = cand.split("/revisions/", 1)[0]
+            if AGENT_RESOURCE_RE.fullmatch(cand):
+                agent_name = cand
+                break
+        display_name = (
+            str(resp_obj.get("displayName") or "").strip()
+            or str((req_obj.get("agent") or {}).get("displayName") or "").strip()
+        )
+        def_slug = _classify_agent_definition_slug(resp_obj or req_obj.get("agent") or {})
+    else:
+        return [], {"status": "skipped", "reason": f"Unsupported logName for agent lifecycle: {log_name}"}
+
+    if not agent_name or not AGENT_RESOURCE_RE.fullmatch(agent_name):
+        return [], {"status": "skipped", "reason": f"No valid Agent resource name found in {short_method}"}
+
+    loc, _, engine_id, _, agent_id = parse_agent_resource(agent_name, project_id)
+
+    obs_status = "NOT_APPLICABLE_DELETED"
+    live_agent: dict | None = None
+    if short_method != "DeleteAgent":
+        if short_method == "UpdateAgent" and _is_observability_only_update_mask(update_mask):
+            # Avoid infinite loops & audit clutter when our own auto-enforcer patches observabilityConfig
+            try:
+                live_agent = fetch_agent_details(agent_name, get_gcp_access_token(), project_id)
+            except Exception:
+                live_agent = None
+            live_obs = (
+                live_agent.get("observabilityConfig")
+                if isinstance(live_agent, dict) and isinstance(live_agent.get("observabilityConfig"), dict)
+                else {}
+            )
+            if live_obs.get("observabilityEnabled") is True and live_obs.get("sensitiveLoggingEnabled") is True:
+                return [], {
+                    "status": "skipped",
+                    "reason": "Idempotent observabilityConfig-only UpdateAgent (already enabled)",
+                    "agent_id": agent_id,
+                }
+        live_agent, obs_status = ensure_agent_sensitive_logging_enabled(
+            agent_name=agent_name,
+            project_id=project_id,
+            workforce_pool_id=workforce_pool_id,
+            user_principal=user_principal,
+        )
+
+    if isinstance(live_agent, dict):
+        if not display_name:
+            display_name = str(live_agent.get("displayName") or "").strip()
+        live_slug = _classify_agent_definition_slug(live_agent)
+        if live_slug != "custom-agent":
+            def_slug = live_slug
+
+    if not display_name:
+        display_name = f"Agent {agent_id}"
+    if not user_principal:
+        user_principal = lookup_agent_owner_principal(agent_name, project_id, live_agent) or "unknown"
+
+    archive_payload = {
+        "event_type": "agent_lifecycle",
+        "method_name": short_method,
+        "log_source": log_source,
+        "event_timestamp": event_ts,
+        "harvested_at": now_iso,
+        "user_iam_principal": user_principal,
+        "agent_resource_name": agent_name,
+        "agent_id": agent_id,
+        "engine_id": engine_id,
+        "location": loc,
+        "display_name": display_name,
+        "agent_definition_type": def_slug,
+        "observability_enforcement_status": obs_status,
+        "raw_log_entry": log_entry,
+        "live_agent_snapshot": live_agent,
+    }
+    archive_bytes = json.dumps(archive_payload, indent=2).encode("utf-8")
+    archive_sha256 = hashlib.sha256(archive_bytes).hexdigest()
+    gcs_path = f"agents/{engine_id}/{agent_id}/{short_method.lower()}_{archive_sha256[:16]}.json"
+    archive_gcs_uri, archive_console_url = upload_bytes_to_gcs(
+        archive_bytes, gcs_path, bucket_name, project_id, "application/json"
+    )
+    print(
+        f"  [+] Archived Agent Lifecycle [{short_method}] '{display_name}' ({agent_id}, "
+        f"Type: {def_slug}, Actor: {user_principal}, Obs: {obs_status}) -> {archive_gcs_uri}"
+    )
+
+    session_id = f"agent-lifecycle-{agent_id}"
+    if short_method == "CreateAgent":
+        turn_index = 1
+    else:
+        turn_index = max(2, compute_immutable_notebook_turn_index(event_ts, f"{short_method}:{agent_id}"))
+
+    action_verb_map = {
+        "CreateAgent": "Created",
+        "UpdateAgent": "Updated",
+        "DeleteAgent": "Deleted",
+        "DeployLowCodeAgent": "Deployed" if deploy_mode != "UNDEPLOY" else "Undeployed",
+        "CreateAgentRevision": "Published revision for",
+    }
+    action_verb = action_verb_map.get(short_method, short_method)
+    prompt_text = f"[{short_method}] {action_verb} {def_slug} '{display_name}' (Agent ID: {agent_id})"
+    response_text = _summarize_agent_configuration(live_agent, display_name, def_slug)
+    response_text += f"\neDiscovery Sensitive Logging Enforcement: {obs_status}"
+    if deploy_mode:
+        response_text += f"\nDeploy Mode: {deploy_mode}"
+
+    thought_lines = [
+        f"Gemini Enterprise Agent Lifecycle Audit ({short_method})",
+        f"• Log Source: {log_source}",
+        f"• Actor Principal: {user_principal}",
+        f"• Agent Resource: {agent_name}",
+        f"• Agent Type: {def_slug}",
+        f"• Observability Enforcement: {obs_status}",
+        f"• WORM Archive SHA-256: {archive_sha256}",
+    ]
+    if update_mask:
+        thought_lines.append(f"• Update Mask: {update_mask}")
+    thought_text = "\n".join(thought_lines)
+
+    model_name = f"{display_name} [agent:{def_slug}:{agent_id}]"
+    row = {
+        "session_id": session_id,
+        "turn_index": turn_index,
+        "query_id": f"{short_method}:{agent_id}",
+        "assist_answer_id": f"{short_method}:{archive_sha256[:16]}",
+        "engine_id": engine_id,
+        "location": loc,
+        "user_iam_principal": user_principal,
+        "session_display_name": f"[Agent Lifecycle] {display_name}",
+        "prompt_text": prompt_text,
+        "response_text": response_text,
+        "thought_text": thought_text,
+        "model_name": model_name,
+        "session_transcript_gcs_uri": archive_gcs_uri,
+        "session_transcript_console_url": archive_console_url,
+        "files": [],
+        "event_timestamp": event_ts,
+        "harvested_at": now_iso,
+    }
+    return [row], {
+        "status": "harvested",
+        "type": "agent_lifecycle",
+        "method": short_method,
+        "agent_id": agent_id,
+        "observability_status": obs_status,
+        "turns_loaded": 1,
+    }
+
+
+def harvest_agent_lifecycle_events(
+    project_id: str,
+    workforce_pool_id: str,
+    bucket_name: str,
+    hours: int = 720,
+) -> list[dict]:
+    """
+    Batch/sweep discovery for Agent creation, update, deployment, revision, and deletion events
+    from both `gemini_enterprise_user_activity` and `cloudaudit.googleapis.com/activity`.
+    Also auto-enables `sensitiveLoggingEnabled=true` on any newly created agents found.
+    """
+    print("\n======================================================================")
+    print("Harvesting Gemini Enterprise Agent Lifecycle Events (Create / Deploy / Update / Delete)")
+    print("======================================================================")
+    cutoff = (
+        datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours)
+    ).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    ua_filter = (
+        f'logName="projects/{project_id}/logs/discoveryengine.googleapis.com%2Fgemini_enterprise_user_activity" '
+        f'AND timestamp>="{cutoff}" '
+        f'AND (jsonPayload.logMetadata.methodName="CreateAgent" '
+        f'OR jsonPayload.logMetadata.methodName="UpdateAgent" '
+        f'OR jsonPayload.logMetadata.methodName="DeleteAgent")'
+    )
+    audit_filter = (
+        f'logName="projects/{project_id}/logs/cloudaudit.googleapis.com%2Factivity" '
+        f'AND timestamp>="{cutoff}" '
+        f'AND protoPayload.serviceName="discoveryengine.googleapis.com" '
+        f'AND (protoPayload.methodName:"AgentService.CreateAgent" '
+        f'OR protoPayload.methodName:"AgentService.DeployLowCodeAgent" '
+        f'OR protoPayload.methodName:"AgentService.CreateAgentRevision" '
+        f'OR protoPayload.methodName:"AgentService.DeleteAgent")'
+    )
+
+    entries: list[dict] = []
+    for label, flt in (("user_activity", ua_filter), ("cloudaudit", audit_filter)):
+        try:
+            batch = read_cloud_logging_entries(project_id, flt, page_size=200)
+            entries.extend(batch)
+        except Exception as exc:
+            print(f"  [!] Could not read {label} agent lifecycle logs: {exc}")
+
+    print(f"Found {len(entries)} agent lifecycle log entries.")
+    all_rows: list[dict] = []
+    seen_keys: set[tuple[str, int]] = set()
+    # Process oldest-first so CreateAgent runs before Deploy/Update and ensures observability first
+    entries.sort(key=lambda e: str(e.get("timestamp") or ""))
+    for entry in entries:
+        try:
+            rows, _ = harvest_agent_lifecycle_event(entry, project_id, workforce_pool_id, bucket_name)
+            for row in rows:
+                key = (str(row["session_id"]), int(row["turn_index"]))
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    all_rows.append(row)
+        except Exception as exc:
+            print(f"  [!] Skipping agent lifecycle entry: {exc}")
+
+    return all_rows
 
 
 def parse_notebook_resource(nb_name: str, expected_project_id: str = "") -> tuple[str, str]:
@@ -802,6 +1498,27 @@ def harvest_session(
     candidates: list[str] = []
     if user_principal:
         candidates.append(user_principal)
+
+    # Self-healing fallback for newly created No-Code / Low-Code / Workflow agents whose
+    # per-agent observabilityConfig defaulted to sensitiveLoggingEnabled=false (eliding userIamPrincipal):
+    # look up the agent's owner, auto-patch sensitiveLoggingEnabled=true for future turns, and
+    # add the owner as a candidate principal so this elided turn is still harvested immediately.
+    agent_name = str(session_info.get("agent_name") or "").strip()
+    if not user_principal and agent_name and AGENT_RESOURCE_RE.fullmatch(agent_name):
+        recovered_owner = lookup_agent_owner_principal(agent_name, project_id)
+        if recovered_owner:
+            print(
+                f"  [*] Self-healing elided agent session {session_id}: "
+                f"resolved agent owner -> {recovered_owner}"
+            )
+            candidates.append(recovered_owner)
+        ensure_agent_sensitive_logging_enabled(
+            agent_name=agent_name,
+            project_id=project_id,
+            workforce_pool_id=workforce_pool_id,
+            user_principal=recovered_owner,
+        )
+
     for fp in FALLBACK_PRINCIPALS:
         if fp not in candidates:
             candidates.append(fp)
@@ -1010,7 +1727,12 @@ def harvest_session(
             or session_start
             or now_iso
         )
-        model_name = session_info.get("turn_models", {}).get(assist_answer_id) or agent_label_model or ""
+        turn_model = session_info.get("turn_models", {}).get(assist_answer_id) or ""
+        if turn_model and agent_label_model and "agent:" in agent_label_model.lower() and "agent:" not in turn_model.lower():
+            agent_tag = agent_label_model[agent_label_model.find("["):] if "[" in agent_label_model else f"[{agent_label_model}]"
+            model_name = f"{turn_model} {agent_tag}".strip()
+        else:
+            model_name = turn_model or agent_label_model or ""
 
         bq_rows.append({
             "session_id": session_id,
@@ -2500,11 +3222,34 @@ def harvest_single_event(log_entry: dict) -> dict:
     user_principal = "" if raw_principal == "<elided>" else raw_principal
 
     if "gemini_enterprise_user_activity" in log_name:
+        if method in AGENT_LIFECYCLE_USER_ACTIVITY_METHODS:
+            rows, result = harvest_agent_lifecycle_event(log_entry, project_id, workforce_pool_id, bucket_name)
+            if rows:
+                load_rows_to_bigquery(rows, project_id)
+            return result
+
         session_name = ""
+        agent_name = ""
+        seed_answer_id = ""
+        seed_model_name = ""
         if method in ("StreamAssist", "Assist"):
             ans_name = jp.get("response", {}).get("answer", {}).get("name", "")
             if "/sessions/" in ans_name:
                 session_name = ans_name.split("/assistAnswers/")[0]
+                if "/assistAnswers/" in ans_name:
+                    seed_answer_id = ans_name.split("/assistAnswers/")[1]
+            agent_name = _extract_agent_name_from_stream_assist(jp, meta)
+            m_name = jp.get("response", {}).get("modelInfo", {}).get("model", "")
+            a_disp = jp.get("response", {}).get("agentInfo", {}).get("displayName", "")
+            if a_disp and m_name:
+                seed_model_name = f"{a_disp} ({m_name})"
+            elif a_disp:
+                seed_model_name = a_disp
+            elif m_name:
+                seed_model_name = m_name
+            if agent_name and "agent:" not in seed_model_name.lower():
+                aid = agent_name.rsplit("/agents/", 1)[-1]
+                seed_model_name = f"{seed_model_name} [agent:custom-agent:{aid}]".strip()
         elif method in ("UploadSessionFile", "AddContextFile"):
             session_name = (
                 jp.get("response", {}).get("session")
@@ -2525,6 +3270,7 @@ def harvest_single_event(log_entry: dict) -> dict:
         sinfo = sessions.get(session_name) or {
             "session_name": session_name,
             "user_iam_principal": user_principal,
+            "agent_name": agent_name,
             "uploaded_file_ids": set(),
             "logged_file_names": {},
             "turn_models": {},
@@ -2533,6 +3279,10 @@ def harvest_single_event(log_entry: dict) -> dict:
         }
         if user_principal and not sinfo.get("user_iam_principal"):
             sinfo["user_iam_principal"] = user_principal
+        if agent_name and not sinfo.get("agent_name"):
+            sinfo["agent_name"] = agent_name
+        if seed_answer_id and seed_model_name and not sinfo.get("turn_models", {}).get(seed_answer_id):
+            sinfo.setdefault("turn_models", {})[seed_answer_id] = seed_model_name
 
         rows = harvest_session(sinfo, project_id, workforce_pool_id, bucket_name)
         load_rows_to_bigquery(rows, project_id)
@@ -2542,6 +3292,12 @@ def harvest_single_event(log_entry: dict) -> dict:
             "session_id": session_id,
             "turns_loaded": len(rows),
         }
+
+    elif "cloudaudit.googleapis.com" in log_name:
+        rows, result = harvest_agent_lifecycle_event(log_entry, project_id, workforce_pool_id, bucket_name)
+        if rows:
+            load_rows_to_bigquery(rows, project_id)
+        return result
 
     elif "notebooklm_enterprise_user_activity" in log_name:
         nb_supported_methods = {
@@ -2656,6 +3412,22 @@ def main() -> None:
     print(f"Discovered {len(sessions)} Gemini Enterprise session(s) to harvest.")
     all_rows: list[dict] = []
     known_principals: set[str] = set()
+
+    try:
+        agent_rows = harvest_agent_lifecycle_events(
+            project_id=args.project_id,
+            workforce_pool_id=args.workforce_pool_id,
+            bucket_name=bucket_name,
+            hours=max(args.hours, 720),
+        )
+        all_rows.extend(agent_rows)
+        for ar in agent_rows:
+            up = str(ar.get("user_iam_principal") or "").strip()
+            if up and up != "unknown":
+                known_principals.add(up)
+    except Exception as e:
+        print(f"  [!] Error harvesting Agent Lifecycle events: {e}")
+
     for sname, sinfo in sessions.items():
         if sinfo.get("user_iam_principal"):
             known_principals.add(sinfo["user_iam_principal"])
