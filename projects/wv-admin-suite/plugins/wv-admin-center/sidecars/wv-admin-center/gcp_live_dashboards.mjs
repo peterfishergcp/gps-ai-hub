@@ -1281,15 +1281,222 @@ function decodeFirestoreValue(v) {
   return null;
 }
 
+export function formatBillingMonthTz(nowMs = Date.now(), timeZone = 'America/Los_Angeles') {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: String(timeZone || 'America/Los_Angeles').trim(),
+      year: 'numeric',
+      month: '2-digit',
+    }).formatToParts(new Date(nowMs));
+    let y = '';
+    let m = '';
+    for (const p of parts) {
+      if (p.type === 'year') y = p.value;
+      if (p.type === 'month') m = p.value;
+    }
+    if (y && m) return `${y}-${m}`;
+  } catch {}
+  return new Date(nowMs).toISOString().slice(0, 7);
+}
+
+const RATEV2_TIER_SPECS = [
+  {
+    tierId: 'enterprise_plus',
+    tierLabel: 'Enterprise Plus',
+    netUsageMetric: 'discoveryengine.googleapis.com/quota/ratev2/agentic_wtu_tier_enterprise_plus_pp_weekly_regional/net_usage',
+    limitMetric: 'discoveryengine.googleapis.com/quota/ratev2/agentic_wtu_tier_enterprise_plus_pp_weekly_regional/limit',
+  },
+  {
+    tierId: 'enterprise_standard',
+    tierLabel: 'Enterprise Standard',
+    netUsageMetric: 'discoveryengine.googleapis.com/quota/ratev2/agentic_wtu_tier_enterprise_standard_pp_weekly_regional/net_usage',
+    limitMetric: 'discoveryengine.googleapis.com/quota/ratev2/agentic_wtu_tier_enterprise_standard_pp_weekly_regional/limit',
+  },
+];
+
+function parseWindowDurationSec(windowSize) {
+  const s = String(windowSize || '7d').trim().toLowerCase();
+  const m = s.match(/^(\d+)\s*([dhms])$/);
+  if (!m) return 7 * 86400;
+  const n = Number(m[1]);
+  if (m[2] === 'd') return n * 86400;
+  if (m[2] === 'h') return n * 3600;
+  if (m[2] === 'm') return n * 60;
+  return n;
+}
+
+function readMonitoringPointValue(point) {
+  if (!point || !point.value) return 0;
+  const raw = point.value.int64Value ?? point.value.doubleValue ?? 0;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : 0;
+}
+
+export function parseRatev2PooledQuota(tierPayloads = [], nowMs = Date.now()) {
+  const checkedAt = new Date(nowMs).toISOString();
+  const tiers = [];
+  let anyApiOk = false;
+  let firstError = '';
+
+  for (const item of tierPayloads) {
+    const usageRes = item && item.usageRes;
+    const limitRes = item && item.limitRes;
+    if ((usageRes && usageRes.ok) || (limitRes && limitRes.ok)) anyApiOk = true;
+    if (!firstError && usageRes && !usageRes.ok && usageRes.error) firstError = usageRes.error;
+    if (!firstError && limitRes && !limitRes.ok && limitRes.error) firstError = limitRes.error;
+
+    const limitByLoc = new Map();
+    const limitSeries = limitRes && limitRes.ok && Array.isArray(limitRes.data?.timeSeries) ? limitRes.data.timeSeries : [];
+    for (const s of limitSeries) {
+      const labels = (s && s.metric && s.metric.labels) || {};
+      const loc = String(labels.regional_location || s?.resource?.labels?.location || 'global');
+      const pt = Array.isArray(s.points) && s.points[0] ? s.points[0] : null;
+      const val = readMonitoringPointValue(pt);
+      const sampleAt = String(pt?.interval?.endTime || pt?.interval?.startTime || '');
+      const prev = limitByLoc.get(loc);
+      if (!prev || val > prev.limit) {
+        limitByLoc.set(loc, {
+          limit: val,
+          limitName: String(labels.limit_name || ''),
+          windowSize: String(labels.window_size || '7d'),
+          latestSampleAt: sampleAt,
+        });
+      }
+    }
+
+    const usageByLoc = new Map();
+    const usageSeries = usageRes && usageRes.ok && Array.isArray(usageRes.data?.timeSeries) ? usageRes.data.timeSeries : [];
+    for (const s of usageSeries) {
+      const labels = (s && s.metric && s.metric.labels) || {};
+      const loc = String(labels.regional_location || s?.resource?.labels?.location || 'global');
+      const windowSize = String(labels.window_size || '7d');
+      const windowDurSec = parseWindowDurationSec(windowSize);
+      const wstSec = Number(labels.window_start_time || 0);
+      const pt = Array.isArray(s.points) && s.points[0] ? s.points[0] : null;
+      const val = readMonitoringPointValue(pt);
+      const sampleAt = String(pt?.interval?.endTime || pt?.interval?.startTime || '');
+      const resetMs = Number.isFinite(wstSec) && wstSec > 0 ? (wstSec + windowDurSec) * 1000 : 0;
+
+      // Keep strictly active (unexpired) 7-day floating windows.
+      if (resetMs > 0 && resetMs <= nowMs) continue;
+
+      let agg = usageByLoc.get(loc);
+      if (!agg) {
+        agg = {
+          netUsage: 0,
+          activeBuckets: 0,
+          dominantVal: -1,
+          windowStartSec: 0,
+          windowResetMs: 0,
+          windowSize,
+          limitName: String(labels.limit_name || ''),
+          latestSampleAt: sampleAt,
+        };
+        usageByLoc.set(loc, agg);
+      }
+      agg.netUsage += val;
+      agg.activeBuckets += 1;
+      if (sampleAt && (!agg.latestSampleAt || sampleAt > agg.latestSampleAt)) agg.latestSampleAt = sampleAt;
+      if (wstSec > 0 && (val > agg.dominantVal || (val === agg.dominantVal && wstSec > agg.windowStartSec))) {
+        agg.dominantVal = val;
+        agg.windowStartSec = wstSec;
+        agg.windowResetMs = resetMs;
+        agg.windowSize = windowSize;
+      }
+    }
+
+    const allLocs = Array.from(new Set([...limitByLoc.keys(), ...usageByLoc.keys()])).sort();
+    for (const loc of allLocs) {
+      const lim = limitByLoc.get(loc) || { limit: 0, limitName: '', windowSize: '7d', latestSampleAt: '' };
+      const usg = usageByLoc.get(loc) || null;
+      const netUsage = usg ? Math.round(usg.netUsage) : 0;
+      const limit = Math.round(lim.limit || 0);
+      if (limit <= 0 && netUsage <= 0) continue;
+      const utilizationPct = limit > 0 ? Number(((netUsage / limit) * 100).toFixed(2)) : 0;
+      const windowStartSec = usg ? usg.windowStartSec : 0;
+      const windowResetMs = usg ? usg.windowResetMs : 0;
+      tiers.push({
+        tierId: item.tierId,
+        tierLabel: item.tierLabel,
+        location: loc,
+        limitName: (usg && usg.limitName) || lim.limitName || '',
+        windowSize: (usg && usg.windowSize) || lim.windowSize || '7d',
+        netUsage,
+        limit,
+        utilizationPct,
+        windowStartSec,
+        windowStartAt: windowStartSec > 0 ? new Date(windowStartSec * 1000).toISOString() : '',
+        windowResetAt: windowResetMs > 0 ? new Date(windowResetMs).toISOString() : '',
+        msUntilReset: windowResetMs > nowMs ? windowResetMs - nowMs : 0,
+        activeBuckets: usg ? usg.activeBuckets : 0,
+        windowState: usg && usg.activeBuckets > 0 ? 'active' : 'idle',
+        latestSampleAt: (usg && usg.latestSampleAt) || lim.latestSampleAt || '',
+      });
+    }
+  }
+
+  const totalNetUsage = tiers.reduce((acc, t) => acc + t.netUsage, 0);
+  const totalLimit = tiers.reduce((acc, t) => acc + t.limit, 0);
+  const overallUtilizationPct = totalLimit > 0 ? Number(((totalNetUsage / totalLimit) * 100).toFixed(2)) : 0;
+  const activeResetTiers = tiers.filter((t) => t.windowResetAt).sort((a, b) => b.netUsage - a.netUsage);
+
+  return {
+    available: tiers.length > 0,
+    status: tiers.length > 0 ? 'live' : anyApiOk ? 'no-data' : 'unavailable',
+    error: tiers.length > 0 || anyApiOk ? '' : firstError,
+    checkedAt,
+    tiers,
+    primaryResetAt: activeResetTiers[0]?.windowResetAt || '',
+    totalNetUsage,
+    totalLimit,
+    overallUtilizationPct,
+  };
+}
+
+async function fetchPooledWtuQuota(cleanProj, accessToken, nowMs = Date.now()) {
+  const encProj = encodeURIComponent(cleanProj);
+  const startIso = new Date(nowMs - 7 * 86400 * 1000).toISOString();
+  const endIso = new Date(nowMs).toISOString();
+  const buildUrl = (metricType) => {
+    const qs = new URLSearchParams({
+      filter: `metric.type="${metricType}"`,
+      'interval.startTime': startIso,
+      'interval.endTime': endIso,
+      'aggregation.alignmentPeriod': '3600s',
+      'aggregation.perSeriesAligner': 'ALIGN_MAX',
+    });
+    return `https://monitoring.googleapis.com/v3/projects/${encProj}/timeSeries?${qs.toString()}`;
+  };
+
+  const results = await Promise.all(
+    RATEV2_TIER_SPECS.map(async (spec) => {
+      const [usageRes, limitRes] = await Promise.all([
+        gcpGetJson(buildUrl(spec.netUsageMetric), accessToken, cleanProj),
+        gcpGetJson(buildUrl(spec.limitMetric), accessToken, cleanProj),
+      ]);
+      return { ...spec, usageRes, limitRes };
+    })
+  );
+  return parseRatev2PooledQuota(results, nowMs);
+}
+
 export function parseUserCapsStatusDoc(res, nowMs = Date.now()) {
   if (!res || !res.ok) {
     return {
       available: false,
       status: res && res.status ? res.status : 0,
       mode: 'unknown',
+      enforcementBackend: '',
       monthlyCapUsd: null,
+      weeklyQuotaCapUsd: null,
       velocityCapUsd: null,
       costBasis: '',
+      billingTimezone: '',
+      currentMonth: '',
+      currentWeekKey: '',
+      weeklyWindowStart: '',
+      weeklyWindowResetAt: '',
+      adminUnblockEnabled: false,
       updatedAt: '',
       stale: false,
     };
@@ -1298,10 +1505,19 @@ export function parseUserCapsStatusDoc(res, nowMs = Date.now()) {
   const modeRaw = String(decodeFirestoreValue(f.mode) || '').trim().toLowerCase();
   const mode = (modeRaw === 'monitor' || modeRaw === 'enforce') ? modeRaw : 'unknown';
   const capVal = decodeFirestoreValue(f.monthlyCapUsd);
+  const weeklyCapVal = decodeFirestoreValue(f.weeklyQuotaCapUsd);
   const velVal = decodeFirestoreValue(f.velocityCapUsd);
   const monthlyCapUsd = (capVal !== null && capVal !== undefined && Number.isFinite(Number(capVal))) ? Number(capVal) : null;
+  const weeklyQuotaCapUsd = (weeklyCapVal !== null && weeklyCapVal !== undefined && Number.isFinite(Number(weeklyCapVal)) && Number(weeklyCapVal) > 0) ? Number(weeklyCapVal) : null;
   const velocityCapUsd = (velVal !== null && velVal !== undefined && Number.isFinite(Number(velVal))) ? Number(velVal) : null;
   const costBasis = String(decodeFirestoreValue(f.costBasis) || '');
+  const billingTimezone = String(decodeFirestoreValue(f.billingTimezone) || '');
+  const currentMonth = String(decodeFirestoreValue(f.currentMonth) || '');
+  const currentWeekKey = String(decodeFirestoreValue(f.currentWeekKey) || '');
+  const weeklyWindowStart = String(decodeFirestoreValue(f.weeklyWindowStart) || '');
+  const weeklyWindowResetAt = String(decodeFirestoreValue(f.weeklyWindowResetAt) || '');
+  const enforcementBackend = String(decodeFirestoreValue(f.enforcementBackend) || '');
+  const adminUnblockEnabled = Boolean(decodeFirestoreValue(f.adminUnblockEnabled));
   const updatedAtRaw = decodeFirestoreValue(f.updatedAt);
   const updatedAt = updatedAtRaw ? String(updatedAtRaw) : '';
   const updatedMs = updatedAt ? Date.parse(updatedAt) : NaN;
@@ -1310,17 +1526,25 @@ export function parseUserCapsStatusDoc(res, nowMs = Date.now()) {
     available: true,
     status: 200,
     mode,
+    enforcementBackend,
     monthlyCapUsd,
+    weeklyQuotaCapUsd,
     velocityCapUsd,
     costBasis,
+    billingTimezone,
+    currentMonth,
+    currentWeekKey,
+    weeklyWindowStart,
+    weeklyWindowResetAt,
+    adminUnblockEnabled,
     updatedAt,
     stale,
   };
 }
 
-export function parseUserCapsDocuments(res, currentMonthUtc = new Date().toISOString().slice(0, 7)) {
+export function parseUserCapsDocuments(res, currentMonth = formatBillingMonthTz(Date.now()), activeWeekKey = '') {
   if (!res || !res.ok) return [];
-  const targetMonth = String(currentMonthUtc || '').trim() || new Date().toISOString().slice(0, 7);
+  const targetMonth = String(currentMonth || '').trim() || formatBillingMonthTz(Date.now());
   const docs = Array.isArray(res.data && res.data.documents) ? res.data.documents : [];
   const rows = [];
   for (const d of docs) {
@@ -1329,21 +1553,63 @@ export function parseUserCapsDocuments(res, currentMonthUtc = new Date().toISOSt
     const user = String(decodeFirestoreValue(f.user) || docId.replace(/^\d{4}-\d{2}_/, '') || '(unknown)');
     const month = String(decodeFirestoreValue(f.month) || (docId.match(/^(\d{4}-\d{2})_/)?.[1] || ''));
     if (month !== targetMonth) continue;
-    const usd = Number(decodeFirestoreValue(f.usd) || 0);
+    const usdRaw = Number(decodeFirestoreValue(f.usd) || 0);
+    const usd = Number.isFinite(usdRaw) ? usdRaw : 0;
+    const inQuotaUsdRaw = Number(decodeFirestoreValue(f.inQuotaUsd) || 0);
+    const overageUsdRaw = Number(decodeFirestoreValue(f.overageUsd) || 0);
+    const thirdPartyUsdRaw = Number(decodeFirestoreValue(f.thirdPartyUsd) || 0);
+    const docWeekKey = String(decodeFirestoreValue(f.weekKey) || '');
+    const wkMap = decodeFirestoreValue(f.wk);
+    const targetWeek = String(activeWeekKey || docWeekKey || '');
+    let weeklyInQuotaUsd = 0;
+    if (wkMap && typeof wkMap === 'object' && targetWeek && Number.isFinite(Number(wkMap[targetWeek]))) {
+      weeklyInQuotaUsd = Number(wkMap[targetWeek]);
+    } else if (!activeWeekKey || docWeekKey === activeWeekKey) {
+      const wRaw = Number(decodeFirestoreValue(f.weeklyInQuotaUsd) || 0);
+      weeklyInQuotaUsd = Number.isFinite(wRaw) ? wRaw : 0;
+    }
+
+    const resetOffsetMonth = String(decodeFirestoreValue(f.resetOffsetMonth) || '');
+    const resetOffsetMonthlyRaw = Number(decodeFirestoreValue(f.resetOffsetMonthlyUsd) || 0);
+    const resetOffsetMonthlyUsd = (resetOffsetMonth === month && Number.isFinite(resetOffsetMonthlyRaw) && resetOffsetMonthlyRaw > 0)
+      ? resetOffsetMonthlyRaw
+      : 0;
+    const effectiveMonthlyUsd = Math.max(0, Number((usd - resetOffsetMonthlyUsd).toFixed(4)));
+
+    const resetOffsetWeekKey = String(decodeFirestoreValue(f.resetOffsetWeekKey) || '');
+    const resetOffsetWeeklyRaw = Number(decodeFirestoreValue(f.resetOffsetWeeklyUsd) || 0);
+    const resetOffsetWeeklyUsd = (targetWeek && resetOffsetWeekKey === targetWeek && Number.isFinite(resetOffsetWeeklyRaw) && resetOffsetWeeklyRaw > 0)
+      ? resetOffsetWeeklyRaw
+      : 0;
+    const effectiveWeeklyUsd = Math.max(0, Number((weeklyInQuotaUsd - resetOffsetWeeklyUsd).toFixed(4)));
+
     const wtu = Number(decodeFirestoreValue(f.wtu) || 0);
     const tokens = Number(decodeFirestoreValue(f.tokens) || 0);
     const calls = Number(decodeFirestoreValue(f.calls) || 0);
     const state = String(decodeFirestoreValue(f.state) || 'ok').toLowerCase();
+    const capReason = String(decodeFirestoreValue(f.capReason) || '').toLowerCase();
+    const principalKind = String(decodeFirestoreValue(f.principalKind) || 'google').toLowerCase();
     const cooldownUntil = decodeFirestoreValue(f.cooldownUntil);
     const updatedAt = decodeFirestoreValue(f.updatedAt);
     rows.push({
       user,
       month,
-      usd: Number.isFinite(usd) ? usd : 0,
+      usd,
+      effectiveMonthlyUsd,
+      resetOffsetMonthlyUsd,
+      inQuotaUsd: Number.isFinite(inQuotaUsdRaw) ? inQuotaUsdRaw : 0,
+      overageUsd: Number.isFinite(overageUsdRaw) ? overageUsdRaw : 0,
+      thirdPartyUsd: Number.isFinite(thirdPartyUsdRaw) ? thirdPartyUsdRaw : 0,
+      weeklyInQuotaUsd,
+      effectiveWeeklyUsd,
+      resetOffsetWeeklyUsd,
+      weekKey: targetWeek,
       wtu: Number.isFinite(wtu) ? wtu : 0,
       tokens: Number.isFinite(tokens) ? tokens : 0,
       calls: Number.isFinite(calls) ? calls : 0,
       state,
+      capReason,
+      principalKind,
       cooldownUntil: cooldownUntil ? String(cooldownUntil) : '',
       updatedAt: updatedAt ? String(updatedAt) : '',
     });
@@ -1402,10 +1668,11 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
       queryBaicTokenomicsWithDiscovery(cleanProj, tok, days, datasetsPromise),
       gcpGetJson(`https://firestore.googleapis.com/v1/projects/${encProj}/databases/agy-spend-caps/documents/usage?pageSize=300`, tok, cleanProj),
       gcpGetJson(`https://firestore.googleapis.com/v1/projects/${encProj}/databases/agy-spend-caps/documents/status/service`, tok, cleanProj),
+      fetchPooledWtuQuota(cleanProj, tok, Date.now()),
     ]);
   }
 
-  let [deByLoc, billRes, runRes, iamRes, crmProjRes, bqTrace, baicTokenomics, userCapsRes, userCapsStatusRes] = await runParallelBatch(auth.token);
+  let [deByLoc, billRes, runRes, iamRes, crmProjRes, bqTrace, baicTokenomics, userCapsRes, userCapsStatusRes, pooledQuota] = await runParallelBatch(auth.token);
 
   // Retry once on 401 token expiry
   const any401 = deByLoc.some((d) => [d.dsRes, d.engRes, d.ulRes, d.lcRes].some((r) => r.status === 401)) ||
@@ -1415,7 +1682,7 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
     const refreshed = await resolveAdminAccessToken({ forceRefresh: true });
     if (refreshed && refreshed.token !== auth.token) {
       auth = refreshed;
-      [deByLoc, billRes, runRes, iamRes, crmProjRes, bqTrace, baicTokenomics, userCapsRes, userCapsStatusRes] = await runParallelBatch(auth.token);
+      [deByLoc, billRes, runRes, iamRes, crmProjRes, bqTrace, baicTokenomics, userCapsRes, userCapsStatusRes, pooledQuota] = await runParallelBatch(auth.token);
     }
   }
 
@@ -1704,12 +1971,14 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
     deByLoc[0].dsRes;
   const firstDeErr = deByLoc.map((b) => b.lcRes.error || b.ulRes.error || b.dsRes.error).find(Boolean) || 'Discovery Engine API unavailable';
 
-  const currentMonthUtc = checkedAt.slice(0, 7);
-  const userCapsRows = parseUserCapsDocuments(userCapsRes, currentMonthUtc);
   const userCapsService = parseUserCapsStatusDoc(userCapsStatusRes, nowMs);
+  const billingTimezone = userCapsService.billingTimezone || 'America/Los_Angeles';
+  const currentMonthUtc = userCapsService.currentMonth || formatBillingMonthTz(nowMs, billingTimezone);
+  const userCapsRows = parseUserCapsDocuments(userCapsRes, currentMonthUtc, userCapsService.currentWeekKey);
   const userCapsCapped = userCapsRows.filter((r) => r.state === 'capped').length;
   const userCapsCooldown = userCapsRows.filter((r) => r.state === 'cooldown').length;
   const userCapsTotalUsd = Number(userCapsRows.reduce((acc, r) => acc + r.usd, 0).toFixed(4));
+  const userCapsTotalEffectiveUsd = Number(userCapsRows.reduce((acc, r) => acc + r.effectiveMonthlyUsd, 0).toFixed(4));
   const userCapsOk = Boolean(userCapsRes && userCapsRes.ok);
   const userCapsModeDesc = userCapsService.mode === 'enforce'
     ? 'blocking is on'
@@ -1720,6 +1989,7 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
       ? 'service not reporting'
       : (userCapsService.mode === 'enforce' ? 'Blocking On' : (userCapsService.mode === 'monitor' ? 'Metering Only' : 'Mode Unknown'));
   const userCapsCapSuffix = userCapsService.monthlyCapUsd !== null ? ` · default cap $${userCapsService.monthlyCapUsd}` : '';
+  const userCapsWeeklySuffix = userCapsService.weeklyQuotaCapUsd !== null ? ` · weekly cap $${userCapsService.weeklyQuotaCapUsd}` : '';
   const userCapsStaleSuffix = userCapsService.stale ? ' · service not reporting' : '';
 
   const seatPermErr = deByLoc.map((b) => (!b.lcRes.ok ? b.lcRes.error : '') || (!b.ulRes.ok ? b.ulRes.error : '')).find((e) => /permission|denied|403|serviceusage/i.test(String(e || '')));
@@ -1768,13 +2038,26 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
         ? (billingEnabled ? `Billing Active${billingAccount ? ` (${billingAccount})` : ''}` : 'Billing Disabled on Project')
         : (billRes.error || 'Cloud Billing API unavailable'),
     },
+    pooledWtu: {
+      label: 'Pooled WTU (ratev2)',
+      ok: Boolean(pooledQuota && (pooledQuota.available || pooledQuota.status === 'no-data')),
+      statusLabel: pooledQuota && pooledQuota.available
+        ? 'Live'
+        : (pooledQuota && pooledQuota.status === 'no-data' ? 'Idle (0 WTU)' : 'Permission Needed'),
+      error: (pooledQuota && !pooledQuota.available && pooledQuota.error) || '',
+      detail: pooledQuota && pooledQuota.available
+        ? `${Number(pooledQuota.overallUtilizationPct || 0).toFixed(2)}% pooled (${pooledQuota.tiers.length} tier/loc)`
+        : (pooledQuota && pooledQuota.status === 'no-data'
+            ? 'Monitoring API live · 0 ratev2 WTU samples in last 7d'
+            : ((pooledQuota && pooledQuota.error) || 'Grant roles/monitoring.viewer for ratev2 pooled WTU countdown')),
+    },
     userCaps: {
       label: 'User Caps',
       ok: userCapsOk,
       statusLabel: userCapsStatusLabel,
       error: '',
       detail: userCapsOk
-        ? `${userCapsRows.length} user(s) (${currentMonthUtc}) · ${userCapsModeDesc}${userCapsCapSuffix}${userCapsStaleSuffix}`
+        ? `${userCapsRows.length} user(s) (${currentMonthUtc}) · ${userCapsModeDesc}${userCapsCapSuffix}${userCapsWeeklySuffix}${userCapsStaleSuffix}`
         : 'Server-side per-user caps not set up (/admin-user-spend-caps)',
     },
   };
@@ -1933,16 +2216,24 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
       baicTokenomics,
       geModels,
       spendCaps,
+      pooledQuota,
       userCaps: {
         available: userCapsOk,
         status: userCapsOk ? 'configured' : 'not-set-up',
         database: 'agy-spend-caps',
         collection: 'usage',
         currentMonth: currentMonthUtc,
+        billingTimezone,
+        currentWeekKey: userCapsService.currentWeekKey,
+        weeklyWindowStart: userCapsService.weeklyWindowStart,
+        weeklyWindowResetAt: userCapsService.weeklyWindowResetAt,
+        enforcementBackend: userCapsService.enforcementBackend,
         mode: userCapsService.mode,
         monthlyCapUsd: userCapsService.monthlyCapUsd,
+        weeklyQuotaCapUsd: userCapsService.weeklyQuotaCapUsd,
         velocityCapUsd: userCapsService.velocityCapUsd,
         costBasis: userCapsService.costBasis,
+        adminUnblockEnabled: userCapsService.adminUnblockEnabled,
         updatedAt: userCapsService.updatedAt,
         stale: userCapsService.stale,
         serviceStatusAvailable: userCapsService.available,
@@ -1951,6 +2242,7 @@ export async function fetchLiveProjectDashboards(projectId, windowDays = 30) {
           month: currentMonthUtc,
           totalUsers: userCapsRows.length,
           totalUsd: userCapsTotalUsd,
+          totalEffectiveUsd: userCapsTotalEffectiveUsd,
           cappedCount: userCapsCapped,
           cooldownCount: userCapsCooldown,
         },

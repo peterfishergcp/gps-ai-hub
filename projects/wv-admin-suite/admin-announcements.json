@@ -1,9 +1,19 @@
 {
   "suite": "wv-admin-suite",
-  "version": "1.7.1",
-  "releaseTag": "wv-admin-v1.7.1",
-  "updatedAt": "2026-12-17T17:15:00Z",
+  "version": "1.7.2",
+  "releaseTag": "wv-admin-v1.7.2",
+  "updatedAt": "2026-12-17T22:05:00Z",
   "announcements": [
+    {
+      "id": "ann-v1-7-2",
+      "date": "2026-12-17",
+      "kind": "Release",
+      "badge": "NEW",
+      "title": "WV Admin Center v1.7.2 - Spend-Cap v2 & Org Pooled WTU Countdown (ratev2)",
+      "body": "Updates /admin-user-spend-caps with the verified 2026-12-17 Model Garden token rate card fallback, Pacific Time billing resets, weekly in-quota pool caps synced to Cloud Monitoring ratev2 7-day countdowns, GCDS Group Exclusion safeguards, and opt-in IAP POST /admin/unblock, plus live Org Pooled WTU % bars in Dashboards and Tokenomics.",
+      "targetTab": "tokenomics",
+      "playbookId": ""
+    },
     {
       "id": "ann-v1-7-1",
       "date": "2026-12-17",

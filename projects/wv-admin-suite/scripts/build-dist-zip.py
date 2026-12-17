@@ -9,8 +9,8 @@ DIST_DIR = SUITE_ROOT / "dist"
 ZIP_PATH = DIST_DIR / "wv-admin-suite.zip"
 SHA_PATH = DIST_DIR / "wv-admin-suite.zip.sha256"
 MANIFEST_PATH = SUITE_ROOT / "version-manifest.json"
-VERSION = "1.7.1"
-RELEASE_TAG = "wv-admin-v1.7.1"
+VERSION = "1.7.2"
+RELEASE_TAG = "wv-admin-v1.7.2"
 
 
 def sha256_file(path: Path) -> str:

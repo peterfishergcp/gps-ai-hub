@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.7.1 (Strict Safe DOM Construction, Corp CA Trust & HTTPS_PROXY, Windows gcloud.cmd Hardening, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
+// WV Admin Center Frontend v1.7.2 (Strict Safe DOM Construction, Corp CA Trust & HTTPS_PROXY, Windows gcloud.cmd Hardening, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
 (function () {
   'use strict';
 
@@ -1293,7 +1293,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.1') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.2') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -1679,8 +1679,95 @@
     cloudRunAndIam: 'Cloud Run & IAM',
     traceBigQuery: 'Trace -> BQ _AllSpans',
     billing: 'Billing',
+    pooledWtu: 'Pooled WTU (ratev2)',
     userCaps: 'User Caps',
   };
+
+  function fmtCompactWtu(n) {
+    const num = Number(n) || 0;
+    const abs = Math.abs(num);
+    if (abs >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+    if (abs >= 1e6) return (num / 1e6).toFixed(2) + 'M';
+    if (abs >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+    return Math.round(num).toLocaleString('en-US');
+  }
+
+  function fmtCountdownMs(ms) {
+    const rem = Math.max(0, Number(ms) || 0);
+    if (!rem) return 'imminently';
+    const mins = Math.floor(rem / 60000);
+    const days = Math.floor(mins / 1440);
+    const hrs = Math.floor((mins % 1440) / 60);
+    const m = mins % 60;
+    const parts = [];
+    if (days > 0) parts.push(days + 'd');
+    if (hrs > 0 || days > 0) parts.push(hrs + 'h');
+    parts.push(m + 'm');
+    return parts.join(' ');
+  }
+
+  function fmtPtTimestamp(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Los_Angeles',
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+      }).format(d);
+    } catch {
+      return d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    }
+  }
+
+  function buildPooledQuotaCard(pooledQuota, elementId) {
+    if (!pooledQuota || (!pooledQuota.available && pooledQuota.status !== 'live')) return null;
+    const tiers = Array.isArray(pooledQuota.tiers) ? pooledQuota.tiers : [];
+    if (tiers.length === 0) return null;
+
+    const tierRows = tiers.map((t) => {
+      const pVal = Math.max(0, Math.min(100, Number(t.utilizationPct) || 0));
+      const barCls = pVal >= 85 ? 'red' : (pVal >= 60 ? 'amber' : '');
+      const pillCls = pVal >= 85 ? 'badge-red' : (pVal >= 60 ? 'badge-amber' : 'badge-green');
+      const resetText = t.windowState === 'active' && t.windowResetAt
+        ? 'Floating 7d window resets in ' + fmtCountdownMs(t.msUntilReset) + ' (' + fmtPtTimestamp(t.windowResetAt) + ') \u00B7 Started ' + fmtPtTimestamp(t.windowStartAt)
+        : 'Window idle (0 active WTU in current 7d window; floating reset clock starts on first call)';
+      return el('div', { style: 'margin-bottom:10px;' }, [
+        el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;' }, [
+          el('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' }, [
+            el('strong', { style: 'font-size:12px;', text: t.tierLabel || t.tierId }),
+            el('span', { className: 'badge badge-neutral', text: (t.location || 'global') + ' \u00B7 ' + (t.windowSize || '7d') })
+          ]),
+          el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
+            el('span', {
+              className: 'mono',
+              style: 'font-size:11.5px;color:var(--text-muted);',
+              title: fmtNum(t.netUsage || 0) + ' / ' + fmtNum(t.limit || 0) + ' WTU',
+              text: fmtCompactWtu(t.netUsage || 0) + ' / ' + fmtCompactWtu(t.limit || 0) + ' WTU'
+            }),
+            el('span', { className: 'badge ' + pillCls, text: pVal.toFixed(pVal >= 10 ? 1 : 2) + '% used' })
+          ])
+        ]),
+        el('div', { className: 'bar-track', style: 'margin-bottom:4px;' }, [
+          el('div', { className: 'bar-fill ' + barCls, style: 'width:' + Math.max(pVal > 0 ? 1.5 : 0, Math.min(100, pVal)).toFixed(2) + '%;' })
+        ]),
+        el('div', { style: 'font-size:11px;color:var(--text-muted);', title: t.windowResetAt || '', text: resetText })
+      ]);
+    });
+
+    return el('section', { className: 'card', id: elementId || 'pooled-quota-panel' }, [
+      el('div', { className: 'card-head' }, [
+        el('h3', { className: 'card-title', text: 'Org Pooled WTU Quota & Floating 7-Day Reset Clock (ratev2)' }),
+        el('span', { className: 'badge badge-green', text: 'LIVE \u00B7 ' + Number(pooledQuota.overallUtilizationPct || 0).toFixed(2) + '% pooled' })
+      ]),
+      el('div', null, tierRows)
+    ]);
+  }
 
   function buildUserSpendCapsPrompt() {
     return (
@@ -1714,7 +1801,9 @@
           ? 'Focus first on Trace -> BigQuery _AllSpans linking (bigquery.googleapis.com, logging.googleapis.com, roles/bigquery.jobUser, roles/logging.viewer, roles/serviceusage.serviceUsageConsumer) and print dry-run gcloud logging links create trace_link --bucket=_Trace --location=global --project=<YOUR_PROJECT_ID> plus rollback commands.'
           : focusKey === 'billing'
             ? 'Focus first on Cloud Billing API (cloudbilling.googleapis.com), billingbudgets.googleapis.com, project billing attachment, and roles/billing.viewer + roles/serviceusage.serviceUsageConsumer read-only (and if reseller/channel-billed, offer /admin-user-spend-caps for server-side per-user caps applied within minutes).'
-            : 'Walk me through verifying all 5 live telemetry sources (Discovery Engine, Cloud Run & IAM, Trace _AllSpans, Billing, and optional Firestore User Caps) cleanly.';
+            : focusKey === 'pooledWtu'
+              ? 'Focus first on Cloud Monitoring API (monitoring.googleapis.com) and roles/monitoring.viewer (monitoring.timeSeries.list) read-only so Org Pooled WTU (discoveryengine.googleapis.com/quota/ratev2/...) and floating 7-day reset countdowns populate cleanly.'
+              : 'Walk me through verifying all 6 live telemetry sources (Discovery Engine, Cloud Run & IAM, Trace _AllSpans, Billing, Pooled WTU ratev2, and optional Firestore User Caps) cleanly.';
 
     return (
       'Guide me step-by-step to enable 1-click Live Telemetry & Tokenomics for project <YOUR_PROJECT_ID> in WV Admin Center (' + focusLine + '): ' +
@@ -1747,7 +1836,7 @@
     }
     if (!sources || typeof sources !== 'object') return null;
 
-    const order = ['discoveryEngine', 'cloudRunAndIam', 'traceBigQuery', 'billing', 'userCaps'];
+    const order = ['discoveryEngine', 'cloudRunAndIam', 'traceBigQuery', 'billing', 'pooledWtu', 'userCaps'];
     const items = order.map((k) => ({ key: k, src: sources[k] })).filter((x) => x.src);
     if (!items.length) return null;
 
@@ -2216,6 +2305,9 @@
       el('span', { text: us.dailyResetNote || 'Quotas are pooled per subscription tier and shared by all users in this project.' })
     ]));
 
+    const pooledCard = buildPooledQuotaCard(snap && snap.tokenomics && snap.tokenomics.pooledQuota, 'dash-pooled-quota-panel');
+    if (pooledCard) root.appendChild(pooledCard);
+
     const pooledLayers = us.pooledLayers || [];
     const layersCard = el('section', { className: 'card' }, [
       el('div', { className: 'card-head' }, [
@@ -2610,11 +2702,15 @@
         : fmtUsdExact(n);
     };
     const currentMonthUtc = String(uc.currentMonth || new Date().toISOString().slice(0, 7));
+    const ucBillingTz = String(uc.billingTimezone || 'America/Los_Angeles');
     const ucMonthRows = ucRows.filter((r) => String(r.month || '') === currentMonthUtc);
     const ucModeRaw = String(uc.mode || 'unknown').toLowerCase();
     const ucMode = (ucModeRaw === 'monitor' || ucModeRaw === 'enforce') ? ucModeRaw : 'unknown';
     const ucCapUsd = (uc.monthlyCapUsd !== null && uc.monthlyCapUsd !== undefined && Number.isFinite(Number(uc.monthlyCapUsd)))
       ? Number(uc.monthlyCapUsd)
+      : null;
+    const ucWeeklyCapUsd = (uc.weeklyQuotaCapUsd !== null && uc.weeklyQuotaCapUsd !== undefined && Number.isFinite(Number(uc.weeklyQuotaCapUsd)) && Number(uc.weeklyQuotaCapUsd) > 0)
+      ? Number(uc.weeklyQuotaCapUsd)
       : null;
     const ucIsStale = Boolean(uc.stale) || (uc.updatedAt ? (Date.now() - Date.parse(uc.updatedAt) > 15 * 60 * 1000) : false);
     const ucCappedCount = ucMonthRows.filter((r) => String(r.state || '').toLowerCase() === 'capped').length;
@@ -2675,6 +2771,9 @@
       el('div', { className: 'kpi-card', id: 'kpi-project-spend-caps' }, kpi4Children)
     ]));
 
+    const pooledQuotaCard = buildPooledQuotaCard(tk.pooledQuota, 'tokenomics-pooled-quota-panel');
+    if (pooledQuotaCard) root.appendChild(pooledQuotaCard);
+
     const buildUserCapsCard = (rows, isFallback) => {
       const modeBadgeCls = ucMode === 'enforce' ? 'badge-red' : (ucMode === 'monitor' ? 'badge-amber' : 'badge-neutral');
       const modeBadgeTxt = ucMode === 'enforce'
@@ -2690,6 +2789,9 @@
       ];
       if (ucIsStale) {
         headerBadges.push(el('span', { className: 'badge badge-amber', id: 'user-caps-stale-badge', text: 'service not reporting' }));
+      }
+      if (ucWeeklyCapUsd !== null) {
+        headerBadges.push(el('span', { className: 'badge badge-blue', id: 'user-caps-weekly-badge', text: 'Weekly pool cap ' + fmtCapUsd(ucWeeklyCapUsd) }));
       }
       headerBadges.push(el('span', {
         className: 'badge badge-neutral',
@@ -2710,7 +2812,7 @@
                 (isFallback
                   ? 'Firestore agy-spend-caps (shown while log-based rows are empty or zero-retention exclusion is active). '
                   : 'Firestore agy-spend-caps/usage & status/service. ') +
-                'Current UTC month (' + currentMonthUtc + ') only. Server-side cap, applied within minutes; stores the user\'s email and usage totals; never prompts, code or responses.'
+                'Billing cycle ' + currentMonthUtc + ' (' + ucBillingTz + ') only. Server-side cap, applied within minutes; stores the user\'s email and usage totals; never prompts, code or responses.'
             })
           ]),
           el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;' }, headerBadges)
@@ -2722,6 +2824,8 @@
                   el('th', { text: 'User' }),
                   el('th', { text: 'Month' }),
                   el('th', { text: 'Spend vs default cap (' + currentMonthUtc + ')' }),
+                  el('th', { text: 'Weekly Pool' }),
+                  el('th', { text: 'Overage / 3P' }),
                   el('th', { text: 'State' }),
                   el('th', { text: 'WTU' }),
                   el('th', { text: 'Tokens' }),
@@ -2731,14 +2835,42 @@
                 el('tbody', null, rows.map((r) => {
                   const st = String(r.state || 'ok').toLowerCase();
                   const stCls = st === 'capped' ? 'badge-red' : (st === 'cooldown' ? 'badge-amber' : 'badge-green');
+                  const rawUsd = Number(r.usd || 0);
+                  const resetOffsetMonthly = Number(r.resetOffsetMonthlyUsd || 0);
+                  const effUsd = (r.effectiveMonthlyUsd !== undefined && Number.isFinite(Number(r.effectiveMonthlyUsd)))
+                    ? Number(r.effectiveMonthlyUsd)
+                    : Math.max(0, rawUsd - resetOffsetMonthly);
                   const spendText = ucCapUsd !== null
-                    ? (fmtUsdExact(r.usd || 0) + ' of ' + fmtCapUsd(ucCapUsd))
-                    : (fmtUsdExact(r.usd || 0) + ' (cap unknown)');
+                    ? (fmtUsdExact(effUsd) + ' of ' + fmtCapUsd(ucCapUsd))
+                    : (fmtUsdExact(effUsd) + ' (cap unknown)');
+                  const spendCellNodes = [el('div', { style: 'font-weight:700;', text: spendText })];
+                  if (resetOffsetMonthly > 0) {
+                    spendCellNodes.push(el('div', {
+                      style: 'font-size:10.5px;color:var(--text-muted);',
+                      text: 'Hist: ' + fmtUsdExact(rawUsd) + ' \u00B7 Reset -' + fmtUsdExact(resetOffsetMonthly)
+                    }));
+                  }
+                  const weeklyUsd = Number(r.weeklyInQuotaUsd || 0);
+                  const weeklyText = ucWeeklyCapUsd !== null
+                    ? (fmtUsdExact(weeklyUsd) + ' / ' + fmtCapUsd(ucWeeklyCapUsd))
+                    : (weeklyUsd > 0 ? fmtUsdExact(weeklyUsd) : '--');
+                  const overageUsd = Number(r.overageUsd || 0);
+                  const thirdPartyUsd = Number(r.thirdPartyUsd || 0);
+                  const overageText = (overageUsd > 0 || thirdPartyUsd > 0)
+                    ? (fmtUsdExact(overageUsd) + (thirdPartyUsd > 0 ? ' (3P ' + fmtUsdExact(thirdPartyUsd) + ')' : ''))
+                    : '$0.00';
+                  const capReason = String(r.capReason || '').toLowerCase();
+                  const stateNodes = [el('span', { className: 'badge ' + stCls, text: st })];
+                  if (capReason && (st === 'capped' || st === 'cooldown')) {
+                    stateNodes.push(el('div', { style: 'font-size:10px;color:var(--text-muted);margin-top:2px;', text: capReason }));
+                  }
                   return el('tr', null, [
                     el('td', { className: 'mono', style: 'font-weight:600;', text: r.user || '-' }),
                     el('td', { className: 'mono', text: r.month || '-' }),
-                    el('td', { className: 'mono', style: 'font-weight:700;', text: spendText }),
-                    el('td', null, [el('span', { className: 'badge ' + stCls, text: st })]),
+                    el('td', { className: 'mono' }, spendCellNodes),
+                    el('td', { className: 'mono', text: weeklyText }),
+                    el('td', { className: 'mono', text: overageText }),
+                    el('td', null, stateNodes),
                     el('td', { className: 'mono', text: fmtNum(Math.round(r.wtu || 0)) }),
                     el('td', { className: 'mono', text: fmtCompactTokens(r.tokens || 0) }),
                     el('td', { className: 'mono', text: fmtNum(r.calls || 0) }),
