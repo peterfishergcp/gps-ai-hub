@@ -1,4 +1,4 @@
-// AGY Admin Center Frontend v1.6.2 (Corp CA Trust, HTTPS_PROXY, Windows gcloud.cmd Hardening, Actionable Diagnostics & Metadata-Only Logging Guide)
+// AGY Admin Center Frontend v1.6.3 (Spend-Cap v2, ratev2 Weekly Pooled WTU Clock, Corp CA Trust, HTTPS_PROXY & Live Diagnostics)
 (function () {
   'use strict';
 
@@ -107,6 +107,93 @@
 
   function pct(part, total) {
     return total > 0 ? Math.max(0, Math.min(100, (part / total) * 100)) : 0;
+  }
+
+  function fmtCountdownMs(ms) {
+    const n = Number(ms);
+    if (!Number.isFinite(n) || n <= 0) return 'now';
+    const totalMin = Math.floor(n / 60000);
+    const days = Math.floor(totalMin / 1440);
+    const hrs = Math.floor((totalMin % 1440) / 60);
+    const mins = totalMin % 60;
+    if (days > 0) return days + 'd ' + hrs + 'h';
+    if (hrs > 0) return hrs + 'h ' + mins + 'm';
+    return Math.max(1, mins) + 'm';
+  }
+
+  function fmtPtTimestamp(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Los_Angeles',
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+      }).format(d);
+    } catch {
+      return d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    }
+  }
+
+  function buildPooledQuotaPanel(pooledQuota, elementId) {
+    if (!pooledQuota || (!pooledQuota.available && pooledQuota.status !== 'live')) return null;
+    const tiers = Array.isArray(pooledQuota.tiers) ? pooledQuota.tiers : [];
+    if (tiers.length === 0) return null;
+
+    const tierRows = tiers.map((t) => {
+      const uPct = Math.max(0, Math.min(100, Number(t.utilizationPct) || 0));
+      const barColor = uPct >= 85 ? '#C1452C' : uPct >= 60 ? '#D5A245' : '#1E7E4A';
+      const pctCls = uPct >= 85 ? 'badge-red' : uPct >= 60 ? 'badge-amber' : 'badge-green';
+      const resetText =
+        t.windowState === 'active' && t.windowResetAt
+          ? 'Floating 7d window resets in ' +
+            fmtCountdownMs(t.msUntilReset) +
+            ' (' +
+            fmtPtTimestamp(t.windowResetAt) +
+            ') \u00B7 Started ' +
+            fmtPtTimestamp(t.windowStartAt)
+          : 'Window idle (0 active WTU in current 7d window; floating reset clock starts on first call)';
+      return el('div', { style: 'margin-bottom:12px;' }, [
+        el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;' }, [
+          el('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' }, [
+            el('strong', { style: 'font-size:12.5px;', text: t.tierLabel || t.tierId }),
+            el('span', { className: 'badge badge-blue', text: (t.location || 'global') + ' \u00B7 ' + (t.windowSize || '7d') }),
+          ]),
+          el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
+            el('span', {
+              className: 'mono',
+              style: 'font-size:12px;color:var(--text-muted);',
+              title: fmtNum(t.netUsage || 0) + ' / ' + fmtNum(t.limit || 0) + ' WTU',
+              text: fmtCompactTokens(t.netUsage || 0) + ' / ' + fmtCompactTokens(t.limit || 0) + ' WTU',
+            }),
+            el('span', { className: 'badge ' + pctCls, text: uPct.toFixed(uPct >= 10 ? 1 : 2) + '% used' }),
+          ]),
+        ]),
+        el('div', { className: 'bar-track', style: 'height:8px;margin-bottom:4px;' }, [
+          el('div', {
+            className: 'bar-fill',
+            style: 'width:' + Math.max(uPct > 0 ? 1.5 : 0, Math.min(100, uPct)) + '%;background:' + barColor + ';',
+          }),
+        ]),
+        el('div', { style: 'font-size:11.5px;color:var(--text-muted);', title: t.windowResetAt || '', text: resetText }),
+      ]);
+    });
+
+    return el('section', { className: 'card', id: elementId || 'pooled-quota-panel' }, [
+      el('div', { className: 'card-head', style: 'margin-bottom:8px;' }, [
+        el('h3', { className: 'card-title', style: 'margin:0;', text: 'Org Pooled WTU Quota & Floating 7-Day Reset Clock (ratev2)' }),
+        el('span', {
+          className: 'badge badge-green',
+          text: 'LIVE \u00B7 ' + Number(pooledQuota.overallUtilizationPct || 0).toFixed(2) + '% pooled',
+        }),
+      ]),
+      ...tierRows,
+    ]);
   }
 
   function hasActiveProject() {
@@ -429,7 +516,7 @@
           type: 'button',
           id: 'btn-restore-whats-new',
           className: 'btn btn-ghost btn-sm',
-          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.6.2') + ')',
+          text: "Show M-W-F Admin Drop (" + (wn.badge || 'v1.6.3') + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
@@ -1045,12 +1132,14 @@
       cloudRunIam: 'Priority focus: Cloud Run & IAM (roles/viewer + roles/serviceusage.serviceUsageConsumer, roles/run.viewer, roles/iam.securityReviewer + run/cloudresourcemanager APIs). ',
       traceBigQuery: 'Priority focus: Cloud Trace -> BigQuery _AllSpans link (trace_link._AllSpans + roles/bigquery.jobUser + roles/logging.viewer + roles/serviceusage.serviceUsageConsumer). ',
       billing: 'Priority focus: Cloud Billing & Spend Caps (roles/billing.viewer, roles/serviceusage.serviceUsageConsumer, cloudbilling.googleapis.com + billingbudgets.googleapis.com). ',
+      pooledQuota: 'Priority focus: Org Pooled WTU Quota ratev2 Cloud Monitoring metrics (roles/monitoring.viewer + discoveryengine.googleapis.com/quota/ratev2/agentic_wtu_*). ',
     };
     const titleMap = {
       discoveryEngine: 'Setup: Discovery Engine Telemetry',
       cloudRunIam: 'Setup: Cloud Run & IAM Telemetry',
       traceBigQuery: 'Setup: Trace -> BQ _AllSpans',
       billing: 'Setup: Billing & Spend Caps',
+      pooledQuota: 'Setup: Pooled WTU (ratev2)',
     };
     const focusNote = (sourceKey && focusMap[sourceKey]) || '';
     const prompt =
@@ -1111,6 +1200,13 @@
             warn: false,
             title: (ls.billing && ls.billing.status) || ''
           },
+          ...(ls.pooledQuota ? [{
+            key: 'pooledQuota',
+            label: 'Pooled WTU (ratev2)',
+            ok: Boolean(ls.pooledQuota.ok),
+            warn: true,
+            title: ls.pooledQuota.status || 'Cloud Monitoring ratev2 check'
+          }] : []),
           ...(ls.userCaps ? [{
             key: 'userCaps',
             label: 'User Caps',
@@ -1125,6 +1221,7 @@
           { key: 'traceBigQuery', label: 'Trace -> BQ _AllSpans', ok: false, warn: true, title: 'Click Refresh Live (GCP REST) to auto-discover _AllSpans' },
           { key: 'baicTokenomics', label: 'Tokenomics (BAIC)', ok: false, warn: true, title: 'Click Refresh Live (GCP REST) to auto-discover inference_response' },
           { key: 'billing', label: 'Billing', ok: false, warn: true, title: 'Sample baseline — click Refresh Live (GCP REST)' },
+          { key: 'pooledQuota', label: 'Pooled WTU (ratev2)', ok: false, warn: true, title: 'Click Refresh Live (GCP REST) for Cloud Monitoring ratev2' },
           { key: 'userCaps', label: 'User Caps', ok: false, warn: true, title: 'Click Refresh Live (GCP REST) to check Firestore agy-spend-caps' }
         ];
 
@@ -1596,6 +1693,9 @@
       el('span', { text: 'Quotas are pooled per subscription tier and shared by all users in this project. ' + (us.dailyResetNote || '') })
     ]));
 
+    const pooledQuotaSpendNode = buildPooledQuotaPanel(us.pooledQuota, 'pooled-quota-spend-panel');
+    if (pooledQuotaSpendNode) root.appendChild(pooledQuotaSpendNode);
+
     // Pooled Quota Layers matching Screenshot 2
     const layersCard = el('section', { className: 'card' }, [
       el('div', { className: 'card-head' }, [
@@ -1910,6 +2010,7 @@
 
     const perUsers = Array.isArray(tk.perUserBreakdown) ? tk.perUserBreakdown : [];
     const userCaps = tk.userCaps || {};
+    const userCapsBillingTz = String(userCaps.billingTimezone || 'America/Los_Angeles');
     const currentUtcMonth = String(userCaps.currentMonth || new Date().toISOString().slice(0, 7));
     const rawUserCapRows = Array.isArray(userCaps.rows) ? userCaps.rows : [];
     const userCapRows = rawUserCapRows.filter((r) => String(r.month || '') === currentUtcMonth);
@@ -1919,6 +2020,11 @@
     const userCapsDefaultCapUsd = typeof userCaps.monthlyCapUsd === 'number' && Number.isFinite(userCaps.monthlyCapUsd) && userCaps.monthlyCapUsd > 0
       ? userCaps.monthlyCapUsd
       : null;
+    const userCapsWeeklyCapUsd = typeof userCaps.weeklyQuotaCapUsd === 'number' && Number.isFinite(userCaps.weeklyQuotaCapUsd) && userCaps.weeklyQuotaCapUsd > 0
+      ? userCaps.weeklyQuotaCapUsd
+      : null;
+    const userCapsBackend = String(userCaps.enforcementBackend || '');
+    const userCapsAdminUnblockEnabled = Boolean(userCaps.adminUnblockEnabled);
     const userCapsUpdatedAt = String(userCaps.updatedAt || '');
     const userCapsUpdatedMs = userCapsUpdatedAt ? Date.parse(userCapsUpdatedAt) : NaN;
     const userCapsServiceStale = userCapsConfigured && (
@@ -2092,20 +2198,29 @@
             el('h3', {
               className: 'card-title',
               text: isZeroRetentionFallback
-                ? 'Per-User Spend & User Caps (' + currentUtcMonth + ' UTC \u00B7 Firestore Fallback)'
-                : 'Server-Side Per-User Spend Caps (' + currentUtcMonth + ' UTC \u00B7 Firestore agy-spend-caps)'
+                ? 'Per-User Spend & User Caps (' + currentUtcMonth + ' PT · Firestore Fallback)'
+                : 'Server-Side Per-User Spend Caps (' + currentUtcMonth + ' PT · Firestore agy-spend-caps)'
             }),
             el('p', {
               className: 'card-sub',
               text: isZeroRetentionFallback
-                ? 'Log-based per-user rows are empty; showing current UTC month (' + currentUtcMonth + ') agy-spend-caps totals. Stores the user\'s email and usage totals; never prompts, code or responses.'
-                : 'Current UTC month (' + currentUtcMonth + ') only \u2014 server-side cap, applied within minutes. Stores the user\'s email and usage totals; never prompts, code or responses.'
+                ? 'Log-based per-user rows are empty; showing billing cycle ' + currentUtcMonth + ' (' + userCapsBillingTz + ') agy-spend-caps totals. Server-side cap, applied within minutes; metadata-only logging (no prompts, code or responses; includes each user\'s email).'
+                : 'Billing cycle ' + currentUtcMonth + ' (' + userCapsBillingTz + ') only \u2014 server-side cap, applied within minutes. Metadata-only logging (no prompts, code or responses; includes each user\'s email).'
             })
           ]),
           el('div', { style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;' }, [
             el('span', { id: 'badge-user-caps-mode', className: 'badge ' + modeBadgeCls, text: modeBadgeText }),
             userCapsConfigured
               ? el('span', { className: 'badge badge-blue', text: currentUtcMonth + ' \u00B7 ' + fmtNum(userCapRows.length) + ' user(s)' })
+              : null,
+            userCapsWeeklyCapUsd
+              ? el('span', { id: 'user-caps-weekly-badge', className: 'badge badge-neutral', text: 'Weekly pool cap ' + formatCapUsd(userCapsWeeklyCapUsd) })
+              : null,
+            userCapsBackend
+              ? el('span', { className: 'badge badge-neutral', text: 'Backend: ' + userCapsBackend })
+              : null,
+            userCapsAdminUnblockEnabled
+              ? el('span', { className: 'badge badge-blue', text: 'POST /admin/unblock Enabled' })
               : null,
             userCapsServiceStale
               ? el('span', { id: 'badge-user-caps-stale', className: 'badge badge-red', text: 'Service not reporting' })
@@ -2130,36 +2245,71 @@
               el('table', { id: 'tokenomics-user-caps-table' }, [
                 el('thead', null, [el('tr', null, [
                   el('th', { text: 'User' }),
-                  el('th', { text: 'Month (UTC)' }),
-                  el('th', { text: 'MTD Spend (vs default cap)' }),
-                  el('th', { text: 'Tokens / WTU / Calls' }),
+                  el('th', { text: 'Month' }),
+                  el('th', { text: 'Spend vs default cap (' + currentUtcMonth + ')' }),
+                  el('th', { text: 'Weekly Pool' }),
+                  el('th', { text: 'Overage / 3P' }),
                   el('th', { text: 'Cap State' }),
+                  el('th', { text: 'Tokens / WTU / Calls' }),
                   el('th', { text: 'Updated' })
                 ])]),
                 el('tbody', null, userCapRows.map((r) => {
                   const st = String(r.state || 'ok').toLowerCase();
                   const stCls = st === 'capped' ? 'badge-red' : st === 'cooldown' ? 'badge-amber' : 'badge-green';
                   const stLabel = st === 'capped' ? 'capped' : st === 'cooldown' ? 'cooldown' : 'ok';
+                  const rawUsd = Number(r.usd || 0);
+                  const resetOffsetMonthly = Number(r.resetOffsetMonthlyUsd || 0);
+                  const effUsd = r.effectiveMonthlyUsd !== undefined && Number.isFinite(Number(r.effectiveMonthlyUsd))
+                    ? Number(r.effectiveMonthlyUsd)
+                    : Math.max(0, rawUsd - resetOffsetMonthly);
                   const spendText = userCapsDefaultCapUsd
-                    ? (fmtUsdExact(r.usd) + ' of ' + formatCapUsd(userCapsDefaultCapUsd))
-                    : fmtUsdExact(r.usd);
+                    ? (fmtUsdExact(effUsd) + ' of ' + formatCapUsd(userCapsDefaultCapUsd))
+                    : fmtUsdExact(effUsd);
+                  const spendNodes = [el('div', { className: 'mono', style: 'font-weight:700;', text: spendText })];
+                  if (resetOffsetMonthly > 0) {
+                    spendNodes.push(el('div', {
+                      className: 'mono',
+                      style: 'font-size:10.5px;color:var(--text-muted);',
+                      text: 'Hist: ' + fmtUsdExact(rawUsd) + ' \u00B7 Reset -' + fmtUsdExact(resetOffsetMonthly),
+                    }));
+                  }
+                  const weeklyUsd = Number(r.weeklyInQuotaUsd || 0);
+                  const weeklyText = userCapsWeeklyCapUsd
+                    ? (fmtUsdExact(weeklyUsd) + ' / ' + formatCapUsd(userCapsWeeklyCapUsd))
+                    : (weeklyUsd > 0 ? fmtUsdExact(weeklyUsd) : '--');
+                  const overageUsd = Number(r.overageUsd || 0);
+                  const thirdPartyUsd = Number(r.thirdPartyUsd || 0);
+                  const overageText = overageUsd > 0 || thirdPartyUsd > 0
+                    ? (fmtUsdExact(overageUsd) + (thirdPartyUsd > 0 ? ' (3P ' + fmtUsdExact(thirdPartyUsd) + ')' : ''))
+                    : '$0.00';
+                  const capReason = String(r.capReason || '').toLowerCase();
                   const stampText = r.updatedAt ? String(r.updatedAt).slice(0, 16).replace('T', ' ') : '-';
                   return el('tr', null, [
                     el('td', { className: 'mono', style: 'font-weight:600;', text: r.user }),
                     el('td', { className: 'mono', text: r.month || '-' }),
-                    el('td', { className: 'mono', style: 'font-weight:700;', text: spendText }),
-                    el('td', { className: 'mono', text: fmtCompactTokens(r.tokens) + ' \u00B7 ' + fmtNum(r.wtu) + ' WTU \u00B7 ' + fmtNum(r.calls) + ' calls' }),
+                    el('td', null, spendNodes),
+                    el('td', { className: 'mono', text: weeklyText }),
+                    el('td', { className: 'mono', text: overageText }),
                     el('td', null, [
                       el('span', { className: 'badge ' + stCls, text: stLabel }),
+                      capReason && (st === 'capped' || st === 'cooldown')
+                        ? el('div', { style: 'font-size:10px;color:var(--text-muted);', text: capReason })
+                        : null,
                       r.cooldownUntil ? el('div', { style: 'font-size:10px;color:var(--text-muted);', text: 'Until ' + String(r.cooldownUntil).slice(0, 16).replace('T', ' ') }) : null
                     ]),
+                    el('td', { className: 'mono', text: fmtCompactTokens(r.tokens) + ' \u00B7 ' + fmtNum(r.wtu) + ' WTU \u00B7 ' + fmtNum(r.calls) + ' calls' }),
                     el('td', { className: 'mono', style: 'font-size:11px;color:var(--text-muted);', text: stampText })
                   ]);
                 }))
               ])
             ])
-          : el('div', { className: 'notice-box info', text: userCapsConfigured ? ('Firestore agy-spend-caps/usage has 0 user records for ' + currentUtcMonth + ' (UTC) yet.') : 'User Caps Not Set Up \u2014 deploy /admin-user-spend-caps on reseller-billed projects to meter per-user spend and cap state without Cloud Logging retention.' })
+          : el('div', { className: 'notice-box info', text: userCapsConfigured ? ('Firestore agy-spend-caps/usage has 0 user records for ' + currentUtcMonth + ' yet.') : 'User Caps Not Set Up \u2014 deploy /admin-user-spend-caps on reseller-billed projects to meter per-user spend and cap state without Cloud Logging retention.' })
       ]);
+    }
+
+    const pooledQuotaTokCard = buildPooledQuotaPanel(tk.pooledQuota, 'pooled-quota-tokenomics-card');
+    if (pooledQuotaTokCard) {
+      root.appendChild(pooledQuotaTokCard);
     }
 
     // Per-User Token, WTU & Est. Cost Leaderboard OR Firestore User Caps Fallback OR Setup Readiness Card

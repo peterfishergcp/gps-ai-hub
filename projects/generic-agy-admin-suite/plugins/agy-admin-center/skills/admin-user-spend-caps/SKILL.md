@@ -1,75 +1,101 @@
 ---
 name: admin-user-spend-caps
-description: Configures a server-side per-user spend cap, applied within minutes, for Google Antigravity on reseller-billed GCP projects where Cloud Billing per-user spend caps are not available (usage log sink -> Pub/Sub -> Cloud Run -> Firestore agy-spend-caps -> Cloud Identity group -> IAM deny policy). Stores the user's email and usage totals; never prompts, code or responses. Trigger on /admin-user-spend-caps, "set up per-user spend caps", or "reseller billing user caps". Don't use when Cloud Billing project budgets + native Usage & spend quotas already meet agency requirements without reseller limitations.
+description: Configures a server-side per-user spend cap, applied within minutes, for Google Antigravity on reseller-billed GCP projects where Cloud Billing per-user spend caps are not available (usage log sink -> Pub/Sub -> Cloud Run -> Firestore agy-spend-caps -> Cloud Identity group or WIF IAM deny policy). Metadata-only logging (no prompts, code or responses; includes each user's email). Trigger on /admin-user-spend-caps, "set up per-user spend caps", or "reseller billing user caps". Don't use when Cloud Billing project budgets + native Usage & spend quotas already meet agency requirements without reseller limitations.
 ---
 
-# Admin Server-Side Per-User Spend Caps (Reseller Billing Option)
+# Admin Per-User Spend Caps (Server-Side, Reseller Billing Option)
 
-**Category:** Configurations & Governance | **Risk Level:** Mutating (Dry-Run + Explicit Admin Confirmation Required) | **Origin:** `PF-AGY-ADMIN`
+**Category:** Tokenomics & Billing Guardrails | **Risk Level:** Read-Only Discovery / Deployment Requires Explicit Confirmation | **Origin:** `PF-AGY-ADMIN`
 
-Deploys a **server-side cap, applied within minutes**, for projects billed through a reseller or channel partner where native Cloud Billing per-user spend caps are unavailable. Stores the user's email and usage totals; never prompts, code or responses. Gemini Enterprise web chat continues working when a user is capped; only Antigravity model calls (`businessaicode.googleapis.com/locations.generateContent`) are denied via IAM deny policy.
+Use this playbook when a project is billed through a reseller or channel partner and Cloud Billing per-user spend caps are unavailable. It provides a **server-side cap, applied within minutes**, without installing anything on end-user laptops. It performs **metadata-only logging (no prompts, code or responses; includes each user's email or WIF subject identifier and usage totals)**.
 
-## Bundled Deploy Files (Read Before Generating Commands)
-Always read the bundled deploy guide for the exact `gcloud` commands, settings table, optional zero-retention Cloud Logging exclusion, single-user override/unblock commands, and reverse-order removal commands instead of inventing flags:
-- **Deploy Guide:** `assets/spend-cap/README.md` (installed: `~/.gemini/config/plugins/agy-admin-center/skills/admin-user-spend-caps/assets/spend-cap/README.md`)
-- **Cloud Run Service (zero npm dependencies):** `assets/spend-cap/service/` (`server.mjs`, `package.json`, `gcloudignore.txt`, `test/server.test.mjs`)
-- **IAM Deny Policy Template:** `assets/spend-cap/deploy/deny-policy.json`
+## Architecture & Operational Notes
+- **Pipeline:** Gemini Enterprise `businessaicode.googleapis.com/inference_response` usage log entries -> Cloud Logging sink -> Pub/Sub push subscription -> private `--no-allow-unauthenticated --ingress=internal` Cloud Run service (`agy-spend-cap`) -> Firestore database (`agy-spend-caps`: `usage`, `overrides`, `audit_log`, and `status/service`) -> enforcement backend (`ENFORCEMENT_BACKEND`):
+  - `cloud_identity_group` *(default)*: one Cloud Identity security group (`YOUR_CAP_GROUP_EMAIL`) referenced by one project IAM deny policy on `businessaicode.googleapis.com/locations.generateContent`.
+  - `iam_deny_policy` *(Workforce Identity Federation / WIF-native)*: directly updates project IAM v2 deny policy `DENY_POLICY_ID` (default `agy-spend-cap-deny`) using optimistic-concurrency `etag` to add/remove canonical `principal://iam.googleapis.com/locations/global/workforcePools/<pool>/subject/<subject>` entries while preserving a non-matching sentinel principal (`__agy-spend-cap-sentinel__`) so `deniedPrincipals` is never empty. No Cloud Identity group is required.
+  - `auto` *(mixed fleet)*: uses the Cloud Identity security group for Google/Cloud Identity users and the IAM v2 deny policy directly for WIF principals.
+  - **Deny scope trade-off (`locations.generateContent` vs. `*.*`):** The default template denies `businessaicode.googleapis.com/locations.generateContent`, which blocks Antigravity model generation calls while leaving Gemini Enterprise web chat and non-generation metadata/health endpoints working. Broadening to `businessaicode.googleapis.com/*.*` blocks all Code Assist / Antigravity endpoints (including auxiliary code-completion or non-generation APIs) and can produce noisier client errors; use `*.*` only if your agency explicitly requires blocking every `businessaicode` method.
+- **Accurate Metering & Cost Attribution (v1.6.3):**
+  - **Client isolation (`CLIENT_NAME_REGEX`, default `^antigravity($|_)`):** Filters `labels.client_name` so non-Antigravity `businessaicode` entries (such as Android Studio or web surfaces) are skipped cleanly (`skip: non_agy_client`), while allowing empty/omitted `labels.client_name` by default (`ALLOW_EMPTY_CLIENT_NAME=true`) for compatibility with older log schemas.
+  - **`quotaType` & 3P separation:** `NOOP_QUOTA` meters `$0.00` (`priced: true`, skipped from billable caps); `REGULAR_QUOTA` increments `inQuotaUsd` and `weeklyInQuotaUsd`; `OVERAGE_QUOTA` and 3P models (`claude-*`, `gpt-*`, which always bypass the 1P pool) increment `overageUsd` (and `thirdPartyUsd` for 3P models).
+  - **Built-in Model Garden token-count rate card fallback (verified 2026-12-17):** Whenever `estimatedPaygCostUsd` and `actualOverageChargeUsd` are absent, the service prices calls from token counts (`promptTokenCount`, `cachedContentTokenCount` subset, `candidatesTokenCount`, plus `thoughtsTokenCount` at output rate) using published Global Standard PayGo Model Garden list rates ([1P Google models](https://cloud.google.com/model-garden/pricing), [3P Partner & open MaaS models](https://cloud.google.com/model-garden/partner-models/pricing), and [Gemini Enterprise overage rules](https://docs.cloud.google.com/gemini/enterprise/docs/overages)): applies published long-context tiers where applicable (`>200K` on Gemini 3.1/2.5 Pro, `>=100K` on Claude Haiku 5.5, `>=200K` on Claude Sonnet 4.5, `>272K` on GPT-6.x), a `1.10x` regional multiplier when `location != global` (except flat-priced `gpt-oss-*`), and optional `CONTRACT_DISCOUNT_MULTIPLIER` on **1P Google models only** (`0%` FSP discount on 3P models; admins can still override any model via `MODEL_PRICING_JSON`), falling back to `FALLBACK_USD_PER_MILLION_WTU` last.
+- **Pacific Time Billing Reset (`BILLING_TIMEZONE`, default `America/Los_Angeles`) & Optional Weekly Pool Cap:**
+  - Monthly buckets and the Cloud Scheduler reset job align to **Google Cloud Billing's 1st-of-month 00:00 PT** reset (`America/Los_Angeles`, DST-aware).
+  - Optional `WEEKLY_QUOTA_CAP_USD` (default `0` = off) caps a single user's `weeklyInQuotaUsd` within a 7-day floating window (synced to live `ratev2` `window_start_time` when readable, or `WEEKLY_WINDOW_ANCHOR_EPOCH_SEC` / Monday billing-timezone week fallback), preventing one heavy user from draining the shared org pool early while keeping `MONTHLY_CAP_USD` independent for overage and 3P PayGo. Each capped doc records `capReason` (`monthly` | `weekly` | `cooldown`).
+- **Cycle-Scoped Reset Offsets & Opt-In `POST /admin/unblock` (Fail-Closed by Default):**
+  - Unblocking records cycle-scoped `resetOffsetMonthlyUsd` / `resetOffsetWeeklyUsd` tied to the current month/week so the user's effective cap meter (`effectiveMonthlyUsd = max(0, usd - resetOffsetMonthlyUsd)`) resets to `$0` while **preserving exact historical `usd`, `inQuotaUsd`, `overageUsd`, and `thirdPartyUsd` intact for finance reconciliation**. Offsets expire automatically on the next month/week cycle.
+  - `POST /admin/unblock` is **disabled (fail-closed `HTTP 403`)** unless `ADMIN_EMAILS` is configured. When enabled behind IAP, it validates the verified IAP caller header (`x-goog-authenticated-user-email` matching `ADMIN_EMAILS`), requires `X-Requested-With: agy-finops` and `Content-Type: application/json`, removes the user from the deny group or WIF deny policy, writes cycle-scoped reset offsets, and appends an immutable `audit_log` document in Firestore plus a structured Cloud Logging entry.
+- **Dashboard visibility (`AGY Admin Center -> Tokenomics` & `Dashboards -> Usage & Spend`):** The service writes `status/service` (`mode`, `enforcementBackend`, `monthlyCapUsd`, `weeklyQuotaCapUsd`, `velocityCapUsd`, `costBasis`, `billingTimezone`, `adminUnblockEnabled`, and `updatedAt` refreshed every 5 minutes) and monthly per-user docs `usage/YYYY-MM_<email>` (or `usage/YYYY-MM_wif_<pool>_<subject>` for WIF). `AGY Admin Center` reads both read-only alongside live Cloud Monitoring `ratev2` Org Pooled WTU `%` bars and floating 7-day reset countdowns.
+- **Operational caveats:**
+  - **GCDS Group Exclusion Rule (CRITICAL for `cloud_identity_group` / `auto`):** If your organization runs **Google Cloud Directory Sync (GCDS)** from Active Directory, the spend-cap deny group (`YOUR_CAP_GROUP_EMAIL`) **MUST be Cloud-only and explicitly excluded from GCDS group sync** (`Group Exclusion Rule` matching the exact group email). Otherwise GCDS will overwrite group membership on its next sync cycle and silently wipe active spend-cap blocks.
+  - The block lands after usage logs are emitted, so brief overshoot is possible while group membership or IAM deny policy updates propagate. In testing the block reached Antigravity in under a minute and access returned in a little over a minute after release (flickering briefly on the way), and Google documents it can take longer. Usage logs are written on a best-effort basis and cover Antigravity model calls routed through Gemini Enterprise (not direct Vertex AI access, custom gateways, or personal Google Accounts).
+  - Always **start in `ENFORCEMENT_MODE=monitor`** (metering only; nobody is blocked) to validate per-user totals before switching to `enforce`.
+  - Keep **Prompt and response logging** off unless formally approved; if on, full log entries traverse Pub/Sub (max 10-minute unprocessed retention) before the service ignores response bodies and stores only the user's email or WIF subject identifier and usage totals.
+  - **WIF large-cohort scaling note:** IAM v2 deny policies have per-policy principal limits (the service logs a warning at 400 entries). For very large capped cohorts, route `ALERT_WEBHOOK_URL` to an Entra ID / Okta automation that places capped users into an IdP group and deny that group via `principalSet://iam.googleapis.com/locations/global/workforcePools/<YOUR_WIF_POOL_ID>/group/<YOUR_IDP_GROUP_ID>`.
 
-## Mandatory 4-Step Safe Execution Protocol
-
-### Step 1: Read-Only Discovery & Leaf Syntax Check
-Run strictly read-only inspection first (replace placeholders only after confirming them with the admin):
-1. Check active `gcloud` identity and confirm project access:
+## Step 1: Read-Only Discovery & Leaf Syntax Validation
+Run strictly read-only checks before proposing mutations (never print secrets or prompt/response bodies):
+1. **Check whether `inference_response` usage entries exist (and inspect `labels.client_name` / `quotaType`):**
    ```bash
-   gcloud auth list --filter=status:ACTIVE --format="value(account)"
-   gcloud projects describe "<YOUR_PROJECT_ID>" --format="value(projectId,projectNumber)"
+   gcloud logging read 'logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response"' --limit=5 --project="<YOUR_PROJECT_ID>" --format="json(timestamp,labels,jsonPayload.metadata)"
    ```
-2. Check whether `businessaicode.googleapis.com/inference_response` usage entries already exist AND inspect whether recent entries include `jsonPayload.output`:
+   If no entries exist yet, instruct the admin to enable **Metadata logging** under **Gemini Enterprise -> Settings -> AI developer tools** (metadata-only logging: no prompts, code or responses; includes each user's email).
+2. **Check whether "Prompt and response logging" is ON (`jsonPayload.output`):**
    ```bash
-   gcloud logging read 'logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response"' --limit=5 --format=json --project="<YOUR_PROJECT_ID>"
+   gcloud logging read 'logName="projects/<YOUR_PROJECT_ID>/logs/businessaicode.googleapis.com%2Finference_response" AND jsonPayload.output:*' --limit=1 --project="<YOUR_PROJECT_ID>" --format="value(timestamp)"
    ```
-   - **If zero entries exist:** Instruct the admin to enable **Metadata logging** in **Gemini Enterprise -> Settings -> AI developer tools**.
-   - **If any recent entry contains `jsonPayload.output`:** **Warn the admin immediately** that **"Prompt and response logging"** is currently enabled on the project. With it on, full prompt/response content passes through Pub/Sub on its way to the Cloud Run service (the service ignores `output` and never stores or logs prompts, code or responses, and Pub/Sub retains unprocessed messages for 10 minutes at most). Recommend turning **"Prompt and response logging"** OFF unless formally required for eDiscovery.
-3. List existing IAM deny policies on the project:
+   If any timestamp returns, **warn the admin** that "Prompt and response logging" is currently ON so full content traverses Pub/Sub before being ignored by the service, and recommend turning it OFF unless formally approved.
+3. **Check existing IAM deny policies on the project:**
    ```bash
-   gcloud iam policies list --attachment-point="cloudresourcemanager.googleapis.com/projects/<YOUR_PROJECT_ID>" --kind=denypolicies
+   gcloud iam policies list --attachment-point=cloudresourcemanager.googleapis.com/projects/<YOUR_PROJECT_ID> --kind=denypolicies
    ```
-4. Check whether the running admin holds **Deny Admin** (`roles/iam.denyAdmin`) on the **organization** (`<YOUR_ORG_ID>`) and permission to create security groups in Cloud Identity (Deny Admin can only be granted on the organization, never on a project, and Project Owner does not include it; an **organization admin** must grant `roles/iam.denyAdmin` at the org level):
+4. **Verify `roles/iam.denyAdmin` at the ORGANIZATION level and Cloud Identity group-creation rights:** `roles/iam.denyAdmin` **cannot be granted on a project** (a project-level grant is rejected), and **Project Owner does not include it**. Inspect organization-level bindings read-only:
    ```bash
-   gcloud organizations get-iam-policy "<YOUR_ORG_ID>" --flatten="bindings[].members" --filter="bindings.role=roles/iam.denyAdmin" --format="table(bindings.role,bindings.members)"
+   gcloud organizations get-iam-policy "<YOUR_ORG_ID>" --flatten="bindings[].members" --filter="bindings.role:roles/iam.denyAdmin" --format="table(bindings.role,bindings.members)"
    ```
-   - If missing, ask an **organization admin** to grant it (`gcloud organizations add-iam-policy-binding "<YOUR_ORG_ID>" --member="user:<ADMIN_EMAIL>" --role="roles/iam.denyAdmin" --condition=None --quiet`).
-5. Validate leaf syntax via `gcloud help` as needed (`gcloud help firestore databases create`, `gcloud help identity groups create`, `gcloud help iam policies create`, `gcloud help scheduler jobs create http`).
+   Also confirm the operator holds Project Owner (or matching service admin roles) on `<YOUR_PROJECT_ID>` and permission to create security groups in Cloud Identity. If `roles/iam.denyAdmin` is missing, an organization admin must grant it at organization scope (`gcloud organizations add-iam-policy-binding "<YOUR_ORG_ID>" --member="user:<ADMIN_EMAIL>" --role=roles/iam.denyAdmin --condition=None --quiet`).
+5. **GCDS Preflight Check (when using `cloud_identity_group` or `auto`):** Confirm with the Workspace/Cloud Identity admin whether **Google Cloud Directory Sync (GCDS)** manages groups on `<YOUR_DOMAIN>`. If yes, verify a **GCDS Group Exclusion Rule** exists for `<YOUR_CAP_GROUP_EMAIL>` (or a dedicated prefix such as `agy-spend-*`) before enforcing blocks, so Active Directory never clears the deny group.
+6. **Validate leaf `gcloud` flags** (`gcloud help firestore databases create`, `gcloud help iam policies create`, `gcloud help identity groups create`) if CLI output differs from the bundled guide.
 
-### Step 2: Confirm Required Parameters & Guardrails
-Confirm every value explicitly before drafting commands:
-- `<YOUR_PROJECT_ID>` - GCP project holding the Gemini Enterprise / Antigravity licenses
-- `<YOUR_REGION>` - Region for Firestore (`agy-spend-caps`), Cloud Run (`agy-spend-cap`), and Cloud Scheduler (e.g., `us-central1`)
-- `<YOUR_ORG_ID>` - Numeric Google Cloud Organization ID
-- `<YOUR_CAP_GROUP_EMAIL>` - Dedicated security group email (e.g., `agy-spend-capped@<YOUR_DOMAIN>`)
-- `<MONTHLY_CAP_USD>` - Initial monthly per-user USD cap (e.g., `25`)
+## Step 2: Parameter Verification
+Confirm these parameters explicitly with the admin before printing any dry-run commands:
+- `<YOUR_PROJECT_ID>`: project holding the Gemini Enterprise licenses
+- `<YOUR_REGION>`: Cloud Run, Firestore, and Cloud Scheduler region (for example `us-central1` or `us-east4`)
+- `<YOUR_ORG_ID>`: numeric Google Cloud organization ID
+- `<ENFORCEMENT_BACKEND>`: `cloud_identity_group` *(default — Cloud Identity security group)*, `iam_deny_policy` *(Workforce Identity Federation / WIF-native — no Cloud Identity group required)*, or `auto` *(mixed Cloud Identity + WIF fleet)*
+- `<YOUR_CAP_GROUP_EMAIL>`: dedicated Cloud-only security group email (excluded from GCDS if GCDS is used; required for `cloud_identity_group` and `auto`; optional for `iam_deny_policy`)
+- `<YOUR_WIF_POOL_ID>` & `<DENY_POLICY_ID>`: Workforce Identity Pool ID (optional; recommended for `iam_deny_policy` / `auto`) and project IAM v2 deny policy ID (default `agy-spend-cap-deny`)
+- `<MONTHLY_CAP_USD>` & optional `<WEEKLY_QUOTA_CAP_USD>`: default monthly USD cap per user and optional 7-day in-quota pool cap (default `0` = off); always start with `ENFORCEMENT_MODE=monitor` and `BILLING_TIMEZONE=America/Los_Angeles`
+- Optional `<ADMIN_EMAILS>`: comma-separated admin emails authorized for IAP-protected `POST /admin/unblock` (leave unset to keep the endpoint disabled / fail-closed `403`)
 
-**Mandatory Safeguards & Operational Gotchas (from `assets/spend-cap/README.md`):**
-- **Always start in monitor mode (`ENFORCEMENT_MODE=monitor`):** Meters usage and logs who would be capped without adding anyone to the deny group. Switch to `ENFORCEMENT_MODE=enforce` only after verifying Firestore `usage` totals match expectations.
-- **Create the group with `--with-initial-owner=empty`:** Otherwise the admin creating the group is added as an owner/member by default and will be blocked once the deny policy is attached.
-- **Add the service account as group `MANAGER` in two separate commands:** Add `MEMBER` first, then run `modify-membership-roles --add-roles=MANAGER` (combining both in one call is rejected).
-- **Expect transient push 403s for roughly a minute:** Right after creating the invoker binding on Cloud Run, Pub/Sub push deliveries can fail with 403 while IAM propagates; Pub/Sub retries automatically without losing entries.
-- **Keep `--condition=None` on `roles/datastore.user`:** Keeps scripted project IAM bindings idempotent without condition prompts.
-- **Cap timing & coverage limits:** This is a **server-side cap, applied within minutes** after spend lands (expect brief overshoot while the group change reaches IAM). In live testing, the block reached Antigravity in under a minute after crossing the cap and access returned in a little over a minute after release (flickering briefly on the way), though Google documents that group propagation can take longer. Usage log entries are best-effort so totals can read slightly low. Users reaching models via direct Vertex AI access, custom gateways, or personal Google Accounts are not covered.
-- **What a blocked user sees (troubleshooting):** Antigravity displays only a generic `"Agent execution terminated due to error"`. The underlying reason (`HTTP 403`, `Permission 'businessaicode.locations.generateContent' denied ... due to an IAM deny policy`) is visible only inside **Copy debug info**. Notify users ahead of time that a cap is active and whom to contact; Gemini Enterprise web chat uses a different permission and keeps working.
+## Step 3: Dry-Run Plan, Bundled Guide Gotchas & Stop-and-Confirm
+Use the bundled canonical deployment guide [`assets/spend-cap/README.md`](assets/spend-cap/README.md), zero-dependency Cloud Run service [`assets/spend-cap/service/`](assets/spend-cap/service/), and deny policy templates ([`assets/spend-cap/deploy/deny-policy.json`](assets/spend-cap/deploy/deny-policy.json) for Cloud Identity / `auto`, or [`assets/spend-cap/deploy/deny-policy-wif.json`](assets/spend-cap/deploy/deny-policy-wif.json) for WIF `iam_deny_policy`) for the exact step-by-step deploy commands, Cloud Run settings (`ENFORCEMENT_BACKEND`, `DENY_POLICY_ID`, `WIF_POOL_ID`, `BILLING_TIMEZONE`, `CLIENT_NAME_REGEX`, `ALLOW_EMPTY_CLIENT_NAME`, `COST_BASIS`, `CONTRACT_DISCOUNT_MULTIPLIER`, `MODEL_PRICING_JSON`, `WEEKLY_QUOTA_CAP_USD`, `VELOCITY_CAP_USD`, `VELOCITY_WINDOW_MIN`, `COOLDOWN_MIN`, `FALLBACK_USD_PER_MILLION_WTU`, `EXEMPT_USERS`, `ADMIN_EMAILS`, Firestore `overrides`), optional `_Default` zero-retention log exclusion, and full reverse-order rollback commands.
 
-### Step 3: Print Exact Dry-Run & Rollback Plan, Then Stop for Approval
-1. Follow `assets/spend-cap/README.md` step-by-step to print the complete parameterized command plan:
-   - API enablement, runtime/invoker SAs, Firestore `agy-spend-caps` DB + TTL (`seen.expireAt`) + `roles/datastore.user`, Pub/Sub topic, Cloud Run deploy (`--source=assets/spend-cap/service` starting with `ENFORCEMENT_MODE=monitor`), invoker IAM binding, Pub/Sub push subscription (`--message-retention-duration=10m`), logging sink, sink publisher binding, Cloud Identity security group (`--with-initial-owner=empty`) + two-step `MANAGER` grant, substituted `assets/spend-cap/deploy/deny-policy.json` deny policy creation, and two Cloud Scheduler jobs (`agy-spend-cap-sweep` and `agy-spend-cap-reset`).
-   - Mention optional zero-retention logging exclusion on `_Default` (`agy-spend-cap-zero-retention`) only if the admin does not want usage logs retained in Cloud Logging (noting log-based BigQuery dashboards will then rely on the Firestore **User Caps** source in Tokenomics).
-2. Print the complete reverse-order rollback commands right alongside the plan.
-3. **STOP and wait for explicit human confirmation** before executing any mutating command.
+Key deployment gotchas from [`assets/spend-cap/README.md`](assets/spend-cap/README.md):
+- **Copy `gcloudignore.txt` into place before deploying:** The Cloud Run upload exclusion list ships as `assets/spend-cap/service/gcloudignore.txt` — run `cp ./service/gcloudignore.txt ./service/.gcloudignore` before `gcloud run deploy`.
+- **GCDS exclusion for Cloud Identity groups:** Add an explicit GCDS Group Exclusion Rule for `<YOUR_CAP_GROUP_EMAIL>` so Active Directory sync never clears blocked members.
+- **Pacific Time monthly reset schedule:** Create the `agy-spend-cap-reset` Cloud Scheduler job with `--time-zone=America/Los_Angeles` (`5 0 1 * *`) to match Google Cloud Billing's 1st-of-month 00:00 PT boundary.
+- **WIF least-privilege Cloud Run SA role (`iam_deny_policy` / `auto`):** When the Cloud Run service (`agy-spend-cap@<YOUR_PROJECT_ID>.iam.gserviceaccount.com`) updates the IAM v2 deny policy directly, grant it an org-level custom role containing only `iam.denypolicies.get,iam.denypolicies.update` (recommended least privilege) or org-level `roles/iam.denyAdmin`. Keep the non-matching `__agy-spend-cap-sentinel__` principal in `deploy/deny-policy-wif.json` so `deniedPrincipals` is never empty.
+- **Optional outbound alert webhook (`ALERT_WEBHOOK_URL` + `IT_CONTACT_EMAIL`), read-only `GET /me`, & opt-in `POST /admin/unblock`:** Set `ALERT_WEBHOOK_URL` (strictly `https://`, public endpoint only) for fail-open metadata-only JSON alerts. If fronted by IAP, `GET /me` returns only the authenticated caller's current billing-month status (`401` fail-closed), and `POST /admin/unblock` stays disabled (`403`) unless `ADMIN_EMAILS` is configured and requires verified IAP admin identity + `X-Requested-With: agy-finops` + `Content-Type: application/json`.
+- **Create the group with `--with-initial-owner=empty` (`cloud_identity_group` / `auto`):** By default the admin who creates the group becomes a member and would be blocked the moment the deny policy exists.
+- **Two commands for the `MANAGER` role (`cloud_identity_group` / `auto`):** Adding the `agy-spend-cap` service account as `MEMBER` and `MANAGER` in a single command is rejected; add it as `MEMBER` first, then run `modify-membership-roles --add-roles=MANAGER`.
+- **Transient HTTP `403`s (~1 minute) on Pub/Sub push delivery:** Push deliveries fail with `403` briefly after the `roles/run.invoker` binding is created; Pub/Sub retries and nothing is lost.
+- **`--condition=None` on the project `roles/datastore.user` binding:** Keeps later scripted `add-iam-policy-binding` commands working across the project.
+- **Replace placeholders inside `deploy/deny-policy.json` or `deploy/deny-policy-wif.json`** (`YOUR_CAP_GROUP_EMAIL` or `YOUR_WIF_POOL_ID`) before running `gcloud iam policies create agy-spend-cap-deny`.
+- **Start in `ENFORCEMENT_MODE=monitor`:** Metering only (nobody is blocked). Verify per-user totals in `AGY Admin Center -> Tokenomics` before switching to `ENFORCEMENT_MODE=enforce`.
+- **Optional zero-retention exclusion on `_Default`:** If applied, Cloud Logging dashboards stop showing log-based per-user rows, while `AGY Admin Center -> Tokenomics` automatically displays per-user totals from the Firestore `usage` source.
 
-### Step 4: Verify & Record Local Audit Ledger
-1. After an approved deploy, verify `/healthz` plus read-only Firestore `status/service` (`mode`, `monthlyCapUsd`, `updatedAt`) and `usage` documents (`projects/<YOUR_PROJECT_ID>/databases/agy-spend-caps/documents/{status/service,usage}`), then instruct the admin to refresh **AGY Admin Center -> Tokenomics** to view service mode and current-UTC-month per-user **User Caps** (`ok` / `cooldown` / `capped`).
-2. Append a concise entry (UTC timestamp, active `gcloud` account, target project ID, `/admin-user-spend-caps` mode `monitor`/`enforce`, and rollback reference) to:
-   `~/.gemini/antigravity/plugin_data/agy-admin/audit/admin_audit_log.md`
+**STOP and wait for explicit human confirmation** after printing the parameterized dry-run deployment plan and rollback commands. Never run mutating commands without approval.
+
+## Step 4: Local Change-Control Ledger
+After any approved mutating step completes, append a timestamped entry (UTC timestamp, active `gcloud` account, `<YOUR_PROJECT_ID>`, `/admin-user-spend-caps`, mode `monitor` or `enforce`, backend, summary of changes, and rollback reference) to `~/.gemini/antigravity/plugin_data/agy-admin/audit/admin_audit_log.md`.
+
+## Troubleshooting & Blocked User Experience
+- **What a blocked user sees in Antigravity:** Antigravity shows only a generic `"Agent execution terminated due to error"`. The underlying reason — HTTP `403`, permission `businessaicode.locations.generateContent` denied due to an IAM deny policy — appears only under **Copy debug info**. Notify users ahead of time that a monthly cap is in place and who to contact, because the client does not explain the block. Gemini Enterprise web chat uses a different permission and is not blocked by this policy.
+- **Timing after cap or release:** In testing the block reached Antigravity in under a minute and access returned in a little over a minute after release (flickering briefly on the way), and Google documents it can take longer.
 
 ## Rollback Procedure
-- **Unblock one user immediately:** Run `gcloud identity groups memberships delete --group-email="<YOUR_CAP_GROUP_EMAIL>" --member-email="<USER_EMAIL>" --billing-project="<YOUR_PROJECT_ID>" --quiet` and raise the user's cap in Firestore `overrides` (or disable enforcement with `ENFORCEMENT_MODE=monitor`).
+- **Release one user immediately (preserving historical spend via `POST /admin/unblock`):** If `ADMIN_EMAILS` is configured behind IAP, call `POST /admin/unblock` with `X-Requested-With: agy-finops` and `{"user":"<USER_EMAIL_OR_WIF_PRINCIPAL>","reason":"approved top-up"}` to unblock immediately, reset the active cycle's effective meter to `$0`, keep historical spend intact, and write an immutable `audit_log` record.
+- **Release one Cloud Identity user manually (`cloud_identity_group` / `auto`):** Run `gcloud identity groups memberships delete --group-email="<YOUR_CAP_GROUP_EMAIL>" --member-email="<USER_EMAIL>" --billing-project="<YOUR_PROJECT_ID>" --quiet` and update that user's Firestore `overrides` document (`monthlyCapUsd` or `exempt: true`) so the stored record matches.
+- **Release one WIF user manually (`iam_deny_policy` / `auto`):** Export the current deny policy (`gcloud iam policies get agy-spend-cap-deny --attachment-point=cloudresourcemanager.googleapis.com/projects/<YOUR_PROJECT_ID> --kind=denypolicies --format=json > deny-policy-current.json`), remove the user's `principal://iam.googleapis.com/locations/global/workforcePools/<YOUR_WIF_POOL_ID>/subject/<SUBJECT>` entry while keeping `__agy-spend-cap-sentinel__` (so `deniedPrincipals` is never empty), apply with `gcloud iam policies update agy-spend-cap-deny --attachment-point=cloudresourcemanager.googleapis.com/projects/<YOUR_PROJECT_ID> --kind=denypolicies --policy-file=deny-policy-current.json --quiet`, and update Firestore `overrides` (`monthlyCapUsd` or `exempt: true`).
 - **Full teardown (reverse order):** Run every `delete` / `remove-iam-policy-binding` command listed under `Remove everything (reverse order)` in `assets/spend-cap/README.md` (`agy-spend-cap-reset` -> `agy-spend-cap-sweep` -> `agy-spend-cap-deny` -> group -> sink -> subscription -> topic -> Cloud Run service -> Firestore DB `agy-spend-caps` -> IAM binding -> invoker SA -> runtime SA).
