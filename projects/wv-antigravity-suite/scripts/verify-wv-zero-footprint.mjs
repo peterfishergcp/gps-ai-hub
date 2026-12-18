@@ -607,7 +607,7 @@ async function checkHermeticLifecycleGates() {
             return {
               ok: true,
               json: async () => ({
-                suiteVersion: '2.5.3',
+                suiteVersion: '2.5.4',
                 vaultRoot: migratedRoot,
                 profile: vs.profile || { role: 'Public Sector Analyst' },
                 gtd: vs.gtd || { items: [] },
@@ -773,14 +773,23 @@ async function checkHermeticLifecycleGates() {
       if (!friDom || !findById(friDom, 'btn-whats-new-cta').textContent.includes('/wv-sheets-pro')) {
         throw new Error('Friday Dec 18 failed to auto-advance to /wv-sheets-pro');
       }
-      // 3-week holiday rollover checks (Week 2: Dec 21/23/25, Week 3: Dec 28/30/Jan 1) — each active week shows 3 pills
+      // 6-week holiday + January rollover checks (Week 2: Dec 21/23/25 through Week 6: Jan 18/20/22) — each active week shows 3 pills
       const holidayCases = [
         { dt: new Date(2026, 11, 21, 9, 0), cta: '/doc-design', day: 'MON' },
-        { dt: new Date(2026, 11, 23, 9, 0), cta: '/btw', day: 'WED' },
-        { dt: new Date(2026, 11, 25, 9, 0), cta: '/weekly-impact', day: 'FRI' },
+        { dt: new Date(2026, 11, 23, 9, 0), cta: '/weekly-impact', day: 'WED' },
+        { dt: new Date(2026, 11, 25, 9, 0), cta: '/btw', day: 'FRI' },
         { dt: new Date(2026, 11, 28, 9, 0), cta: '/daily-brief', day: 'MON' },
         { dt: new Date(2026, 11, 30, 9, 0), cta: '/compact', day: 'WED' },
         { dt: new Date(2027, 0, 1, 9, 0), cta: '/orchestrator-guide', day: 'FRI' },
+        { dt: new Date(2027, 0, 4, 9, 0), cta: '/meeting-notes', day: 'MON' },
+        { dt: new Date(2027, 0, 6, 9, 0), cta: '/plan', day: 'WED' },
+        { dt: new Date(2027, 0, 8, 9, 0), cta: '/wv-dashboard', day: 'FRI' },
+        { dt: new Date(2027, 0, 11, 9, 0), cta: '/foia-expert', day: 'MON' },
+        { dt: new Date(2027, 0, 13, 9, 0), cta: '/grill-me', day: 'WED' },
+        { dt: new Date(2027, 0, 15, 9, 0), cta: '/token-usage', day: 'FRI' },
+        { dt: new Date(2027, 0, 18, 9, 0), cta: '/legal-procurement-review', day: 'MON' },
+        { dt: new Date(2027, 0, 20, 9, 0), cta: '/automation', day: 'WED' },
+        { dt: new Date(2027, 0, 22, 9, 0), cta: '/deep-research', day: 'FRI' },
       ];
       for (const hc of holidayCases) {
         const dom = freshApi.buildWhatsNewBanner(makeBannerCtx(hc.dt, ''));
@@ -833,7 +842,7 @@ async function checkHermeticLifecycleGates() {
         URLSearchParams,
         fetch: async (u) => {
           if (String(u).includes('/api/state')) {
-            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.3', categories: personalSeedCat }) };
+            return { ok: true, json: async () => ({ ok: true, suiteVersion: '2.5.4', categories: personalSeedCat }) };
           }
           return { ok: true, json: async () => ({ ok: true }) };
         }

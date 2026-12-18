@@ -1,5 +1,5 @@
 /**
- * WV Preview — Antigravity Visual Deliverable Frontend (v2.5.3)
+ * WV Preview — Antigravity Visual Deliverable Frontend (v2.5.4)
  * - Auto-refreshes deliverable index on focus/visibility without losing selection
  * - Request ordering guard + explicit HTTP/network/sidecar-restart error surfacing
  * - Working Open in Browser, Print / PDF (unsandboxed tab), and Save HTML (~/Downloads)
