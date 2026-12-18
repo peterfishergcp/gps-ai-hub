@@ -69,31 +69,31 @@
         '/doc-design Draft a 1-page West Virginia executive BLUF decision memo with key recommendations, dates, and a print-ready Side Pane preview.',
     },
     {
-      id: 'wv-2026-12-23-wed-btw',
+      id: 'wv-2026-12-23-wed-weekly-impact',
       daySlot: 'WED',
       publishDate: '2026-12-23',
       pill: "What's New",
-      badge: 'Wednesday Tip \u00B7 /btw',
+      badge: 'Wednesday Recipe \u00B7 Year-End Impact',
+      title: 'Capture Your Year-End Impact Ledger Before OOO',
+      summary:
+        'Roll up completed action items and initiative milestones from your WV workspace memory into a 3-altitude summary for 1:1s, QBRs, and annual reviews before the holiday break.',
+      ctaLabel: 'Try /weekly-impact \u2192',
+      ctaTitle: '/weekly-impact',
+      ctaPrompt:
+        '/weekly-impact Generate my 3-altitude year-end accomplishment summary from my West Virginia workspace memory and update my impact ledger.',
+    },
+    {
+      id: 'wv-2026-12-25-fri-btw',
+      daySlot: 'FRI',
+      publishDate: '2026-12-25',
+      pill: "What's New",
+      badge: 'Holiday Tip \u00B7 /btw',
       title: 'Ask Side Questions Without Losing Focus',
       summary:
         'Built into Antigravity Desktop with no install required. Prefix a quick tangent with /btw to get a read-only answer without interrupting your main task or cluttering context.',
       ctaLabel: 'Try /btw \u2192',
       ctaTitle: '/btw',
       ctaPrompt: '/btw What is the quickest way to check my open P0 action items without interrupting my active thread?',
-    },
-    {
-      id: 'wv-2026-12-25-fri-weekly-impact',
-      daySlot: 'FRI',
-      publishDate: '2026-12-25',
-      pill: "What's New",
-      badge: 'Friday Recipe \u00B7 Year-End Impact',
-      title: 'Capture Your Year-End Impact Ledger',
-      summary:
-        'Roll up completed action items and initiative milestones from your WV workspace memory into a 3-altitude summary for 1:1s, QBRs, and annual reviews.',
-      ctaLabel: 'Try /weekly-impact \u2192',
-      ctaTitle: '/weekly-impact',
-      ctaPrompt:
-        '/weekly-impact Generate my 3-altitude year-end accomplishment summary from my West Virginia workspace memory and update my impact ledger.',
     },
     {
       id: 'wv-2026-12-28-daily-brief',
@@ -135,6 +135,129 @@
       ctaTitle: '/orchestrator-guide',
       ctaPrompt:
         '/orchestrator-guide Show me when to pick Orchestrator mode vs standalone models and give me a reusable prompt pattern.',
+    },
+    {
+      id: 'wv-2027-01-04-mon-meeting-notes',
+      daySlot: 'MON',
+      publishDate: '2027-01-04',
+      pill: "What's New",
+      badge: 'Monday Skill Drop \u00B7 /meeting-notes',
+      title: 'Turn Meeting Transcripts Into Tracked Action Items',
+      summary:
+        'Compact raw transcripts, Teams summaries, or Gemini Meet Notes into your WV workspace memory, extract owner-tagged tasks into action_items.md, and refresh stakeholder touch dates.',
+      ctaLabel: 'Try /meeting-notes \u2192',
+      ctaTitle: '/meeting-notes',
+      ctaPrompt:
+        '/meeting-notes Compact my latest agency meeting notes into workspace memory and extract owner-tagged action items.',
+    },
+    {
+      id: 'wv-2027-01-06-wed-plan',
+      daySlot: 'WED',
+      publishDate: '2027-01-06',
+      pill: "What's New",
+      badge: 'Wednesday Tip \u00B7 /plan',
+      title: 'Map Out Complex Tasks Before Running With /plan',
+      summary:
+        'Built into Antigravity Desktop with no install required. Start multi-step deliverables with /plan so you can review the steps and assumptions before any edits or runs happen.',
+      ctaLabel: 'Try /plan \u2192',
+      ctaTitle: '/plan',
+      ctaPrompt: '/plan Break down my next agency deliverable into clear, reviewable steps before making changes.',
+    },
+    {
+      id: 'wv-2027-01-08-fri-dashboard',
+      daySlot: 'FRI',
+      publishDate: '2027-01-08',
+      pill: "What's New",
+      badge: 'Friday Recipe \u00B7 /wv-dashboard',
+      title: 'Build Serverless Executive KPI Dashboards',
+      summary:
+        'Generate interactive West Virginia-branded KPI dashboards that render visually inside WV Preview with 1-click Chrome/Edge standalone HTML download and zero local servers.',
+      ctaLabel: 'Try /wv-dashboard \u2192',
+      ctaTitle: '/wv-dashboard',
+      ctaPrompt:
+        '/wv-dashboard Help me design an interactive serverless West Virginia KPI dashboard with a rendered Side Pane preview.',
+    },
+    {
+      id: 'wv-2027-01-11-mon-foia-expert',
+      daySlot: 'MON',
+      publishDate: '2027-01-11',
+      pill: "What's New",
+      badge: 'Monday Skill Drop \u00B7 /foia-expert',
+      title: 'Draft Compliant FOIA Queries & Vaughn Indexes',
+      summary:
+        'Formulate multi-corpus Vault and Purview discovery queries and review statutory segregability redactions under W. Va. Code 29B-1-4 and Federal FOIA with a 4-part Vaughn Index.',
+      ctaLabel: 'Try /foia-expert \u2192',
+      ctaTitle: '/foia-expert',
+      ctaPrompt:
+        '/foia-expert Help me structure compliant public records search queries and a W. Va. Code 29B-1-4 segregability checklist.',
+    },
+    {
+      id: 'wv-2027-01-13-wed-grill-me',
+      daySlot: 'WED',
+      publishDate: '2027-01-13',
+      pill: "What's New",
+      badge: 'Wednesday Tip \u00B7 /grill-me',
+      title: 'Pressure-Test Designs & Memos With /grill-me',
+      summary:
+        'Built into Antigravity Desktop. Run /grill-me before sending a high-stakes memo or policy proposal to get sharp, one-at-a-time questions that surface hidden gaps early.',
+      ctaLabel: 'Try /grill-me \u2192',
+      ctaTitle: '/grill-me',
+      ctaPrompt: '/grill-me Help me pressure-test my upcoming agency proposal one focused question at a time.',
+    },
+    {
+      id: 'wv-2027-01-15-fri-token-usage',
+      daySlot: 'FRI',
+      publishDate: '2027-01-15',
+      pill: "What's New",
+      badge: 'Friday Enablement \u00B7 /token-usage',
+      title: 'Inspect Token Burn & Save Weekly Quota',
+      summary:
+        'Scan your local 5-hour, 7-day, and all-time token consumption, render an interactive Side Pane breakdown, and get concrete /compact and Orchestrator recommendations.',
+      ctaLabel: 'Try /token-usage \u2192',
+      ctaTitle: '/token-usage',
+      ctaPrompt:
+        '/token-usage Analyze my recent Antigravity token consumption and show me the top ways to reduce quota burn.',
+    },
+    {
+      id: 'wv-2027-01-18-mon-procurement',
+      daySlot: 'MON',
+      publishDate: '2027-01-18',
+      pill: "What's New",
+      badge: 'Monday Skill Drop \u00B7 /legal-procurement-review',
+      title: 'Score Vendor Contracts & SOWs With a 1:3:9 Matrix',
+      summary:
+        'Check SaaS/AI agreements, SOWs, and RFPs against West Virginia public-sector guardrails (sovereign immunity, non-appropriation, public records openness, and AI training opt-outs).',
+      ctaLabel: 'Try /legal-procurement-review \u2192',
+      ctaTitle: '/legal-procurement-review',
+      ctaPrompt:
+        '/legal-procurement-review Review this vendor contract or SOW against West Virginia public-sector guardrails with a 1:3:9 risk scorecard.',
+    },
+    {
+      id: 'wv-2027-01-20-wed-automation',
+      daySlot: 'WED',
+      publishDate: '2027-01-20',
+      pill: "What's New",
+      badge: 'Wednesday Tip \u00B7 /automation',
+      title: 'Schedule Recurring Briefings With /automation',
+      summary:
+        'Built into Antigravity Desktop. Set up an opt-in recurring schedule (like a Monday morning brief or Friday closeout summary) that stays under your local control.',
+      ctaLabel: 'Try /automation \u2192',
+      ctaTitle: '/automation',
+      ctaPrompt: '/automation Help me design or review a scheduled background automation for my weekly workflow.',
+    },
+    {
+      id: 'wv-2027-01-22-fri-deep-research',
+      daySlot: 'FRI',
+      publishDate: '2027-01-22',
+      pill: "What's New",
+      badge: 'Friday Recipe \u00B7 /deep-research',
+      title: 'Run Parallel Multi-Agent Research With Citations',
+      summary:
+        'Fan out parallel subagents to survey regulations, compare agency benchmarks, and synthesize an executive-ready cited report in minutes.',
+      ctaLabel: 'Try /deep-research \u2192',
+      ctaTitle: '/deep-research',
+      ctaPrompt:
+        '/deep-research Conduct a multi-angle cited research brief comparing options, risks, and implementation trade-offs.',
     },
   ];
 
