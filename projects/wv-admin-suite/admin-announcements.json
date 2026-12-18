@@ -1,9 +1,19 @@
 {
   "suite": "wv-admin-suite",
-  "version": "1.7.3",
-  "releaseTag": "wv-admin-v1.7.3",
-  "updatedAt": "2026-12-18T16:00:00Z",
+  "version": "1.7.4",
+  "releaseTag": "wv-admin-v1.7.4",
+  "updatedAt": "2026-12-18T17:30:00Z",
   "announcements": [
+    {
+      "id": "ann-v1-7-4",
+      "date": "2026-12-18",
+      "kind": "Release",
+      "badge": "NEW",
+      "title": "WV Admin Center v1.7.4 - Date-Aware M-W-F Admin Banner Schedule (Through Jan 8, 2027)",
+      "body": "Upgrades the top M-W-F What's New banner to auto-rotate by local calendar date across 4 weeks through Jan 8, 2027 — spotlighting Browser-Only Cloud Run + IAP Dashboards (/admin-deploy-dashboards) today and next Monday alongside Spend-Cap v2, MDM Policy, IAM Drift Audit, Model Lifecycle, Entra WIF, and SharePoint Pre-Flight.",
+      "targetTab": "playbooks",
+      "playbookId": "admin-deploy-dashboards"
+    },
     {
       "id": "ann-v1-7-3",
       "date": "2026-12-18",
