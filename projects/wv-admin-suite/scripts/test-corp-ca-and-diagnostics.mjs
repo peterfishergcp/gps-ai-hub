@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Unit, Local HTTP CONNECT Proxy & FakeNode DOM Tests for WV Admin Center v1.7.3:
+ * Unit, Local HTTP CONNECT Proxy & FakeNode DOM Tests for WV Admin Center v1.7.4:
  *  - Corporate Root CA trust loader (NODE_EXTRA_CA_CERTS, SSL_CERT_FILE, CURL_CA_BUNDLE, .corp-ca.pem, C:\ProgramData\Google\corp-ca.pem; symlink & oversize guards)
  *  - HTTPS_PROXY / NO_PROXY resolution & CONNECT tunnel + TLS >= 1.2 upgrade path
  *  - Windows gcloud.cmd path resolution (%USERPROFILE%\g\google-cloud-sdk\bin & %LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin) with shell: false
@@ -424,12 +424,12 @@ async function runTokenDiagnosticsAndDomTests(docs, pooled) {
           ok: true,
           json: async () => ({
             ok: true,
-            suite: { name: 'WV Admin Center', version: '1.7.3', releaseTag: 'wv-admin-v1.7.3', watermarkId: 'PF-WV-ADMIN' },
+            suite: { name: 'WV Admin Center', version: '1.7.4', releaseTag: 'wv-admin-v1.7.4', watermarkId: 'PF-WV-ADMIN' },
             config: { projectId: 'wv-eval-proj-123', region: 'us-east4', recentProjects: ['wv-eval-proj-123'] },
             corpCa: { loadedFiles: [{ path: '/mock/.corp-ca.pem', certs: 1 }], rejectedFiles: [], extraCertCount: 1 },
             prefs: {},
             gcloud: { configs: [] },
-            whatsNew: { id: 'wv-admin-2026-12-18-v1-7-3', badge: 'NEW', title: 'v1.7.3', body: 'Browser-Only Cloud Run + IAP Dashboards', ctaLabel: 'Deploy ->', targetTab: 'playbooks', playbookId: 'admin-deploy-dashboards' },
+            whatsNew: { id: 'wv-admin-2026-12-18-v1-7-4', badge: 'NEW', title: 'v1.7.4', body: 'Browser-Only Cloud Run + IAP Dashboards', ctaLabel: 'Deploy ->', targetTab: 'playbooks', playbookId: 'admin-deploy-dashboards' },
             snapshot: {
               projectId: 'wv-eval-proj-123',
               sampleData: false,

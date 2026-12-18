@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.7.3 (Strict Safe DOM Construction, Browser-Only Cloud Run + IAP Dashboards, Corp CA Trust & HTTPS_PROXY, Windows gcloud.cmd Hardening, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
+// WV Admin Center Frontend v1.7.4 (Strict Safe DOM Construction, Browser-Only Cloud Run + IAP Dashboards, Corp CA Trust & HTTPS_PROXY, Windows gcloud.cmd Hardening, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
 (function () {
   'use strict';
 
@@ -31,7 +31,7 @@
   let CONFIRM_PLAYBOOK_ID = null;
   let LAYER3_OPEN = false;
   let IMPORT_OPEN = false;
-  let selectedDropDay = 'MON';
+  let selectedDropDay = '';
 
   // Ask Clawy & Vertex AI Gemini Live state
   let adminClawyDrawerOpen = false;
@@ -60,41 +60,195 @@
   const LIVE_VOICES = ['Kore', 'Aoede', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Zephyr'];
 
   const WV_ADMIN_MWF_DROPS = [
+    // Week 1 (Dec 14-20, 2026 — Active Fri Dec 18 spotlights v1.7.4 Browser-Only Cloud Run + IAP Dashboards!)
     {
-      id: 'wv-admin-2026-12-13-v1-7-0',
+      id: 'wv-admin-2026-12-14-mdm',
       daySlot: 'MON',
+      publishDate: '2026-12-14',
       pill: "What's New",
       badge: 'Monday Admin Drop \u00B7 /admin-mdm-policy',
       title: 'Antigravity GA MDM Policy Builder (admin_settings.json)',
       summary:
-        'Design & export fail-closed admin_settings.json policies (block personal Gmail, pin WIF & GCP project, Marketplace Lock preset, Metadata-only logging protection) in the new MDM Policy tab.',
+        'Design & export fail-closed admin_settings.json policies (block personal Gmail, pin WIF & GCP project, Marketplace Lock preset, Metadata-only logging protection) in the MDM Policy tab.',
       ctaLabel: 'Open MDM Policy \u2192',
       targetTab: 'mdm',
       playbookId: '',
     },
     {
-      id: 'wv-admin-2026-12-09-wed-models',
+      id: 'wv-admin-2026-12-16-spend-caps',
       daySlot: 'WED',
+      publishDate: '2026-12-16',
       pill: "What's New",
-      badge: 'Wednesday Tip \u00B7 /admin-model-lifecycle',
-      title: 'Audit Active Agents Before Disabling Models',
+      badge: 'Wednesday Release \u00B7 Spend-Cap v2',
+      title: 'Spend-Cap v2 & Live Org Pooled WTU Clock (ratev2)',
       summary:
-        'Run the Cloud Trace _AllSpans SQL report before retiring Gemini models in Feature Management so pinned agency workflows keep running.',
-      ctaLabel: 'Try /admin-model-lifecycle \u2192',
-      playbookId: 'admin-model-lifecycle',
+        'Track weekly 7-day pooled WTU countdowns, Pacific Time billing cycles, verified Model Garden pricing fallback, GCDS exclusion checks, and opt-in IAP unblock.',
+      ctaLabel: 'Open Tokenomics \u2192',
+      targetTab: 'tokenomics',
+      playbookId: '',
     },
     {
-      id: 'wv-admin-2026-12-11-fri-bootstrap',
+      id: 'wv-admin-2026-12-18-browser-dashboards',
       daySlot: 'FRI',
+      publishDate: '2026-12-18',
+      pill: "What's New",
+      badge: 'New Playbook \u00B7 /admin-deploy-dashboards',
+      title: 'Browser-Only Cloud Run + IAP Dashboards (Zero Local gcloud)',
+      summary:
+        'Deploy the bundled zero-dependency read-only Admin Dashboards web app behind IAP (admin-dashboards-ro SA with roles/viewer + serviceUsageConsumer only) so IT Admins get live dashboards in Chrome/Edge.',
+      ctaLabel: 'Deploy Browser Dashboard \u2192',
+      targetTab: '',
+      playbookId: 'admin-deploy-dashboards',
+    },
+    // Week 2 (Dec 21-27, 2026)
+    {
+      id: 'wv-admin-2026-12-21-browser-dashboards',
+      daySlot: 'MON',
+      publishDate: '2026-12-21',
+      pill: "What's New",
+      badge: 'Monday Admin Drop \u00B7 /admin-deploy-dashboards',
+      title: 'Launch Browser-Only Admin Dashboards Behind IAP',
+      summary:
+        'Skip Windows proxy, CA, and local CLI friction: deploy the bundled Cloud Run + IAP dashboard app with live ratev2 WTU clocks, Spend-Cap v2 telemetry, and a dedicated read-only SA.',
+      ctaLabel: 'Deploy Browser Dashboard \u2192',
+      targetTab: '',
+      playbookId: 'admin-deploy-dashboards',
+    },
+    {
+      id: 'wv-admin-2026-12-23-iam-audit',
+      daySlot: 'WED',
+      publishDate: '2026-12-23',
+      pill: "What's New",
+      badge: 'Wednesday Security \u00B7 /admin-iam-drift-audit',
+      title: 'Run Your Year-End 5-Point IAM & Cloud Run Drift Audit',
+      summary:
+        'Verify zero roles/owner or roles/editor drift, zero default Compute SAs, zero SA JSON keys, and zero unauthenticated Cloud Run services before the holiday break.',
+      ctaLabel: 'Try /admin-iam-drift-audit \u2192',
+      targetTab: '',
+      playbookId: 'admin-iam-drift-audit',
+    },
+    {
+      id: 'wv-admin-2026-12-25-model-lifecycle',
+      daySlot: 'FRI',
+      publishDate: '2026-12-25',
+      pill: "What's New",
+      badge: 'Friday Governance \u00B7 /admin-model-lifecycle',
+      title: 'Audit Active Agents Before Disabling Gemini Models',
+      summary:
+        'Run the read-only Cloud Trace _AllSpans SQL report before retiring Gemini models in Feature Management so pinned agency workflows keep running.',
+      ctaLabel: 'Try /admin-model-lifecycle \u2192',
+      targetTab: '',
+      playbookId: 'admin-model-lifecycle',
+    },
+    // Week 3 (Dec 28, 2026 - Jan 3, 2027)
+    {
+      id: 'wv-admin-2026-12-28-adoption',
+      daySlot: 'MON',
+      publishDate: '2026-12-28',
+      pill: "What's New",
+      badge: 'Monday Analytics \u00B7 /admin-adoption-dashboard',
+      title: 'Export Year-End Seat Activation & Adoption Snapshot',
+      summary:
+        'Pull read-only Provisioned -> Active -> MAU funnels, Cloud Run IAP inventory, and _AllSpans model usage into an executive zero-clipping HTML report.',
+      ctaLabel: 'Try /admin-adoption-dashboard \u2192',
+      targetTab: '',
+      playbookId: 'admin-adoption-dashboard',
+    },
+    {
+      id: 'wv-admin-2026-12-30-wif-entra',
+      daySlot: 'WED',
+      publishDate: '2026-12-30',
+      pill: "What's New",
+      badge: 'Wednesday Identity \u00B7 /admin-wif-entra-setup',
+      title: 'Verify 1-Provider Entra ID WIF Pool & IAP Error 701 Guard',
+      summary:
+        'Confirm dedicated 1-provider Microsoft Entra ID WIF pools, Authorization Code flow via Secret Manager, lowercase subject mapping, and >200-group protection.',
+      ctaLabel: 'Try /admin-wif-entra-setup \u2192',
+      targetTab: '',
+      playbookId: 'admin-wif-entra-setup',
+    },
+    {
+      id: 'wv-admin-2027-01-01-bootstrap',
+      daySlot: 'FRI',
+      publishDate: '2027-01-01',
       pill: "What's New",
       badge: 'Friday Setup \u00B7 /admin-project-bootstrap',
       title: 'Dry-Run Least-Privilege Cloud Run + IAP Setup',
       summary:
         'Generate sanitized dry-run + rollback provisioning commands for wvapp-runtime SA and deployer Security Groups (pauses before mutations).',
       ctaLabel: 'Try /admin-project-bootstrap \u2192',
+      targetTab: '',
       playbookId: 'admin-project-bootstrap',
     },
+    // Week 4 (Jan 4-10, 2027)
+    {
+      id: 'wv-admin-2027-01-04-sharepoint',
+      daySlot: 'MON',
+      publishDate: '2027-01-04',
+      pill: "What's New",
+      badge: 'Monday Connector \u00B7 /admin-sharepoint-preflight',
+      title: 'Run Day-0 SharePoint Nested Subsite & Sites.Selected Check',
+      summary:
+        'Generate the 100% read-only Windows PowerShell pre-flight script to audit nested SPWeb subsites, BaseTemplates, and Read-first Sites.Selected roles.',
+      ctaLabel: 'Try /admin-sharepoint-preflight \u2192',
+      targetTab: '',
+      playbookId: 'admin-sharepoint-preflight',
+    },
+    {
+      id: 'wv-admin-2027-01-06-jan-caps',
+      daySlot: 'WED',
+      publishDate: '2027-01-06',
+      pill: "What's New",
+      badge: 'Wednesday FinOps \u00B7 /admin-user-spend-caps',
+      title: 'Review January PT Billing Cycle & Weekly WTU Pool Caps',
+      summary:
+        'Confirm your 2027-01 Pacific Time billing cycle rolled over cleanly, inspect live ratev2 7-day WTU pools, and verify GCDS exclusion rules on deny groups.',
+      ctaLabel: 'Try /admin-user-spend-caps \u2192',
+      targetTab: '',
+      playbookId: 'admin-user-spend-caps',
+    },
+    {
+      id: 'wv-admin-2027-01-08-sync',
+      daySlot: 'FRI',
+      publishDate: '2027-01-08',
+      pill: "What's New",
+      badge: 'Friday Maintenance \u00B7 /wv-admin-update',
+      title: 'Keep WV Admin Center Synced in <1s via SHA-256',
+      summary:
+        'Run a path-confined dry-run check against the latest pinned release tag over HTTPS 443 while preserving admin_audit_log.md, configs, and snapshots.',
+      ctaLabel: 'Try /wv-admin-update \u2192',
+      targetTab: '',
+      playbookId: 'wv-admin-update',
+    },
   ];
+
+  function toLocalIsoDate(d) {
+    const dt = d instanceof Date ? d : new Date(d || Date.now());
+    const safe = Number.isNaN(dt.getTime()) ? new Date() : dt;
+    const y = safe.getFullYear();
+    const m = String(safe.getMonth() + 1).padStart(2, '0');
+    const day = String(safe.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function mondayWeekKey(isoDateStr) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDateStr || ''));
+    if (!m) return 'default';
+    const local = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const diffToMon = (local.getDay() + 6) % 7;
+    local.setDate(local.getDate() - diffToMon);
+    return toLocalIsoDate(local);
+  }
+
+  function resolveAdminMwfCohort(nowDate) {
+    const todayIso = toLocalIsoDate(nowDate);
+    const sorted = WV_ADMIN_MWF_DROPS.slice().sort((a, b) => String(a.publishDate).localeCompare(String(b.publishDate)));
+    const eligible = sorted.filter((d) => d.publishDate <= todayIso);
+    const autoActive = eligible.length ? eligible[eligible.length - 1] : sorted[0];
+    const weekKey = mondayWeekKey(autoActive.publishDate);
+    const weekDrops = sorted.filter((d) => mondayWeekKey(d.publishDate) === weekKey);
+    return { autoActive, weekDrops: weekDrops.length ? weekDrops : sorted.slice(0, 3) };
+  }
 
   // Interactive Tokenomics estimator state (initialized from active project snapshot)
   let SIM = { seats: 1558, activePct: 28, pupm: 30, cloudFloor: 3500, softCap: 35 };
@@ -1166,13 +1320,14 @@
   function buildWhatsNewBanner() {
     const wn = STATE && STATE.whatsNew;
     if (!wn || !wn.id) return null;
+    const { autoActive, weekDrops } = resolveAdminMwfCohort(new Date());
     const dismissedId = (STATE && STATE.prefs && STATE.prefs.dismissedWhatsNewId) || '';
-    if (dismissedId === wn.id) {
+    if (!selectedDropDay && (dismissedId === autoActive.id || dismissedId === wn.id)) {
       return el('div', { className: 'whats-new-restore-row' }, [
         el('button', {
           type: 'button',
           className: 'btn btn-ghost btn-sm',
-          text: "Show What's New (" + wn.badge + ')',
+          text: "Show What's New (" + autoActive.badge + ')',
           onClick: async () => {
             STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: '' };
             render();
@@ -1186,8 +1341,8 @@
       ]);
     }
 
-    const active = WV_ADMIN_MWF_DROPS.find((d) => d.daySlot === selectedDropDay) || WV_ADMIN_MWF_DROPS[0];
-    const dayPills = WV_ADMIN_MWF_DROPS.map((drop) =>
+    const active = (selectedDropDay && weekDrops.find((d) => d.daySlot === selectedDropDay)) || autoActive;
+    const dayPills = weekDrops.map((drop) =>
       el('button', {
         type: 'button',
         className: 'day-pill' + (active.daySlot === drop.daySlot ? ' active' : ''),
@@ -1222,15 +1377,16 @@
         className: 'btn btn-ghost btn-sm',
         id: 'btn-dismiss-whats-new',
         'data-cta': 'bulletin-dismiss',
-        title: "Dismiss What's New alert until the next release drop",
+        title: "Dismiss What's New alert until the next scheduled drop",
         text: 'Dismiss \u00D7',
         onClick: async () => {
-          STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: wn.id };
+          selectedDropDay = '';
+          STATE.prefs = { ...(STATE.prefs || {}), dismissedWhatsNewId: autoActive.id };
           render();
           await fetch('/api/prefs/whats-new', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ dismissedWhatsNewId: wn.id })
+            body: JSON.stringify({ dismissedWhatsNewId: autoActive.id })
           }).catch(() => {});
         }
       })
@@ -1293,7 +1449,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.3') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.4') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
