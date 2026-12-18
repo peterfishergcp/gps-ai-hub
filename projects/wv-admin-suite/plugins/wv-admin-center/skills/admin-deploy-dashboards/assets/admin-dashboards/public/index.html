@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud Admin Dashboards · Governance, Security &amp; Tokenomics</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="shieldBg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0E4F82" />
+              <stop offset="55%" stop-color="#053254" />
+              <stop offset="100%" stop-color="#021D33" />
+            </linearGradient>
+            <linearGradient id="shieldRim" x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#F2CE7E" />
+              <stop offset="50%" stop-color="#D5A245" />
+              <stop offset="100%" stop-color="#A6741D" />
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="15" fill="url(#shieldBg)" />
+          <path d="M32 7L52 15.5V31.5C52 44.8 43.2 54.4 32 58.2C20.8 54.4 12 44.8 12 31.5V15.5L32 7Z" fill="#08385E" stroke="url(#shieldRim)" stroke-width="2.6" stroke-linejoin="round" />
+          <path d="M32 10.5L48.5 17.5V31.3C48.5 42.3 41.2 50.6 32 54.2V10.5Z" fill="#FFFFFF" fill-opacity="0.08" />
+          <circle cx="32" cy="31" r="11" stroke="#D5A245" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 2.5" />
+          <path d="M32 19L35.2 27.8L44 31L35.2 34.2L32 43L28.8 34.2L20 31L28.8 27.8L32 19Z" fill="#FFFFFF" />
+          <circle cx="32" cy="31" r="3" fill="#D5A245" />
+        </svg>
+        <div class="brand-copy">
+          <h1 class="brand-title">Cloud Admin Dashboards</h1>
+          <p class="brand-sub" id="header-sub">Keyless Read-Only Cloud Run · Governance, Security &amp; Tokenomics</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions no-print">
+        <span class="badge badge-blue hidden" id="iap-user-badge"></span>
+        <form class="project-form" id="project-form" novalidate>
+          <label class="sr-only" for="project-input">GCP Project ID</label>
+          <input
+            id="project-input"
+            class="input project-input"
+            type="text"
+            placeholder="gcp-project-id"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="GCP Project ID"
+          />
+          <label class="sr-only" for="window-select">Time Window</label>
+          <select id="window-select" class="select window-select" aria-label="Telemetry time window">
+            <option value="7">Last 7d</option>
+            <option value="30" selected>Last 30d</option>
+            <option value="90">Last 90d</option>
+          </select>
+          <button type="submit" id="btn-refresh" class="btn btn-primary">Refresh Live</button>
+        </form>
+        <button type="button" id="btn-mask-emails" class="btn btn-sm" title="Mask user emails for screen-sharing or PDF export">Mask Emails</button>
+        <button type="button" id="btn-export-json" class="btn btn-sm" title="Download live telemetry JSON snapshot">Export JSON</button>
+        <button type="button" id="btn-print" class="btn btn-sm" title="Print or save dashboard as PDF">Print / PDF</button>
+        <button type="button" id="btn-theme" class="icon-btn" title="Toggle light or dark theme" aria-label="Toggle theme">&#9680;</button>
+      </div>
+    </header>
+
+    <nav class="tabs no-print" role="tablist" aria-label="Dashboard sections" id="main-tabs">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="adoption" type="button">Adoption &amp; Rollout</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="devtools" type="button">Developer Tools &amp; Metrics</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="spend" type="button">Usage &amp; Spend</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="users" type="button">Managed Users</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="datastores" type="button">Data Stores</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="security" type="button">Security &amp; IAM</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="tokenomics" type="button">Tokenomics</button>
+    </nav>
+
+    <div class="status-banner-wrap">
+      <div class="status-strip" id="telemetry-strip" aria-live="polite"></div>
+      <div class="error-banner hidden" id="error-banner" role="alert"></div>
+    </div>
+
+    <main class="content" id="view-root" aria-live="polite"></main>
+
+    <footer class="app-footer">
+      <span id="footer-meta">Read-Only Cloud Run Telemetry · Keyless Metadata Auth · 1 GB BigQuery Cap</span>
+      <span>Metadata-only logging (no prompts, code or responses; includes each user's email)</span>
+    </footer>
+  </div>
+
+  <div id="modal-root" class="no-print"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

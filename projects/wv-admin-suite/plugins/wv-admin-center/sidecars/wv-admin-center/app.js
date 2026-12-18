@@ -1,4 +1,4 @@
-// WV Admin Center Frontend v1.7.2 (Strict Safe DOM Construction, Corp CA Trust & HTTPS_PROXY, Windows gcloud.cmd Hardening, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
+// WV Admin Center Frontend v1.7.3 (Strict Safe DOM Construction, Browser-Only Cloud Run + IAP Dashboards, Corp CA Trust & HTTPS_PROXY, Windows gcloud.cmd Hardening, Frosted Playbooks, Clawy + Live, Live Per-User Tokenomics, Server-Side User Caps & MDM Policy Builder)
 (function () {
   'use strict';
 
@@ -1073,7 +1073,7 @@
         el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Close', onClick: () => { CORP_CA_HELP_OPEN = false; render(); } })
       ]),
       el('div', { className: 'hub-notice', text: '1. Root CA PEM: Place your agency proxy Root CA at ~/.gemini/config/.corp-ca.pem (macOS/Linux) or C:\\ProgramData\\Google\\corp-ca.pem (Windows), or set NODE_EXTRA_CA_CERTS / SSL_CERT_FILE / CURL_CA_BUNDLE. HTTPS_PROXY and NO_PROXY are honored automatically.' }),
-      el('div', { className: 'hub-notice', style: 'margin-top:6px;', text: '2. Zero-Workstation-Setup Option: For locked-down Windows laptops where IT does not want gcloud installed locally, deploy the read-only Admin Dashboards web app on Cloud Run + IAP (single corporate browser URL, zero local gcloud/Python/OAuth setup).' })
+      el('div', { className: 'hub-notice', style: 'margin-top:6px;', text: '2. Zero-Workstation-Setup Option: For locked-down Windows laptops where IT does not want gcloud installed locally, run /admin-deploy-dashboards to deploy the bundled read-only Admin Dashboards web app on Cloud Run + IAP (single corporate browser URL, zero local gcloud/Python/OAuth setup).' })
     ]);
   }
 
@@ -1293,7 +1293,7 @@
           el('span', { className: 'wv-hero-accent', text: 'West Virginia.' })
         ])
       ]),
-      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.2') })
+      el('span', { className: 'wv-count-pill wv-hero-count', text: 'v' + ((STATE && STATE.suite && STATE.suite.version) || '1.7.3') })
     ]));
 
     // Honest Computed KPI Strip (no static green posture claim before audit)
@@ -1921,6 +1921,7 @@
           el('button', liveBtnAttrs),
           el('button', { id: 'btn-corp-ca-help', type: 'button', className: 'btn btn-sm', text: CORP_CA_HELP_OPEN ? 'Close Corp CA / Network' : 'Corp CA & Proxy Info', onClick: () => { CORP_CA_HELP_OPEN = !CORP_CA_HELP_OPEN; render(); } }),
           el('button', { id: 'btn-setup-live-telemetry', type: 'button', className: 'btn btn-sky btn-sm', 'data-cta': 'dashboards-setup-live-telemetry', text: 'Set Up Live Telemetry \u2192', onClick: () => runInAgent(buildLiveSetupPrompt()) }),
+          el('button', { id: 'btn-deploy-browser-dashboard', type: 'button', className: 'btn btn-sm', 'data-cta': 'dashboards-deploy-browser-app', text: 'Deploy Browser Dashboard \u2192', onClick: () => runInAgent('/admin-deploy-dashboards Run read-only discovery for project <YOUR_PROJECT_ID> (region <YOUR_REGION>) and print the dry-run Cloud Run + IAP deployment plan and rollback commands from assets/admin-dashboards/README.md (do NOT execute mutations until I confirm).') }),
           el('button', { id: 'btn-import-json', type: 'button', className: 'btn btn-sm', text: IMPORT_OPEN ? 'Close Import' : 'Import JSON', onClick: () => { IMPORT_OPEN = !IMPORT_OPEN; render(); } }),
           el('button', { id: 'btn-deep-audit', type: 'button', className: 'btn btn-sky btn-sm', text: 'Deep Audit via Agent \u2192', onClick: () => runInAgent('/admin-adoption-dashboard Collect deep read-only adoption, Cloud Billing export, Org Policies, SA keys, and SharePoint ACL telemetry for project <YOUR_PROJECT_ID> and write the verified JSON snapshot directly to ~/.gemini/antigravity/plugin_data/wv-admin/snapshots/<YOUR_PROJECT_ID>.json.') }),
           el('button', { id: 'printViewBtn', type: 'button', className: 'btn btn-sm', text: 'Print / Save as PDF', onClick: triggerPrint }),
@@ -1953,6 +1954,7 @@
         }));
       }
       errBtns.push(el('button', { type: 'button', id: 'btn-error-setup-live-telemetry', className: 'btn btn-sky btn-sm', 'data-cta': 'dashboards-error-setup-live-telemetry', text: 'Set Up Live Telemetry \u2192', onClick: () => runInAgent(buildLiveSetupPrompt()) }));
+      errBtns.push(el('button', { type: 'button', id: 'btn-error-deploy-browser-dashboard', className: 'btn btn-sm', 'data-cta': 'dashboards-error-deploy-browser-app', text: 'Deploy Browser Dashboard \u2192', onClick: () => runInAgent('/admin-deploy-dashboards Run read-only discovery for project <YOUR_PROJECT_ID> (region <YOUR_REGION>) and print the dry-run Cloud Run + IAP deployment plan and rollback commands from assets/admin-dashboards/README.md (do NOT execute mutations until I confirm).') }));
       errBtns.push(el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: 'Dismiss', onClick: () => { LIVE_ERROR = ''; LIVE_ERROR_KIND = ''; render(); } }));
       toolbarCard.appendChild(el('div', { className: 'notice-box', id: 'live-error-banner', style: 'margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;' }, [
         el('div', null, [
