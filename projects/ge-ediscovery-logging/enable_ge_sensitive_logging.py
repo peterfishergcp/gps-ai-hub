@@ -118,6 +118,12 @@ def _list_paginated_items(base_url: str, token: str, list_key: str) -> list[dict
     return items
 
 
+OBSERVABILITY_UPDATE_MASK = (
+    "observability_config.observability_enabled,"
+    "observability_config.sensitive_logging_enabled"
+)
+
+
 def enable_agent_sensitive_logging(token: str, loc: str, prefix: str, engine_id: str) -> int:
     """Enables observabilityConfig (observabilityEnabled=true, sensitiveLoggingEnabled=true) on all custom Agents in an Engine."""
     agents_url = (
@@ -139,11 +145,16 @@ def enable_agent_sensitive_logging(token: str, loc: str, prefix: str, engine_id:
         ag_display = ag.get("displayName", ag_id)
         ag_desc = ag.get("description", ag_display)
         before_obs = ag.get("observabilityConfig", {})
+        if before_obs.get("observabilityEnabled") is True and before_obs.get("sensitiveLoggingEnabled") is True:
+            agents_updated += 1
+            print(f"    -> Agent '{ag_display}' ({ag_id}): Already Enabled ({json.dumps(before_obs)})")
+            continue
 
         patch_url = (
             f"https://{prefix}discoveryengine.googleapis.com/v1alpha/"
             f"projects/{PROJECT_ID}/locations/{loc}/collections/default_collection/"
-            f"engines/{engine_id}/assistants/default_assistant/agents/{ag_id}?updateMask=observabilityConfig"
+            f"engines/{engine_id}/assistants/default_assistant/agents/{ag_id}"
+            f"?updateMask={OBSERVABILITY_UPDATE_MASK}"
         )
         patch_body = json.dumps({
             "name": f"projects/{PROJECT_ID}/locations/{loc}/collections/default_collection/engines/{engine_id}/assistants/default_assistant/agents/{ag_id}",
@@ -278,11 +289,18 @@ def main() -> None:
             engine_id = full_name.split("/")[-1]
             display_name = eng.get("displayName", engine_id)
             before_cfg = eng.get("observabilityConfig", {})
+            if before_cfg.get("observabilityEnabled") is True and before_cfg.get("sensitiveLoggingEnabled") is True:
+                total_updated += 1
+                print(f"\n  App Display Name : {display_name}")
+                print(f"  Engine ID        : {engine_id}")
+                print(f"  Status           : Already Enabled ({json.dumps(before_cfg)})")
+                total_agents_updated += enable_agent_sensitive_logging(token, loc, prefix, engine_id)
+                continue
 
             patch_url = (
                 f"https://{prefix}discoveryengine.googleapis.com/v1alpha/"
                 f"projects/{PROJECT_ID}/locations/{loc}/collections/default_collection/"
-                f"engines/{engine_id}?updateMask=observabilityConfig"
+                f"engines/{engine_id}?updateMask={OBSERVABILITY_UPDATE_MASK}"
             )
             patch_body = json.dumps({
                 "observabilityConfig": {
