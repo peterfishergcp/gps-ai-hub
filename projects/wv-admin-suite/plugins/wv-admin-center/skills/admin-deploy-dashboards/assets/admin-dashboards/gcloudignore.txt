@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+*credentials*.json
+*.pem
+*.key
+*.log
+node_modules
+test
+README.md
+.DS_Store

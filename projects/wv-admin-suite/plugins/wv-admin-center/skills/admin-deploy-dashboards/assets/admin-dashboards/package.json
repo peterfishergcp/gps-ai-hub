@@ -1,0 +1,14 @@
+{
+  "name": "admin-dashboards-cloudrun",
+  "version": "1.0.0",
+  "description": "Zero-dependency browser-only Cloud Run Admin Dashboards for read-only GCP governance, security posture, and tokenomics.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

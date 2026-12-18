@@ -1,9 +1,19 @@
 {
   "suite": "wv-admin-suite",
-  "version": "1.7.2",
-  "releaseTag": "wv-admin-v1.7.2",
-  "updatedAt": "2026-12-17T22:05:00Z",
+  "version": "1.7.3",
+  "releaseTag": "wv-admin-v1.7.3",
+  "updatedAt": "2026-12-18T16:00:00Z",
   "announcements": [
+    {
+      "id": "ann-v1-7-3",
+      "date": "2026-12-18",
+      "kind": "Release",
+      "badge": "NEW",
+      "title": "WV Admin Center v1.7.3 - Browser-Only Cloud Run + IAP Dashboards (/admin-deploy-dashboards)",
+      "body": "Bundles the zero-dependency read-only Admin Dashboards Cloud Run + IAP web app (dedicated admin-dashboards-ro SA with roles/viewer + serviceUsageConsumer only, live ratev2 7-day WTU clocks, Spend-Cap v2 PT telemetry, and aligned opt-in POST /admin/unblock) so IT Admins can open live dashboards in Chrome/Edge with zero local gcloud or proxy setup.",
+      "targetTab": "playbooks",
+      "playbookId": "admin-deploy-dashboards"
+    },
     {
       "id": "ann-v1-7-2",
       "date": "2026-12-17",

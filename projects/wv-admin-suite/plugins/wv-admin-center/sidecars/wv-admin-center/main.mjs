@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * WV Admin Center Sidecar Backend (`main.mjs`) — v1.7.2
+ * WV Admin Center Sidecar Backend (`main.mjs`) — v1.7.3
  * Runs on Antigravity Desktop's built-in Node runtime via `sidecar_sdk` (zero npm packages, zero TCP ports).
  * Provenance: Peter Fisher (github.com/peterfishergcp/gps-ai-hub) | PF-WV-ADMIN
  */
@@ -38,7 +38,7 @@ const SNAPSHOTS_DIR = path.join(DATA_ROOT, 'snapshots');
 const HANDOFF_FILE = path.join(DATA_ROOT, 'handoff', 'agency_layer3_config.json');
 const HANDOFF_MD_FILE = path.join(DATA_ROOT, 'handoff', 'antigravity_templates_config.md');
 
-const PINNED_RELEASE_TAG = 'wv-admin-v1.7.2';
+const PINNED_RELEASE_TAG = 'wv-admin-v1.7.3';
 const ALLOWED_GITHUB_HOST = 'raw.githubusercontent.com';
 const REMOTE_ANNOUNCEMENTS_URL =
   `https://${ALLOWED_GITHUB_HOST}/peterfishergcp/gps-ai-hub/${PINNED_RELEASE_TAG}/projects/wv-admin-suite/admin-announcements.json`;
@@ -73,14 +73,14 @@ const DEFAULT_PREFS = {
 };
 
 const WHATS_NEW_BANNER = {
-  id: 'wv-admin-2026-12-17-v1-7-2',
-  badge: 'Spend-Cap v2 & Pooled WTU · v1.7.2',
-  date: '2026-12-17',
-  title: 'WV Admin Center v1.7.2 - Spend-Cap v2 + Weekly Pooled WTU Clock (ratev2)',
-  body: 'Adds Model Garden rate-card fallback (verified 2026-12-17), Pacific Time billing resets, weekly in-quota pool caps aligned to live Cloud Monitoring ratev2 7-day countdowns, GCDS group exclusion checks, and opt-in IAP POST /admin/unblock.',
-  ctaLabel: 'Open Tokenomics \u2192',
-  targetTab: 'tokenomics',
-  playbookId: ''
+  id: 'wv-admin-2026-12-18-v1-7-3',
+  badge: 'Browser-Only Dashboards · v1.7.3',
+  date: '2026-12-18',
+  title: 'WV Admin Center v1.7.3 - Browser-Only Cloud Run + IAP Dashboards (/admin-deploy-dashboards)',
+  body: 'Bundles the zero-dependency read-only Admin Dashboards Cloud Run + IAP app (7 live tabs, Cloud Monitoring ratev2 7-day WTU countdowns, Spend-Cap v2 PT telemetry, and aligned opt-in 1-click Unblock) so IT Admins get live dashboards in Chrome/Edge with zero local gcloud or proxy setup.',
+  ctaLabel: 'Deploy Browser Dashboard \u2192',
+  targetTab: 'playbooks',
+  playbookId: 'admin-deploy-dashboards'
 };
 
 const DEFAULT_TASKS = [
@@ -165,7 +165,7 @@ const PLAYBOOKS = [
     category: 'Configurations & Governance',
     risk: 'Local Config Sync',
     roles: 'Local Admin',
-    summary: 'Refresh WV Admin Center playbooks and UI in <1 second from pinned release tag wv-admin-v1.7.2 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
+    summary: 'Refresh WV Admin Center playbooks and UI in <1 second from pinned release tag wv-admin-v1.7.3 via SHA-256 diff over HTTPS 443 (path-confined, zero git) while preserving audit logs and configs.',
     prompt: '/wv-admin-update Check for updates to WV Admin Center with --dry-run first and summarize any changed playbooks or UI files.'
   },
   {
@@ -203,6 +203,15 @@ const PLAYBOOKS = [
     roles: 'Endpoint MDM Admin (Jamf / Intune / Linux)',
     summary: 'Build, schema-validate, and roll out fail-closed Antigravity Desktop admin_settings.json (consumer Gmail block, WIF & GCP pinning, Marketplace Lock, Metadata-only logging check) with post-demo rollback commands.',
     prompt: '/admin-mdm-policy Check read-only whether any OS admin_settings.json exists, then help me validate a safe Antigravity MDM pilot plan with rollback commands for project <YOUR_PROJECT_ID>.'
+  },
+  {
+    id: 'admin-deploy-dashboards',
+    title: 'Browser-Only Cloud Run + IAP Dashboards',
+    category: 'Analytics & Dashboards',
+    risk: 'Dry-Run + Confirm',
+    roles: 'Cloud Run Admin + IAP Admin',
+    summary: 'Deploy the bundled zero-dependency Node 22+ read-only Admin Dashboards app on Cloud Run + IAP (admin-dashboards-ro SA with roles/viewer + serviceUsageConsumer only, ratev2 WTU countdowns, Spend-Cap v2 telemetry, and aligned opt-in 1-click Unblock) — zero local gcloud or proxy setup for admins.',
+    prompt: '/admin-deploy-dashboards Run read-only discovery for project <YOUR_PROJECT_ID> (region <YOUR_REGION>) and print the dry-run Cloud Run + IAP deployment plan and rollback commands from assets/admin-dashboards/README.md (do NOT execute mutations until I confirm).'
   }
 ];
 
@@ -522,7 +531,7 @@ function writeConfigAndLayer3(cfgObj) {
     provenance: {
       creator: 'Peter Fisher',
       watermarkId: 'PF-WV-ADMIN',
-      version: '1.7.2'
+      version: '1.7.3'
     }
   };
   const layer3Json = JSON.stringify(layer3, null, 2) + '\n';
@@ -538,7 +547,7 @@ function writeConfigAndLayer3(cfgObj) {
     `* Runtime Service Account: ${sa}`,
     '* Create Service Account if Missing?: no',
     '',
-    '<!-- Provenance: Created by Peter Fisher | PF-WV-ADMIN v1.7.2 -->'
+    '<!-- Provenance: Created by Peter Fisher | PF-WV-ADMIN v1.7.3 -->'
   ].join('\n') + '\n';
   fs.writeFileSync(HANDOFF_MD_FILE, handoffMd, 'utf-8');
   return { layer3Json, handoffMd };
@@ -601,7 +610,7 @@ function sanitizeAnnouncementsPayload(raw) {
     });
   }
   return {
-    version: String((raw && raw.version) || '1.7.2').slice(0, 24),
+    version: String((raw && raw.version) || '1.7.3').slice(0, 24),
     updatedAt: String((raw && raw.updatedAt) || '').slice(0, 40),
     announcements: safeItems
   };
@@ -617,7 +626,7 @@ function readAnnouncements() {
       }
     } catch {}
   }
-  return { version: '1.7.2', updatedAt: '', announcements: [] };
+  return { version: '1.7.3', updatedAt: '', announcements: [] };
 }
 
 function readCustomPrompts() {
@@ -648,7 +657,7 @@ async function httpsGetJsonStrict(urlStr, redirectsLeft = 3) {
   }
   const res = await httpsJsonRequest(urlStr, {
     method: 'GET',
-    headers: { 'User-Agent': 'wv-admin-center/1.7.2' },
+    headers: { 'User-Agent': 'wv-admin-center/1.7.3' },
     timeoutMs: 10000,
     maxBytes: 262144,
   });
@@ -779,7 +788,7 @@ app.api('/api/state', async () => {
     ok: true,
     suite: {
       name: 'WV Admin Center',
-      version: '1.7.2',
+      version: '1.7.3',
       releaseTag: PINNED_RELEASE_TAG,
       watermarkId: 'PF-WV-ADMIN',
       creator: 'Peter Fisher',
